@@ -1,2 +1,6 @@
-v0.2.2 MREQ固定ウェイト試験版（v0.2適用済み専用）
-fpga/top.v を上書き。Y80eのみMREQ固定ウェイトを無効化。IORQ、SDRAM完了待ち、リフレッシュ周期400、G80Aの従来動作は維持。外部スロットの互換性は未検証。Gowin合成・実機未検証。戻すにはv0.2のtop.vを復元。
+v0.3.0 / Tang Nano 20K
+v0.2.2にfpga/Y80e/y80e_msx_wrapper.vを上書き。
+STEPの低速CE制限解除。INSPECT維持。内部CE最大27MHz相当。
+SETUPに8クロックの固定ガード追加（完了通知ではない）。
+ACCESS/GAP/WAIT_n/SDRAM/top.vは変更なし。
+Gowinビルド・シミュレーション・実機未検証。

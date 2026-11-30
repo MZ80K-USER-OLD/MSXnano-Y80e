@@ -286,7 +286,7 @@ WARN  (EX3791) : Expression size 8 truncated to fit in target size 1("D:\Users\H
 Switching to VHDL mode to elaborate design unit 'msxnano_dock_joystick'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top.v":566)
 Processing 'msxnano_dock_joystick(rtl)'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\msxnano_dock_joystick.vhd":30)
 Returning to Verilog mode to proceed with elaboration("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top.v":566)
-WARN  (EX3073) : Port 'iack_tran' remains unconnected for this instance("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e\y80e_msx_wrapper.v":24)
+WARN  (EX3073) : Port 'iack_tran' remains unconnected for this instance("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e\y80e_msx_wrapper.v":25)
 Compiling module 'y80e_msx_wrapper'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e\y80e_msx_wrapper.v":1)
 Compiling module 'y80_top'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e\y80e_core.v":7318)
 Compiling module 'extint'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e\y80e_core.v":7094)

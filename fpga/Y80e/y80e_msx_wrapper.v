@@ -11,7 +11,8 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  reg [2:0] state;
  reg pending_io,pending_ack,pending_write,pending_fetch;
  localparam STEP=0, INSPECT=1, SETUP=2, ACCESS=3, GAP=4;
- wire cpu_ce = RESET_n && state==STEP && clk_enable;
+ reg [3:0] setup_age;
+ wire cpu_ce = RESET_n && state==STEP;
  assign RFSH_n=1'b1;
  assign HALT_n=~halt;
  assign BUSAK_n=~dma;
@@ -24,20 +25,24 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  .ftch_tran(fetch),.halt_tran(halt),.dma_ack(dma));
  always @(posedge CLK_n or negedge RESET_n) begin
   if (!RESET_n) begin
-   state<=STEP; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
+   state<=STEP; setup_age<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
    M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1;
    pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
   end else case(state)
-   STEP: if(clk_enable) state<=INSPECT;
+   STEP: state<=INSPECT;
    INSPECT: if(mr || mw || ios || ia) begin
     A<=ios ? ioa : ma; DO<=ios ? iod : md;
     pending_io<=ios; pending_ack<=ia; pending_write<=mw || (ios && !ior);
-    pending_fetch<=fetch; update_addr<=1; state<=SETUP;
+    pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
    end else state<=STEP;
-   SETUP: if(clk_enable) begin
+   SETUP: begin
+    // Guard the 108 MHz address mux before asserting bus strobes.
+    if (setup_age < 4'd8) setup_age<=setup_age+1'b1;
+    if(clk_enable && setup_age>=4'd8) begin
     update_addr<=0; M1_n<=~(pending_fetch || pending_ack);
     MREQ_n<=pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
     RD_n<=pending_write || pending_ack; WR_n<=~pending_write; state<=ACCESS;
+    end
    end
    ACCESS: if(clk_enable && WAIT_n) begin
     if(!pending_write && !pending_ack) read_data<=DI;
