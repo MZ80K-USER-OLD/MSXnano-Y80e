@@ -715,6 +715,12 @@ wire [7:0] mapper_read_data =
     end
 
 `ifdef ENABLE_WAIT
+    // Y80e uses SDRAM completion WAIT; retain legacy I/O wait.
+`ifdef USE_Y80E
+    wire enable_mreq_wait = 1'b0;
+`else
+    wire enable_mreq_wait = config_enable_wait;
+`endif
     wire wait_io;
     reg wait_io_ff = 1;
     reg [6:0] state_wait;
@@ -732,7 +738,7 @@ wire [7:0] mapper_read_data =
         else begin
             case (state_wait)
                 WAIT_IDLE: begin
-                    if ( (ex_bus_iorq_n == 0 || ( config_enable_wait == 1 && ex_bus_mreq_n == 0 ) )&& (bus_rd_n == 0 || bus_wr_n == 0) ) begin
+                    if ( (ex_bus_iorq_n == 0 || ( enable_mreq_wait == 1 && ex_bus_mreq_n == 0 ) )&& (bus_rd_n == 0 || bus_wr_n == 0) ) begin
                         wait_io_ff <= 0;
                         state_wait <= WAIT_STATE1;
                     end

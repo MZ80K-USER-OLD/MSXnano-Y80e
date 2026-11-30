@@ -615,7 +615,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 789,
+                "InstLine": 795,
                 "InstName": "cpu1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e/y80e_msx_wrapper.v",
                 "ModuleLine": 1,
@@ -717,7 +717,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 966,
+                "InstLine": 972,
                 "InstName": "bios1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/bios_msx2p.v",
                 "ModuleLine": 1,
@@ -725,7 +725,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 991,
+                "InstLine": 997,
                 "InstName": "subrom1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/subrom_msx2p.v",
                 "ModuleLine": 1,
@@ -733,7 +733,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1007,
+                "InstLine": 1013,
                 "InstName": "logo1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/logo_fm.v",
                 "ModuleLine": 1,
@@ -741,7 +741,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1033,
+                "InstLine": 1039,
                 "InstName": "rtc1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/ocm/rtc.v",
                 "ModuleLine": 53,
@@ -759,7 +759,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1059,
+                "InstLine": 1065,
                 "InstName": "vdp4",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/tn_vdp_v3_v9958/src/v9958_top.v",
                 "ModuleLine": 3,
@@ -1215,7 +1215,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1177,
+                "InstLine": 1183,
                 "InstName": "mem1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/memory.v",
                 "ModuleLine": 3,
@@ -1223,7 +1223,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1254,
+                "InstLine": 1260,
                 "InstName": "psg1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/PSG_YM2149/YM2149.vhdl",
                 "ModuleLine": 62,
@@ -1231,7 +1231,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1288,
+                "InstLine": 1294,
                 "InstName": "filter1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/psg_filter.v",
                 "ModuleLine": 1,
@@ -1273,7 +1273,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1304,
+                "InstLine": 1310,
                 "InstName": "opll",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/jtopl/jt2413.v",
                 "ModuleLine": 22,
@@ -1611,7 +1611,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1363,
+                "InstLine": 1369,
                 "InstName": "SccCh",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/ocm/scc_wave2.vhd",
                 "ModuleLine": 79,
@@ -1637,7 +1637,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1403,
+                "InstLine": 1409,
                 "InstName": "megaram1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/megaram.v",
                 "ModuleLine": 1,
@@ -1645,7 +1645,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1526,
+                "InstLine": 1532,
                 "InstName": "mono",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/monostable/monostable.vhd",
                 "ModuleLine": 7,
@@ -1653,7 +1653,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1636,
+                "InstLine": 1642,
                 "InstName": "flash1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/wondertang/flash.v",
                 "ModuleLine": 2,
@@ -1661,7 +1661,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1768,
+                "InstLine": 1774,
                 "InstName": "dpram1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/wondertang/dpram.v",
                 "ModuleLine": 1,
@@ -1669,7 +1669,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1787,
+                "InstLine": 1793,
                 "InstName": "sd1",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/wondertang/sd_reader.sv",
                 "ModuleLine": 11,
@@ -1695,7 +1695,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 1932,
+                "InstLine": 1938,
                 "InstName": "ocm_ports",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/ocm/swioports.vhd",
                 "ModuleLine": 38,
@@ -1703,7 +1703,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 2009,
+                "InstLine": 2015,
                 "InstName": "ps2_hid_bridge_inst",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/usb/ps2_hid_bridge.vhd",
                 "ModuleLine": 14,
@@ -1711,7 +1711,7 @@
             },
             {
                 "InstFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top.v",
-                "InstLine": 2022,
+                "InstLine": 2028,
                 "InstName": "usb_keyboard_msx",
                 "ModuleFile": "D:/Users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/usb/usb_keyboard_msx.vhd",
                 "ModuleLine": 9,
