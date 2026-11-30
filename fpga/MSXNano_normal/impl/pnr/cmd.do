@@ -1,0 +1,18 @@
+-d D:\users\HeroineFactory\Documents\GIT\MSXNano-Z80X\msxnano-eZ80X_MSX\fpga\MSXNano_normal\impl\gwsynthesis\MSXNanoTang20K_normal.vg
+-p GW2AR-18C-QFN88-8
+-pn GW2AR-LV18QN88C8/I7
+-cst D:\users\HeroineFactory\Documents\GIT\MSXNano-Z80X\msxnano-eZ80X_MSX\fpga\tang20k.cst
+-cfg D:\users\HeroineFactory\Documents\GIT\MSXNano-Z80X\msxnano-eZ80X_MSX\fpga\MSXNano_normal\impl\pnr\device.cfg
+-sdc D:\users\HeroineFactory\Documents\GIT\MSXNano-Z80X\msxnano-eZ80X_MSX\fpga\tang20k.sdc
+-bit
+-tr
+-ph
+-timing
+-cst_error
+-place_option 0
+-route_option 0
+-retiming_resource none
+-clock_route_order 0
+-correct_hold 1
+-route_maxfan 23
+-global_freq 100.000

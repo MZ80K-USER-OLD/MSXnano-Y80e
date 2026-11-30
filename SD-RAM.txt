@@ -1,0 +1,106 @@
+
+SD-RAM の詳細な仕様
+
+Tang Nano 20K（GW2AR-LV18QN88C8/I7）に内蔵されているSDRAMは、容量64Mbit（8MB）・データ幅32bit・最大動作周波数166MHzのSDR（Single Data Rate）SDRAMで、パッケージ内部でFPGAダイとボンディング接続されたSiP（System in Package）構成です。
+一般的な汎用64Mbit（x32）SDRAM（Micron MT48LC2M32B2 互換アーキテクチャ）と同等のコマンド体系およびACタイミング仕様を備えています。
+
+1. 基本構成・アーキテクチャ仕様
+
+
+項目	仕様・数値	備考
+メモリタイプ	SDR SDRAM（同期式DRAM）	立ち上がりエッジ（CLK↑）同期
+総容量	64 Mbit（8 MByte）	2,097,152 ワード × 32 bit
+内部構成	512K × 32bit × 4 Banks	1バンクあたり 16 Mbit（2 MB）
+データバス幅	32 bit（固定）	バイトマスク DQM[3:0] による8bit単位の書き込み制御に対応
+アドレス空間	Row: 11 bit（2,048行）
+Column: 8 bit（256列）
+Bank: 2 bit（4バンク）	1ページ（1行）サイズ ＝ 256 × 32bit = 8,192bit（1 KB）
+アドレスピン A[10:0] はRowとColumnでマルチプレクス
+最大クロック周波数	166 MHz（理論ピーク帯域: 664 MB/s）	実設計ではタイミング収束の観点から 100MHz〜166MHz で運用
+電源・I/O電圧	3.3V（LVTTL互換）	FPGA内部の専用I/Oバンク（3.3V固定）経由で接続
+
+
+2. 機能・モードレジスタ仕様
+
+電源投入後、初期化シーケンス（200µs待機 → 全バンクプリチャージ → オートリフレッシュ2回以上）を経て、Mode Register Set（MRS） コマンドで動作モードを設定します。
+• CAS Latency（CL）. 1, 2, 3 サイクルに対応（100MHz以下なら CL=2、133MHz〜166MHz帯では CL=3 を選択するのが一般的）。
+• バースト長（Burst Length）. 1, 2, 4, 8, または Full Page（256ワード連続）。
+• バーストタイプ. Sequential（シーケンシャル） / Interleaved（インターリーブ）。
+• オートプリチャージ. Read/Writeコマンド発行時にアドレスピン A10 を High にすることで、バースト完了後に自動でプリチャージを実行可能。
+• リフレッシュ仕様.
+	• オートリフレッシュ（CBR）: 64ms ごとに 4,096サイクル（平均 15.625µs に1回のリフレッシュコマンド発行が必要）。
+	• セルフリフレッシュ: 低消費電力待機モードに対応。
+
+3. ACタイミング仕様の目安（133MHz〜166MHz運用時）
+
+Gowin純正の Gowin SDRAM Controller IP（IPUG279） を使用する場合や自作コントローラを設計する場合、標準的な -6 / -7 スピードグレード相当のタイミング制約を基準とします。
+
+パラメータ	記号	標準目安（ns）	133MHz (7.5ns) 換算	166MHz (6.0ns) 換算	内容
+RAS to CAS Delay	\(t_{RCD}\)	15 〜 20 ns	3 clk	3 〜 4 clk	ACTIVEコマンドからREAD/WRITEまでの最小間隔
+Row Precharge Time	\(t_{RP}\)	15 〜 20 ns	3 clk	3 〜 4 clk	PRECHARGEから次のACTIVEまでの最小間隔
+Row Active Time	\(t_{RAS}\)	42 〜 45 ns	6 clk	7 〜 8 clk	ACTIVEからPRECHARGEまでの最小維持時間
+Row Cycle Time	\(t_{RC}\)	60 〜 65 ns	8 〜 9 clk	10 〜 11 clk	同一バンクへの連続ACTIVEコマンド最小間隔
+Refresh Cycle Time	\(t_{RFC}\)	60 〜 66 ns	8 〜 9 clk	10 〜 11 clk	AUTO REFRESHコマンドの完了待ち時間
+Write Recovery Time	\(t_{WR}\)	2 clk (or 15ns)	2 clk	2 〜 3 clk	最終ライトデータ確定からPRECHARGEまでの時間
+
+
+4. Tang Nano 20K 特有のハードウェア接続制約
+
+内蔵SDRAMはパッケージ内部でFPGAの特定ピンに直結されているため、ボード上の外部ピンヘッダには引き出されていません。RTL設計時には以下の制約を守る必要があります。
+1. 専用ポート名と制約ファイル（.cst）の指定
+パッケージ内部接続のため、物理制約ファイル（.cst）で内部ボンディング先の専用ピン番号へ正確に割り当てる必要があります（Sipeed公式サンプルやGowin IP生成時の制約テンプレートをそのまま流用するのが安全です）。
+	• クロック・制御系: O_sdram_clk, O_sdram_cke, O_sdram_cs_n, O_sdram_ras_n, O_sdram_cas_n, O_sdram_wen_n
+	• アドレス・バンク・マスク: O_sdram_addr[10:0], O_sdram_ba[1:0], O_sdram_dqm[3:0]
+	• 双方向データバス: IO_sdram_dq[31:0]
+2. I/Oバンク電圧の固定
+内蔵SDRAMが接続されているバンクの VCCIO はボード/チップ内部で 3.3V に結線されています。制約ファイルで異なるI/O規格（LVCMOS18など）を指定すると配置配線エラーになります。
+3. クロック位相の補償
+SiPパッケージ内のボンディングワイヤ遅延とIOB（I/Oセル）遅延を吸収するため、コントローラ側の動作クロック（clk）に対し、SDRAMへ出力するクロック（O_sdram_clk）は PLLで位相をシフト（一般的に -90°〜-180°、または +180°〜+240° 付近） させて出力する必要があります。
+SDRAMの実装に向けて、次のどちらの方向で進めたいか教えていただければ具体的なコードや設定値をご案内できます。
+• 自作コントローラの設計（特定の動作周波数やバースト長に合わせたステートマシン・タイミング計算）
+• Gowin純正IP（SDRAM Controller）の利用（IP設定パラメータや .cst ピン制約テンプレートの適用方法）
+• 既存OSSコントローラの流用（nand2mario 氏の軽量コントローラ等の組み込み・調整）
+パーソナライズなしで試す
++4
+• 
+はてなブログ
+FPGA Sipeed Tang Nano 20KでSDRAMを動かす - かずの不定期便ブログ
+October 28, 2023 — Sipeed Tang Nano 20K SDRAMコントローラ: 内蔵64Mbit SDRAM向けコントローラ … 主...
+• 
+note·にしはる
+Tang Nano 20K のパッケージ内蔵SDRAMを使ってみよう。
+2026/05/21 — 写真のTang Nano 20KのFPGAチップにはパッケージ内にDRAMが内蔵されています。 使用している型番はGW2...
+• 
+Reddit·r/GowinFPGA
+Tang Nano 20k SDRAMモデル : r/GowinFPGA - Reddit
+2024/12/25 — 「MT48LC2M32B2.V」をグーグル検索すると、タンナノ20KのSDRAMに対応するマイクロンテクノロジーのVer...
+すべて表示
+
+レイテンシ
+
+Tang Nano 20K内蔵SDRAMの実効アクセスレイテンシは、コマンド発行から最初の1ワード（32bit）のデータがFPGA内部に確定するまで、最速（ページヒット時）で約4〜6クロック、標準（バンクアイドル時）で約7〜10クロック、最悪（バンクミス時）で約10〜14クロックかかります。
+Gowin FPGA内部のI/Oバッファおよびパイプラインレジスタによる往復遅延（約1〜2クロック）が、SDRAMチップ単体の仕様（CAS Latency）に上乗せされる点が設計上の重要です。
+
+1. アクセス状態別のサイクル数内訳（133MHz / CL=3 動作時）
+
+コントローラ内部のステートマシンから見て、コマンド発行からデータ取得（または書き込み完了）までの実測ベースの内訳は以下の通りです。
+
+アクセス状況	読み出し (Read)	書き込み (Write)	発生条件と内訳のボトルネック
+① ページヒット
+(同一Rowが既にOpen)	5 〜 6 clk
+(約 38〜45 ns)	2 〜 3 clk
+(約 15〜22 ns)	READ/WRITE コマンド発行のみ。Readは CL(3) + IOB往復遅延(2) がかかる。
+② バンクアイドル
+(対象バンクがClosed)	8 〜 9 clk
+(約 60〜68 ns)	5 〜 6 clk
+(約 38〜45 ns)	ACTIVE → tRCD(3) 待機 → READ/WRITE の順で発行。
+③ ページミス
+(別Rowが開いている)	11 〜 12 clk
+(約 83〜90 ns)	8 〜 9 clk
+(約 60〜68 ns)	PRECHARGE → tRP(3) → ACTIVE → tRCD(3) → READ/WRITE。
+④ リフレッシュ競合時
+(15.6µsに1回発生)	+8 〜 10 clk
+(最大 ~165 ns)	+8 〜 10 clk
+(最大 ~150 ns)	オートリフレッシュ完了（tRFC）を待つため、直後のアクセスが丸ごと待たされる。
+
+※ 100MHz以下で CL=2 に設定した場合、上記の読み出しレイテンシはすべて 1クロック短縮 されます。

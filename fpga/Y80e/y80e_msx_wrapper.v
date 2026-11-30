@@ -1,0 +1,50 @@
+module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
+ input RESET_n, CLK_n, clk_enable, clk_falling, WAIT_n, INT_n, NMI_n, BUSRQ_n,
+ output reg M1_n, MREQ_n, IORQ_n, RD_n, WR_n,
+ output RFSH_n, HALT_n, BUSAK_n,
+ output reg [15:0] A, output reg update_addr,
+ input [7:0] DI, output reg [7:0] DO, output Data_Reverse);
+ wire mr,mw,ios,ior,ia,fetch,halt,dma;
+ wire [15:0] ma,ioa;
+ wire [7:0] md,iod;
+ reg [7:0] read_data;
+ reg [2:0] state;
+ reg pending_io,pending_ack,pending_write,pending_fetch;
+ localparam STEP=0, INSPECT=1, SETUP=2, ACCESS=3, GAP=4;
+ wire cpu_ce = RESET_n && state==STEP && clk_enable;
+ assign RFSH_n=1'b1;
+ assign HALT_n=~halt;
+ assign BUSAK_n=~dma;
+ assign Data_Reverse=~WR_n;
+ y80_top core(.cpu_ce(cpu_ce),.clkc(CLK_n),.clearb(RESET_n),.resetb(RESET_n),
+ .dma_req(~BUSRQ_n),.int_req(~INT_n),.nmi_req(~NMI_n),.wait_req(1'b0),
+ .mem_data_in(read_data),.io_data_in(read_data),.ivec_data_in(8'hff),
+ .mem_addr_out(ma),.io_addr_out(ioa),.mem_data_out(md),.io_data_out(iod),
+ .mem_rd(mr),.mem_wr(mw),.io_strobe(ios),.io_read(ior),.ivec_rd(ia),
+ .ftch_tran(fetch),.halt_tran(halt),.dma_ack(dma));
+ always @(posedge CLK_n or negedge RESET_n) begin
+  if (!RESET_n) begin
+   state<=STEP; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
+   M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1;
+   pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
+  end else case(state)
+   STEP: if(clk_enable) state<=INSPECT;
+   INSPECT: if(mr || mw || ios || ia) begin
+    A<=ios ? ioa : ma; DO<=ios ? iod : md;
+    pending_io<=ios; pending_ack<=ia; pending_write<=mw || (ios && !ior);
+    pending_fetch<=fetch; update_addr<=1; state<=SETUP;
+   end else state<=STEP;
+   SETUP: if(clk_enable) begin
+    update_addr<=0; M1_n<=~(pending_fetch || pending_ack);
+    MREQ_n<=pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
+    RD_n<=pending_write || pending_ack; WR_n<=~pending_write; state<=ACCESS;
+   end
+   ACCESS: if(clk_enable && WAIT_n) begin
+    if(!pending_write && !pending_ack) read_data<=DI;
+    M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1; state<=GAP;
+   end
+   GAP: if(clk_enable) state<=STEP;
+   default: state<=STEP;
+  endcase
+ end
+endmodule
