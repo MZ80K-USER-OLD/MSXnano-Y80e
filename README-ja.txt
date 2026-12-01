@@ -1,6 +1,8 @@
-# v0.3.1 GAP高速化試験版
-対象: Tang Nano 20K / v0.3.0 実機動作確認版
-適用: fpga/Y80e/y80e_msx_wrapper.v を上書きし、既存の MSXNanoTang20K_normal.gprj でビルド。
-変更: メモリアクセス後の GAP を54MHzの4周期（約74ns）に短縮。次のSTEPはその次のクロック。I/O・割り込み応答は従来のclk_enable待ちを維持。SETUP、ACCESS、SDRAM、リフレッシュ、top.vは変更なし。
-根拠: mapper_req は54MHz登録信号、memory.v のsdram_seq=4は両要求解除を待つ。4周期はこれらの解除を見込んだ暫定値で、全周辺回路の保証値ではない。
-検証: ソース差分とZIP整合性のみ。Gowin、RTLシミュレーション、実機未検証。MSX/MSX-DOS/SofaRun/スペースマンボウ、連続メモリ読み書き、長時間動作を確認。異常時はv0.3.0のwrapperに戻す。
+MSXnano Y80e v0.3.2 — SDRAM read ACCESS acceleration
+対象: Tang Nano 20K / MSXNanoTang20K_normal.gprj
+基準: v0.3.1 wrapper + v0.2.2 top.v + v0.2 memory/core
+適用: fpga/ 以下の2ファイルを既存のv0.3.1ツリーへ上書き。
+変更: Mapper/MegaRAMの読み出しで、現行要求・done・登録済みdata_ready・WAIT_nを確認した場合のみ54MHzでACCESS終了。通常のclk_enable経路は維持。I/O、割り込み、書き込み、その他メモリは従来経路。G80Aへのポート追加なし。
+SDRAMの完了通知とcpu_dinの登録段は変更なし。GAP 4周期、SETUP 8カウント、REFRESH_CYCLES=400を維持。
+注意: 実機・Gowin・RTLシミュレーション未検証。周辺回路の読み出しストローブ幅への影響、連続アクセス、データ整合性、タイミングを確認すること。速度改善は未測定。
+ロールバック: v0.3.1 wrapperとv0.2.2 top.vを両方復元。

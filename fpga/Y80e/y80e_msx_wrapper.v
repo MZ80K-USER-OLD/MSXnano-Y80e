@@ -1,5 +1,6 @@
 module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  input RESET_n, CLK_n, clk_enable, clk_falling, WAIT_n, INT_n, NMI_n, BUSRQ_n,
+ input SDRAM_READ_READY,
  output reg M1_n, MREQ_n, IORQ_n, RD_n, WR_n,
  output RFSH_n, HALT_n, BUSAK_n,
  output reg [15:0] A, output reg update_addr,
@@ -45,7 +46,9 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
     RD_n<=pending_write || pending_ack; WR_n<=~pending_write; state<=ACCESS;
     end
    end
-   ACCESS: if(clk_enable && WAIT_n) begin
+   // Only a positively completed SDRAM read may bypass the legacy CE.
+   ACCESS: if(WAIT_n && (clk_enable ||
+               (!pending_io && !pending_ack && !pending_write && SDRAM_READ_READY))) begin
     if(!pending_write && !pending_ack) read_data<=DI;
     M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1; gap_age<=0; state<=GAP;
    end

@@ -780,6 +780,11 @@ wire [7:0] mapper_read_data =
                         (!megaram_req || megaram_data_ready);
     `ifdef USE_Y80E
     wire cpu_memory_wait_n = sdram_wait_n;
+    // Positive completion, not merely absence of WAIT. Require the live read
+    // request and its registered data-ready flag (cpu_din is registered).
+    wire cpu_sdram_read_ready = !bus_mreq_n && !bus_rd_n && bus_wr_n &&
+        ((mapper_req && mapper_done && mapper_data_ready) ||
+         (megaram_req && megaram_done && megaram_data_ready)) && sdram_wait_n;
     `else
     wire cpu_memory_wait_n = 1'b1;
     `endif
@@ -824,6 +829,9 @@ wire [7:0] mapper_read_data =
         .BUSAK_n   ( ),
         .A         (bus_addr),
         .update_addr(update_addr),
+    `ifdef USE_Y80E
+        .SDRAM_READ_READY (cpu_sdram_read_ready),
+    `endif
         .DI         (cpu_din),
         .DO         (cpu_dout),
         .Data_Reverse (bus_data_reverse)
