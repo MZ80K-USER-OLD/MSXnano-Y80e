@@ -14,6 +14,7 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  localparam STEP=0, INSPECT=1, SETUP=2, ACCESS=3, GAP=4;
  reg [3:0] setup_age;
  reg [2:0] gap_age;
+ reg skip_first_access_ce;
  wire cpu_ce = RESET_n && state==STEP;
  assign RFSH_n=1'b1;
  assign HALT_n=~halt;
@@ -27,7 +28,7 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  .ftch_tran(fetch),.halt_tran(halt),.dma_ack(dma));
  always @(posedge CLK_n or negedge RESET_n) begin
   if (!RESET_n) begin
-   state<=STEP; setup_age<=0; gap_age<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
+   state<=STEP; setup_age<=0; gap_age<=0; skip_first_access_ce<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
    M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1;
    pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
   end else case(state)
@@ -40,17 +41,24 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
    SETUP: begin
     // Guard the 108 MHz address mux before asserting bus strobes.
     if (setup_age < 4'd8) setup_age<=setup_age+1'b1;
-    if(clk_enable && setup_age>=4'd8) begin
+    if(setup_age>=4'd8 && (clk_enable ||
+       (!pending_io && !pending_ack && !pending_write))) begin
+    // An early read starts before the original SETUP CE. Do not use
+    // that CE to terminate a legacy access; explicit SDRAM ready is OK.
+    skip_first_access_ce<=!clk_enable;
     update_addr<=0; M1_n<=~(pending_fetch || pending_ack);
     MREQ_n<=pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
     RD_n<=pending_write || pending_ack; WR_n<=~pending_write; state<=ACCESS;
     end
    end
    // Only a positively completed SDRAM read may bypass the legacy CE.
-   ACCESS: if(WAIT_n && (clk_enable ||
+   ACCESS: begin
+    if(clk_enable) skip_first_access_ce<=0;
+    if(WAIT_n && ((clk_enable && !skip_first_access_ce) ||
                (!pending_io && !pending_ack && !pending_write && SDRAM_READ_READY))) begin
     if(!pending_write && !pending_ack) read_data<=DI;
     M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1; gap_age<=0; state<=GAP;
+    end
    end
    GAP: begin
     // Memory: four full 54 MHz clocks with bus strobes inactive.
