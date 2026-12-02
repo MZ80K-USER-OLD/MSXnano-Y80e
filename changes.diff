@@ -1,29 +1,16 @@
 --- a/fpga/Y80e/y80e_msx_wrapper.v
 +++ b/fpga/Y80e/y80e_msx_wrapper.v
-@@ -15,7 +15,11 @@
-  reg [3:0] setup_age;
-  reg [2:0] gap_age;
-  reg skip_first_access_ce;
-- wire cpu_ce = RESET_n && state==STEP;
-+ // STEP resumes the core after a serviced request (which may still be high).
-+ // INSPECT advances the core only when no unserviced request is present.
-+ wire bus_request = mr || mw || ios || ia;
-+ wire cpu_ce = RESET_n && ((state==STEP) ||
-+                           (state==INSPECT && !bus_request));
-  assign RFSH_n=1'b1;
-  assign HALT_n=~halt;
-  assign BUSAK_n=~dma;
-@@ -33,11 +37,11 @@
-    pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
-   end else case(state)
-    STEP: state<=INSPECT;
--   INSPECT: if(mr || mw || ios || ia) begin
-+   INSPECT: if(bus_request) begin
-     A<=ios ? ioa : ma; DO<=ios ? iod : md;
-     pending_io<=ios; pending_ack<=ia; pending_write<=mw || (ios && !ior);
-     pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
--   end else state<=STEP;
-+   end else state<=INSPECT;
+@@ -45,8 +45,11 @@
     SETUP: begin
      // Guard the 108 MHz address mux before asserting bus strobes.
      if (setup_age < 4'd8) setup_age<=setup_age+1'b1;
+-    if(setup_age>=4'd8 && (clk_enable ||
+-       (!pending_io && !pending_ack && !pending_write))) begin
++    // Memory reads: seven full 54 MHz periods (129.6 ns).
++    // The address mux needs ten 108 MHz edges (nominal 92.6 ns).
++    // Keep the original guard and CE for writes, I/O and interrupt ack.
++    if((!pending_io && !pending_ack && !pending_write && setup_age>=4'd6) ||
++       (setup_age>=4'd8 && clk_enable)) begin
+     // An early read starts before the original SETUP CE. Do not use
+     // that CE to terminate a legacy access; explicit SDRAM ready is OK.
+     skip_first_access_ce<=!clk_enable;

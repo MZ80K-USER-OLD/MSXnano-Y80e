@@ -45,8 +45,11 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
    SETUP: begin
     // Guard the 108 MHz address mux before asserting bus strobes.
     if (setup_age < 4'd8) setup_age<=setup_age+1'b1;
-    if(setup_age>=4'd8 && (clk_enable ||
-       (!pending_io && !pending_ack && !pending_write))) begin
+    // Memory reads: seven full 54 MHz periods (129.6 ns).
+    // The address mux needs ten 108 MHz edges (nominal 92.6 ns).
+    // Keep the original guard and CE for writes, I/O and interrupt ack.
+    if((!pending_io && !pending_ack && !pending_write && setup_age>=4'd6) ||
+       (setup_age>=4'd8 && clk_enable)) begin
     // An early read starts before the original SETUP CE. Do not use
     // that CE to terminate a legacy access; explicit SDRAM ready is OK.
     skip_first_access_ce<=!clk_enable;

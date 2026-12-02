@@ -1,11 +1,7 @@
-v0.3.4 STEP / INSPECT 並列化（実験版）
-基準: v0.3.3 実機確認済み。2026-12-02
-変更: wrapper のみ。top.v は v0.3.2 のまま。
-INSPECT で要求がなければ cpu_ce=1 として連続実行する。
-要求があれば cpu_ce=0 とし、従来通り SETUP に移行する。
-GAP 後の STEP は処理済み要求が残っていても必ず1回進める。
-SETUP / ACCESS / GAP は変更なし。
-適用: v0.3.3 をバックアップし fpga/Y80e/y80e_msx_wrapper.v を上書き。
-従来の MSXNanoTang20K_normal.gprj でビルドする。
-確認: タイミング解析、Logic、MSX/MSX-DOS、SofaRun、スペースマンボウ、速度、長時間動作。
-未検証: RTL シミュレーション、Gowin ビルド、実機。要求レジスタから cpu_ce へのタイミングに注意。
+v0.3.5 SETUP read guard experiment
+Base: verified v0.3.4. Replace only fpga/Y80e/y80e_msx_wrapper.v.
+Memory reads (including opcode fetch): SETUP minimum 9 -> 7 clocks at 54 MHz.
+Writes, I/O, interrupt acknowledge: unchanged. ACCESS/GAP/core/top/SDRAM/SDC unchanged.
+Address mux in v0.3.2 top.v: IDLE accepts update_addr, LATCH count 1,4,5,6,9; FINISH1 at count 9. Nominal worst phase to final latch release <= 10 x 108 MHz periods, excluding propagation and external board timing. New guard 7 x 54 MHz = 129.63 ns, nominal margin 37.04 ns. External latch timing and STA not verified.
+Early read skip_first_access_ce retained. Actual speed gain depends on CE and SDRAM slot phase.
+No RTL simulator or Gowin build performed. Test boot, DOS, SofaRun, Space Manbow, external slot reads if available, timing and long run. Roll back wrapper to v0.3.4 on failure.
