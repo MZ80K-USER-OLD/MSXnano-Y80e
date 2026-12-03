@@ -1556,8 +1556,10 @@ memory_ctrl mem1 (
                          ( bus_addr[3:0] == 4'h2 ) ? config2_ff : 8'hff;
 
 
-    always_latch begin
-        if (~bus_reset_n) begin
+    // Capture configuration during reset and the first startup stage.
+    // clk_27m may not be stable until PLL lock; reset1_n extends capture.
+    always @(posedge clk_27m) begin
+        if (!bus_reset_n || !reset1_n) begin
             config_mapper_slot_ff <= config1_ff[5:4];
             //config_megaram_slot_ff <= config1_ff[7:6];
             config_enable_mapper3 <= (config1_ff[0] == 1 && config1_ff[5:4] == 2'b11);

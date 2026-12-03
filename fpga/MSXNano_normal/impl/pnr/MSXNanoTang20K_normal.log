@@ -1,13 +1,12 @@
-Reading netlist file: "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\gwsynthesis\MSXNanoTang20K_normal.vg"
-Parsing netlist file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\gwsynthesis\MSXNanoTang20K_normal.vg" completed
+Reading netlist file: "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\gwsynthesis\MSXNanoTang20K_normal.vg"
+Parsing netlist file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\gwsynthesis\MSXNanoTang20K_normal.vg" completed
 Processing netlist completed
-Reading constraint file: "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst"
+Reading constraint file: "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst"
 Physical Constraint parsed completed
 Running placement......
 [10%] Placement Phase 0 completed
 [20%] Placement Phase 1 completed
 [30%] Placement Phase 2 completed
-WARN  (TA1132) :  'ex_bus_reset_n' was determined to be a clock but was not created.
 [50%] Placement Phase 3 completed
 Running routing......
 [60%] Routing Phase 0 completed
@@ -22,11 +21,11 @@ Bitstream generation in progress......
 Bitstream generation completed
 Running power analysis......
 [100%] Power analysis completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.power.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.pin.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.rpt.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.rpt.txt" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.tr.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.tr" completed
-Thu Dec  3 12:20:43 2026
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.power.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.pin.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.rpt.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.rpt.txt" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.tr.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_normal\impl\pnr\MSXNanoTang20K_normal.tr" completed
+Thu Dec  3 20:12:24 2026
 

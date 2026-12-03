@@ -1,17 +1,15 @@
---- v037/fpga/tang20k.sdc
-+++ v0371/fpga/tang20k.sdc
-@@ -42,11 +42,12 @@
+--- a/fpga/top.v
++++ b/fpga/top.v
+@@ -1556,8 +1556,10 @@
+                          ( bus_addr[3:0] == 4'h2 ) ? config2_ff : 8'hff;
  
  
- 
--// Y80e v0.3.7: requires v0.3.6 or later with nonconsecutive cpu_ce.
-+// Y80e v0.3.7.1: requires v0.3.6 or later with nonconsecutive cpu_ce.
- // Only DATAPATH register Q-to-D paths; keep CE and external paths single-cycle.
--// Gowin automatically restores hold when only setup is specified (SUG940).
-+// Explicit hold correction: restore same-edge hold after setup multiplier 2.
- // Verify same-edge hold in the generated timing report before accepting.
- set_multicycle_path -from [get_pins {cpu1/core/DATAPATH/*/Q}] -to [get_pins {cpu1/core/DATAPATH/*/D}] -setup -end 2
-+set_multicycle_path -from [get_pins {cpu1/core/DATAPATH/*/Q}] -to [get_pins {cpu1/core/DATAPATH/*/D}] -hold -end 1
- 
- //ENABLE_BIOS
- //    set_multicycle_path -from [get_clocks {clock_108m}] -to [get_pins {bios1/mem*?/AD*}] -setup -end 10
+-    always_latch begin
+-        if (~bus_reset_n) begin
++    // Capture configuration during reset and the first startup stage.
++    // clk_27m may not be stable until PLL lock; reset1_n extends capture.
++    always @(posedge clk_27m) begin
++        if (!bus_reset_n || !reset1_n) begin
+             config_mapper_slot_ff <= config1_ff[5:4];
+             //config_megaram_slot_ff <= config1_ff[7:6];
+             config_enable_mapper3 <= (config1_ff[0] == 1 && config1_ff[5:4] == 2'b11);
