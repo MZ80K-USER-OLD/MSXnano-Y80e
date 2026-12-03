@@ -1,6 +1,3 @@
-v0.3.7 SDC検証パッチ（v0.3.6専用）
-fpga/tang20k.sdc を上書き。RTLは変更しない。
-DATAPATH Q→Dのみ setup 2。HoldはGowinの自動復元に任せる（SUG940）。旧T80/SD制約は変更しない。
-合成ネットリスト324 FFのCEがcpu_ce=0で全て0になることをLUT INITから確認。
-Gowin未実行。3.8で新制約Actived、3.7の例外経路でSetupのエッジ差37.037ns、Holdのエッジ差0nsを確認すること。Holdが同一エッジでない、対象外に適用、ピン未解決の場合は採用せず報告すること。
-連続cpu_ceを許すv0.3.5/v0.4.0には使用禁止。ビルド後implを保存し実機検証。
+v0.3.7.1
+実機動作済みv0.3.7に上書き。RTL変更なし。DATAPATH Q→DのSetup 2を維持しHold 1を追加。
+Gowin再ビルド後、両制約Actived、Setupエッジ間隔37.037ns、Holdエッジ間隔0ns、CPU内部Setup/Hold違反0を確認する。未検証のため負のHoldエッジ間隔も不合格。CEや周辺回路の制約は変更なし。v0.3.5や旧v0.4.0には適用禁止。
