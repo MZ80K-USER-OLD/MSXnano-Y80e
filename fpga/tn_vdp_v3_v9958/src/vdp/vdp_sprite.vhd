@@ -343,6 +343,12 @@ ARCHITECTURE RTL OF VDP_SPRITE IS
     SIGNAL FF_SP_OVERMAP_NUM        : STD_LOGIC_VECTOR(  4 DOWNTO 0 );
 
     SIGNAL W_SPLISTUPY              : STD_LOGIC_VECTOR(  7 DOWNTO 0 );
+    SIGNAL W_Y_PREV8 : STD_LOGIC_VECTOR(4 DOWNTO 0);
+    SIGNAL W_Y_RANGE8 : STD_LOGIC;
+    SIGNAL W_Y_PREV16 : STD_LOGIC_VECTOR(3 DOWNTO 0);
+    SIGNAL W_Y_RANGE16 : STD_LOGIC;
+    SIGNAL W_Y_PREV32 : STD_LOGIC_VECTOR(2 DOWNTO 0);
+    SIGNAL W_Y_RANGE32 : STD_LOGIC;
     SIGNAL W_TARGET_SP_EN           : STD_LOGIC;
     SIGNAL W_SP_OFF                 : STD_LOGIC;
     SIGNAL W_SP_OVERMAP             : STD_LOGIC;
@@ -542,12 +548,27 @@ BEGIN
     -----------------------------------------------------------------------------
     W_SPLISTUPY     <= FF_CUR_Y(7 DOWNTO 0) - PRAMDAT;
 
+    W_Y_PREV8 <= FF_CUR_Y(7 DOWNTO 3) - 1;
+    W_Y_RANGE8 <= '1' WHEN (
+        (FF_CUR_Y(7 DOWNTO 3) = PRAMDAT(7 DOWNTO 3) AND FF_CUR_Y(2 DOWNTO 0) >= PRAMDAT(2 DOWNTO 0)) OR
+        (W_Y_PREV8 = PRAMDAT(7 DOWNTO 3) AND FF_CUR_Y(2 DOWNTO 0) < PRAMDAT(2 DOWNTO 0))) ELSE '0';
+    W_Y_PREV16 <= FF_CUR_Y(7 DOWNTO 4) - 1;
+    W_Y_RANGE16 <= '1' WHEN (
+        (FF_CUR_Y(7 DOWNTO 4) = PRAMDAT(7 DOWNTO 4) AND FF_CUR_Y(3 DOWNTO 0) >= PRAMDAT(3 DOWNTO 0)) OR
+        (W_Y_PREV16 = PRAMDAT(7 DOWNTO 4) AND FF_CUR_Y(3 DOWNTO 0) < PRAMDAT(3 DOWNTO 0))) ELSE '0';
+    W_Y_PREV32 <= FF_CUR_Y(7 DOWNTO 5) - 1;
+    W_Y_RANGE32 <= '1' WHEN (
+        (FF_CUR_Y(7 DOWNTO 5) = PRAMDAT(7 DOWNTO 5) AND FF_CUR_Y(4 DOWNTO 0) >= PRAMDAT(4 DOWNTO 0)) OR
+        (W_Y_PREV32 = PRAMDAT(7 DOWNTO 5) AND FF_CUR_Y(4 DOWNTO 0) < PRAMDAT(4 DOWNTO 0))) ELSE '0';
+
     -- [Y_TEST]着目スプライトを現ラインに表示するかどうかの信号
-    W_TARGET_SP_EN  <=  '1'     WHEN(   ((W_SPLISTUPY(7 DOWNTO 3) = "00000") AND (REG_R1_SP_SIZE = '0' ) AND (REG_R1_SP_ZOOM='0')) OR
-                                        ((W_SPLISTUPY(7 DOWNTO 4) = "0000" ) AND (REG_R1_SP_SIZE = '1' ) AND (REG_R1_SP_ZOOM='0')) OR
-                                        ((W_SPLISTUPY(7 DOWNTO 4) = "0000" ) AND (REG_R1_SP_SIZE = '0' ) AND (REG_R1_SP_ZOOM='1')) OR
-                                        ((W_SPLISTUPY(7 DOWNTO 5) = "000"  ) AND (REG_R1_SP_SIZE = '1' ) AND (REG_R1_SP_ZOOM='1')) )ELSE
-                        '0';
+    -- Split the modular range test into low-bit borrow and high-bit match.
+    -- The current-Y upper groups are prepared independently of VRAM data.
+    W_TARGET_SP_EN <= '1' WHEN (
+        (REG_R1_SP_SIZE = '0' AND REG_R1_SP_ZOOM = '0' AND W_Y_RANGE8 = '1') OR
+        (REG_R1_SP_SIZE = '1' AND REG_R1_SP_ZOOM = '0' AND W_Y_RANGE16 = '1') OR
+        (REG_R1_SP_SIZE = '0' AND REG_R1_SP_ZOOM = '1' AND W_Y_RANGE16 = '1') OR
+        (REG_R1_SP_SIZE = '1' AND REG_R1_SP_ZOOM = '1' AND W_Y_RANGE32 = '1')) ELSE '0';
 
     -- [Y_TEST]これ以降のスプライトは表示禁止かどうかの信号
     W_SP_OFF        <=  '1' WHEN( PRAMDAT = ("1101" & SPMODE2 & "000") )ELSE
