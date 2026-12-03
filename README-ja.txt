@@ -1,7 +1,6 @@
-v0.3.5 SETUP read guard experiment
-Base: verified v0.3.4. Replace only fpga/Y80e/y80e_msx_wrapper.v.
-Memory reads (including opcode fetch): SETUP minimum 9 -> 7 clocks at 54 MHz.
-Writes, I/O, interrupt acknowledge: unchanged. ACCESS/GAP/core/top/SDRAM/SDC unchanged.
-Address mux in v0.3.2 top.v: IDLE accepts update_addr, LATCH count 1,4,5,6,9; FINISH1 at count 9. Nominal worst phase to final latch release <= 10 x 108 MHz periods, excluding propagation and external board timing. New guard 7 x 54 MHz = 129.63 ns, nominal margin 37.04 ns. External latch timing and STA not verified.
-Early read skip_first_access_ce retained. Actual speed gain depends on CE and SDRAM slot phase.
-No RTL simulator or Gowin build performed. Test boot, DOS, SofaRun, Space Manbow, external slot reads if available, timing and long run. Roll back wrapper to v0.3.4 on failure.
+v0.3.7 SDC検証パッチ（v0.3.6専用）
+fpga/tang20k.sdc を上書き。RTLは変更しない。
+DATAPATH Q→Dのみ setup 2。HoldはGowinの自動復元に任せる（SUG940）。旧T80/SD制約は変更しない。
+合成ネットリスト324 FFのCEがcpu_ce=0で全て0になることをLUT INITから確認。
+Gowin未実行。3.8で新制約Actived、3.7の例外経路でSetupのエッジ差37.037ns、Holdのエッジ差0nsを確認すること。Holdが同一エッジでない、対象外に適用、ピン未解決の場合は採用せず報告すること。
+連続cpu_ceを許すv0.3.5/v0.4.0には使用禁止。ビルド後implを保存し実機検証。

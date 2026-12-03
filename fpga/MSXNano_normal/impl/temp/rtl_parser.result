@@ -623,7 +623,7 @@
                 "SubInsts": [
                     {
                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e/y80e_msx_wrapper.v",
-                        "InstLine": 27,
+                        "InstLine": 26,
                         "InstName": "core",
                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e/y80e_core.v",
                         "ModuleLine": 7318,

@@ -16,10 +16,9 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  reg [2:0] gap_age;
  reg skip_first_access_ce;
  // STEP resumes the core after a serviced request (which may still be high).
- // INSPECT advances the core only when no unserviced request is present.
+ // INSPECT never advances the core; every STEP is followed by a quiet edge.
  wire bus_request = mr || mw || ios || ia;
- wire cpu_ce = RESET_n && ((state==STEP) ||
-                           (state==INSPECT && !bus_request));
+ wire cpu_ce = RESET_n && (state==STEP);
  assign RFSH_n=1'b1;
  assign HALT_n=~halt;
  assign BUSAK_n=~dma;
@@ -41,7 +40,7 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
     A<=ios ? ioa : ma; DO<=ios ? iod : md;
     pending_io<=ios; pending_ack<=ia; pending_write<=mw || (ios && !ior);
     pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
-   end else state<=INSPECT;
+   end else state<=STEP;
    SETUP: begin
     // Guard the 108 MHz address mux before asserting bus strobes.
     if (setup_age < 4'd8) setup_age<=setup_age+1'b1;

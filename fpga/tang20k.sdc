@@ -42,6 +42,12 @@ create_generated_clock -name clock_VideoDLClk -source [get_nets {clk_27m}] -mast
 
 
 
+// Y80e v0.3.7: requires v0.3.6 or later with nonconsecutive cpu_ce.
+// Only DATAPATH register Q-to-D paths; keep CE and external paths single-cycle.
+// Gowin automatically restores hold when only setup is specified (SUG940).
+// Verify same-edge hold in the generated timing report before accepting.
+set_multicycle_path -from [get_pins {cpu1/core/DATAPATH/*/Q}] -to [get_pins {cpu1/core/DATAPATH/*/D}] -setup -end 2
+
 //ENABLE_BIOS
 //    set_multicycle_path -from [get_clocks {clock_108m}] -to [get_pins {bios1/mem*?/AD*}] -setup -end 10
 //    set_multicycle_path -from [get_clocks {clock_108m}] -to [get_pins {subrom1/mem*?/AD*}] -setup -end 10

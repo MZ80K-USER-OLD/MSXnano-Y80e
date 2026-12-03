@@ -173,13 +173,9 @@ This Board  for Tang Nano 20K project is BBC-Micro Board by  [hoglet67](https://
 
  There is a his shop on eBay  https://www.ebay.com/itm/267692589127, 
 
-https://github.com/MZ80K-
 
 
-
-![TangNano20kDock](D:\users\HeroineFactory\Documents\GIT\MSXNano-Z80X\msxnano-beeb_dock\pics\TangNano20kDock.png)
-
-
+![TangNano20kDock](D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\pics\TangNano20kDock.png)
 
 
 ## Slot map
