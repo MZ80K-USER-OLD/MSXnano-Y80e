@@ -382,87 +382,8 @@ wire [7:0] ex_bus_data;
     assign reset2_n = reset2_n_ff;
     assign reset3_n = reset3_n_ff;
 
-    //bus demux
-    reg [1:0] msel;
-    reg [7:0] bus_mp;
-//    reg msel_ff = 0;
-    reg [4:0] mp_cnt;
+    // Direct 16-bit internal address bus; no external address multiplexing.
     wire [15:0] bus_addr;
-    assign ex_msel = msel;
-    assign ex_bus_mp = bus_mp;
-//    assign msel = { msel_ff, ~ msel_ff };
-//    assign bus_mp = ( msel[1] == 1 ) ? bus_addr[15:8] : bus_addr[7:0];
-
-//    always @ (posedge clk_108m) begin
-//        if (cnt_clk_enable_27m == 1) begin
-//            msel_ff <= ~ msel_ff;
-//        end
-//    end
-
-    localparam IDLE = 2'd0;
-    localparam LATCH = 2'd1;
-    localparam FINISH1 = 2'd3;
-    localparam FINISH2 = 2'd2;
-    localparam [3:0] TON = 4'd3;
-    localparam [3:0] TP = 4'd1; //prefetch time
-    reg [1:0] state_demux;
-    reg [3:0] counter_demux;
-    //reg [15:0] bus_addr_demux;
-    reg low_byte_demux;
-    wire update_demux;
-    assign bus_mp = ( low_byte_demux == 0 ) ? bus_addr[15:8] : bus_addr[7:0];
-    always @ (posedge clk_108m) begin
-        if (~bus_reset_n) begin
-            state_demux <= LATCH;
-            counter_demux <= 4'd0;
-            //bus_addr_demux <= ~ bus_addr;
-            low_byte_demux <= 0;
-        end 
-        else begin
-            counter_demux = counter_demux + 4'd1;
-            casex ({state_demux, counter_demux})
-                {IDLE, 4'bxxxx}: begin
-                    msel <= 2'b00;
-                    counter_demux <= 4'd0;
-                    low_byte_demux <= 0;
-                    if (update_addr == 1 ) begin
-                        state_demux <= LATCH;
-                    end
-                end
-                {LATCH, 4'd1} : begin
-                    //bus_addr_demux <= bus_addr;
-                    msel[1] <= 1;
-                end
-                {LATCH, 4'd1 + TON} : begin
-                    msel[1] <= 0;
-                end
-                {LATCH, 4'd1 + TON + TP} : begin
-                    low_byte_demux <= 1;
-                end
-                {LATCH, 4'd1 + TON + TP + TP} : begin
-                    msel[0] <= 1;
-                end
-                {LATCH, 4'd1 + TON + TP + TP + TON} : begin
-                    msel[0] <= 0;
-                    msel[1] <= 0;
-                    state_demux <= FINISH1;
-                end
-                {FINISH1, 4'bxxxx}: begin
-                    if (update_addr == 0 ) begin
-                        state_demux <= IDLE;
-                    end
-                end
-                {FINISH2, 4'bxxxx}: begin
-                    if (update_addr == 0 ) begin
-                        state_demux <= IDLE;
-                    end
-                end
-            endcase
-        end
-    end
-
-
-
 
     //bus isolation
     wire bus_data_reverse;
@@ -732,7 +653,7 @@ wire [7:0] mapper_read_data =
     assign wait_io = wait_io_ff;
     always @ (posedge clk_54m) begin
         if (~bus_reset_n) begin
-            state_wait <= IDLE;
+            state_wait <= WAIT_IDLE;
             wait_io_ff <= 1;
         end 
         else begin
@@ -788,9 +709,17 @@ wire [7:0] mapper_read_data =
     `else
     wire cpu_memory_wait_n = 1'b1;
     `endif
+    // Experimental BIOS-only fast read. Exclude mapper overlap and other slots.
+    `ifdef USE_Y80E
+    wire cpu_bios_fast_read = !bus_mreq_n && !bus_rd_n && bus_wr_n &&
+        bus_iorq_n && bios_req && pri_slot_num[0] && !bus_addr[15] &&
+        !(config_enable_mapper12 && config_mapper_slot == 2'b00);
+    `endif
     wire update_addr;
     `ifdef USE_Y80E
     y80e_msx_wrapper #(
+        .BIOS_CE_DIV (4), // retain tested DIV=4
+        .READ_SETUP_CYCLES (5), // first trial: 5 clocks; 7 restores old read guard
     `else
     G80a #(
     `endif
@@ -831,6 +760,7 @@ wire [7:0] mapper_read_data =
         .update_addr(update_addr),
     `ifdef USE_Y80E
         .SDRAM_READ_READY (cpu_sdram_read_ready),
+        .BIOS_FAST_READ (cpu_bios_fast_read),
     `endif
         .DI         (cpu_din),
         .DO         (cpu_dout),

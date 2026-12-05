@@ -1,0 +1,31 @@
+Reading netlist file: "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg"
+Parsing netlist file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg" completed
+Processing netlist completed
+Reading constraint file: "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst"
+Physical Constraint parsed completed
+Running placement......
+[10%] Placement Phase 0 completed
+[20%] Placement Phase 1 completed
+[30%] Placement Phase 2 completed
+[50%] Placement Phase 3 completed
+Running routing......
+[60%] Routing Phase 0 completed
+[70%] Routing Phase 1 completed
+[80%] Routing Phase 2 completed
+WARN  (PR1014) : Generic routing resource will be used to clock signal 'ex_clk_27m_d' by the specified constraint. And then it may lead to the excessive delay or skew
+[90%] Routing Phase 3 completed
+Running timing analysis......
+[95%] Timing analysis completed
+Placement and routing completed
+Bitstream generation in progress......
+Bitstream generation completed
+Running power analysis......
+[100%] Power analysis completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.power.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.pin.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.rpt.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.rpt.txt" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.tr.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.tr" completed
+Sat Dec  5 19:18:28 2026
+

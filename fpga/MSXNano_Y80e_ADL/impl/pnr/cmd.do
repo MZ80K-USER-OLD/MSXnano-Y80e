@@ -1,0 +1,18 @@
+-d D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
+-p GW2AR-18C-QFN88-8
+-pn GW2AR-LV18QN88C8/I7
+-cst D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
+-cfg D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\device.cfg
+-sdc D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
+-bit
+-tr
+-ph
+-timing
+-cst_error
+-place_option 0
+-route_option 0
+-retiming_resource none
+-clock_route_order 0
+-correct_hold 1
+-route_maxfan 23
+-global_freq 100.000

@@ -1,48 +1,135 @@
---- a/fpga/tn_vdp_v3_v9958/src/vdp/vdp_sprite.vhd
-+++ b/fpga/tn_vdp_v3_v9958/src/vdp/vdp_sprite.vhd
-@@ -343,6 +343,12 @@
-     SIGNAL FF_SP_OVERMAP_NUM        : STD_LOGIC_VECTOR(  4 DOWNTO 0 );
+--- a/fpga/top.v
++++ b/fpga/top.v
+@@ -382,87 +382,8 @@
+     assign reset2_n = reset2_n_ff;
+     assign reset3_n = reset3_n_ff;
  
-     SIGNAL W_SPLISTUPY              : STD_LOGIC_VECTOR(  7 DOWNTO 0 );
-+    SIGNAL W_Y_PREV8 : STD_LOGIC_VECTOR(4 DOWNTO 0);
-+    SIGNAL W_Y_RANGE8 : STD_LOGIC;
-+    SIGNAL W_Y_PREV16 : STD_LOGIC_VECTOR(3 DOWNTO 0);
-+    SIGNAL W_Y_RANGE16 : STD_LOGIC;
-+    SIGNAL W_Y_PREV32 : STD_LOGIC_VECTOR(2 DOWNTO 0);
-+    SIGNAL W_Y_RANGE32 : STD_LOGIC;
-     SIGNAL W_TARGET_SP_EN           : STD_LOGIC;
-     SIGNAL W_SP_OFF                 : STD_LOGIC;
-     SIGNAL W_SP_OVERMAP             : STD_LOGIC;
-@@ -542,12 +548,27 @@
-     -----------------------------------------------------------------------------
-     W_SPLISTUPY     <= FF_CUR_Y(7 DOWNTO 0) - PRAMDAT;
+-    //bus demux
+-    reg [1:0] msel;
+-    reg [7:0] bus_mp;
+-//    reg msel_ff = 0;
+-    reg [4:0] mp_cnt;
++    // Direct 16-bit internal address bus; no external address multiplexing.
+     wire [15:0] bus_addr;
+-    assign ex_msel = msel;
+-    assign ex_bus_mp = bus_mp;
+-//    assign msel = { msel_ff, ~ msel_ff };
+-//    assign bus_mp = ( msel[1] == 1 ) ? bus_addr[15:8] : bus_addr[7:0];
+-
+-//    always @ (posedge clk_108m) begin
+-//        if (cnt_clk_enable_27m == 1) begin
+-//            msel_ff <= ~ msel_ff;
+-//        end
+-//    end
+-
+-    localparam IDLE = 2'd0;
+-    localparam LATCH = 2'd1;
+-    localparam FINISH1 = 2'd3;
+-    localparam FINISH2 = 2'd2;
+-    localparam [3:0] TON = 4'd3;
+-    localparam [3:0] TP = 4'd1; //prefetch time
+-    reg [1:0] state_demux;
+-    reg [3:0] counter_demux;
+-    //reg [15:0] bus_addr_demux;
+-    reg low_byte_demux;
+-    wire update_demux;
+-    assign bus_mp = ( low_byte_demux == 0 ) ? bus_addr[15:8] : bus_addr[7:0];
+-    always @ (posedge clk_108m) begin
+-        if (~bus_reset_n) begin
+-            state_demux <= LATCH;
+-            counter_demux <= 4'd0;
+-            //bus_addr_demux <= ~ bus_addr;
+-            low_byte_demux <= 0;
+-        end 
+-        else begin
+-            counter_demux = counter_demux + 4'd1;
+-            casex ({state_demux, counter_demux})
+-                {IDLE, 4'bxxxx}: begin
+-                    msel <= 2'b00;
+-                    counter_demux <= 4'd0;
+-                    low_byte_demux <= 0;
+-                    if (update_addr == 1 ) begin
+-                        state_demux <= LATCH;
+-                    end
+-                end
+-                {LATCH, 4'd1} : begin
+-                    //bus_addr_demux <= bus_addr;
+-                    msel[1] <= 1;
+-                end
+-                {LATCH, 4'd1 + TON} : begin
+-                    msel[1] <= 0;
+-                end
+-                {LATCH, 4'd1 + TON + TP} : begin
+-                    low_byte_demux <= 1;
+-                end
+-                {LATCH, 4'd1 + TON + TP + TP} : begin
+-                    msel[0] <= 1;
+-                end
+-                {LATCH, 4'd1 + TON + TP + TP + TON} : begin
+-                    msel[0] <= 0;
+-                    msel[1] <= 0;
+-                    state_demux <= FINISH1;
+-                end
+-                {FINISH1, 4'bxxxx}: begin
+-                    if (update_addr == 0 ) begin
+-                        state_demux <= IDLE;
+-                    end
+-                end
+-                {FINISH2, 4'bxxxx}: begin
+-                    if (update_addr == 0 ) begin
+-                        state_demux <= IDLE;
+-                    end
+-                end
+-            endcase
+-        end
+-    end
+-
+-
+-
  
-+    W_Y_PREV8 <= FF_CUR_Y(7 DOWNTO 3) - 1;
-+    W_Y_RANGE8 <= '1' WHEN (
-+        (FF_CUR_Y(7 DOWNTO 3) = PRAMDAT(7 DOWNTO 3) AND FF_CUR_Y(2 DOWNTO 0) >= PRAMDAT(2 DOWNTO 0)) OR
-+        (W_Y_PREV8 = PRAMDAT(7 DOWNTO 3) AND FF_CUR_Y(2 DOWNTO 0) < PRAMDAT(2 DOWNTO 0))) ELSE '0';
-+    W_Y_PREV16 <= FF_CUR_Y(7 DOWNTO 4) - 1;
-+    W_Y_RANGE16 <= '1' WHEN (
-+        (FF_CUR_Y(7 DOWNTO 4) = PRAMDAT(7 DOWNTO 4) AND FF_CUR_Y(3 DOWNTO 0) >= PRAMDAT(3 DOWNTO 0)) OR
-+        (W_Y_PREV16 = PRAMDAT(7 DOWNTO 4) AND FF_CUR_Y(3 DOWNTO 0) < PRAMDAT(3 DOWNTO 0))) ELSE '0';
-+    W_Y_PREV32 <= FF_CUR_Y(7 DOWNTO 5) - 1;
-+    W_Y_RANGE32 <= '1' WHEN (
-+        (FF_CUR_Y(7 DOWNTO 5) = PRAMDAT(7 DOWNTO 5) AND FF_CUR_Y(4 DOWNTO 0) >= PRAMDAT(4 DOWNTO 0)) OR
-+        (W_Y_PREV32 = PRAMDAT(7 DOWNTO 5) AND FF_CUR_Y(4 DOWNTO 0) < PRAMDAT(4 DOWNTO 0))) ELSE '0';
-+
-     -- [Y_TEST]着目スプライトを現ラインに表示するかどうかの信号
--    W_TARGET_SP_EN  <=  '1'     WHEN(   ((W_SPLISTUPY(7 DOWNTO 3) = "00000") AND (REG_R1_SP_SIZE = '0' ) AND (REG_R1_SP_ZOOM='0')) OR
--                                        ((W_SPLISTUPY(7 DOWNTO 4) = "0000" ) AND (REG_R1_SP_SIZE = '1' ) AND (REG_R1_SP_ZOOM='0')) OR
--                                        ((W_SPLISTUPY(7 DOWNTO 4) = "0000" ) AND (REG_R1_SP_SIZE = '0' ) AND (REG_R1_SP_ZOOM='1')) OR
--                                        ((W_SPLISTUPY(7 DOWNTO 5) = "000"  ) AND (REG_R1_SP_SIZE = '1' ) AND (REG_R1_SP_ZOOM='1')) )ELSE
--                        '0';
-+    -- Split the modular range test into low-bit borrow and high-bit match.
-+    -- The current-Y upper groups are prepared independently of VRAM data.
-+    W_TARGET_SP_EN <= '1' WHEN (
-+        (REG_R1_SP_SIZE = '0' AND REG_R1_SP_ZOOM = '0' AND W_Y_RANGE8 = '1') OR
-+        (REG_R1_SP_SIZE = '1' AND REG_R1_SP_ZOOM = '0' AND W_Y_RANGE16 = '1') OR
-+        (REG_R1_SP_SIZE = '0' AND REG_R1_SP_ZOOM = '1' AND W_Y_RANGE16 = '1') OR
-+        (REG_R1_SP_SIZE = '1' AND REG_R1_SP_ZOOM = '1' AND W_Y_RANGE32 = '1')) ELSE '0';
- 
-     -- [Y_TEST]これ以降のスプライトは表示禁止かどうかの信号
-     W_SP_OFF        <=  '1' WHEN( PRAMDAT = ("1101" & SPMODE2 & "000") )ELSE
+     //bus isolation
+     wire bus_data_reverse;
+@@ -732,7 +653,7 @@
+     assign wait_io = wait_io_ff;
+     always @ (posedge clk_54m) begin
+         if (~bus_reset_n) begin
+-            state_wait <= IDLE;
++            state_wait <= WAIT_IDLE;
+             wait_io_ff <= 1;
+         end 
+         else begin
+@@ -797,7 +718,8 @@
+     wire update_addr;
+     `ifdef USE_Y80E
+     y80e_msx_wrapper #(
+-        .BIOS_CE_DIV (4), // 0=legacy, 8=6.75MHz, 4=13.5MHz
++        .BIOS_CE_DIV (4), // retain tested DIV=4
++        .READ_SETUP_CYCLES (5), // first trial: 5 clocks; 7 restores old read guard
+     `else
+     G80a #(
+     `endif
+--- a/fpga/Y80e/y80e_msx_wrapper.v
++++ b/fpga/Y80e/y80e_msx_wrapper.v
+@@ -1,4 +1,4 @@
+-module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0)(
++module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0, READ_SETUP_CYCLES=7)(
+  input RESET_n, CLK_n, clk_enable, clk_falling, WAIT_n, INT_n, NMI_n, BUSRQ_n,
+  input SDRAM_READ_READY, BIOS_FAST_READ,
+  output reg M1_n, MREQ_n, IORQ_n, RD_n, WR_n,
+@@ -47,12 +47,12 @@
+     pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
+    end else state<=STEP;
+    SETUP: begin
+-    // Guard the 108 MHz address mux before asserting bus strobes.
++    // Allow internal address decoding and synchronous ROM prefetch.
+     if (setup_age < 4'd8) setup_age<=setup_age+1'b1;
+-    // Memory reads: seven full 54 MHz periods (129.6 ns).
+-    // The address mux needs ten 108 MHz edges (nominal 92.6 ns).
++    // Memory reads: configurable guard (supported trial values 5..7).
++    // External address mux is absent in the current board configuration.
+     // Keep the original guard and CE for writes, I/O and interrupt ack.
+-    if((!pending_io && !pending_ack && !pending_write && setup_age>=4'd6) ||
++    if((!pending_io && !pending_ack && !pending_write && setup_age >= (READ_SETUP_CYCLES - 1)) ||
+        (setup_age>=4'd8 && clk_enable)) begin
+     // An early read starts before the original SETUP CE. Do not use
+     // that CE to terminate a legacy access; explicit SDRAM ready is OK.

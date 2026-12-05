@@ -1,6 +1,6 @@
-module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
+module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0, READ_SETUP_CYCLES=7)(
  input RESET_n, CLK_n, clk_enable, clk_falling, WAIT_n, INT_n, NMI_n, BUSRQ_n,
- input SDRAM_READ_READY,
+ input SDRAM_READ_READY, BIOS_FAST_READ,
  output reg M1_n, MREQ_n, IORQ_n, RD_n, WR_n,
  output RFSH_n, HALT_n, BUSAK_n,
  output reg [15:0] A, output reg update_addr,
@@ -15,6 +15,11 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  reg [3:0] setup_age;
  reg [2:0] gap_age;
  reg skip_first_access_ce;
+ reg [2:0] bios_ce_count;
+ // Count from assertion of read strobes, not from a free-running phase.
+ // Only supported divisors 4 and 8 enable the experimental path.
+ wire bios_fast_ce = ((BIOS_CE_DIV == 4 && bios_ce_count[1:0] == 2'd3) ||
+                      (BIOS_CE_DIV == 8 && bios_ce_count == 3'd7));
  // STEP resumes the core after a serviced request (which may still be high).
  // INSPECT never advances the core; every STEP is followed by a quiet edge.
  wire bus_request = mr || mw || ios || ia;
@@ -31,7 +36,7 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
  .ftch_tran(fetch),.halt_tran(halt),.dma_ack(dma));
  always @(posedge CLK_n or negedge RESET_n) begin
   if (!RESET_n) begin
-   state<=STEP; setup_age<=0; gap_age<=0; skip_first_access_ce<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
+   state<=STEP; bios_ce_count<=0; setup_age<=0; gap_age<=0; skip_first_access_ce<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
    M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1;
    pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
   end else case(state)
@@ -42,15 +47,16 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
     pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
    end else state<=STEP;
    SETUP: begin
-    // Guard the 108 MHz address mux before asserting bus strobes.
+    // Allow internal address decoding and synchronous ROM prefetch.
     if (setup_age < 4'd8) setup_age<=setup_age+1'b1;
-    // Memory reads: seven full 54 MHz periods (129.6 ns).
-    // The address mux needs ten 108 MHz edges (nominal 92.6 ns).
+    // Memory reads: configurable guard (supported trial values 5..7).
+    // External address mux is absent in the current board configuration.
     // Keep the original guard and CE for writes, I/O and interrupt ack.
-    if((!pending_io && !pending_ack && !pending_write && setup_age>=4'd6) ||
+    if((!pending_io && !pending_ack && !pending_write && setup_age >= (READ_SETUP_CYCLES - 1)) ||
        (setup_age>=4'd8 && clk_enable)) begin
     // An early read starts before the original SETUP CE. Do not use
     // that CE to terminate a legacy access; explicit SDRAM ready is OK.
+    bios_ce_count<=0;
     skip_first_access_ce<=!clk_enable;
     update_addr<=0; M1_n<=~(pending_fetch || pending_ack);
     MREQ_n<=pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
@@ -59,9 +65,11 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1)(
    end
    // Only a positively completed SDRAM read may bypass the legacy CE.
    ACCESS: begin
+    bios_ce_count<=bios_ce_count+1'b1;
     if(clk_enable) skip_first_access_ce<=0;
     if(WAIT_n && ((clk_enable && !skip_first_access_ce) ||
-               (!pending_io && !pending_ack && !pending_write && SDRAM_READ_READY))) begin
+               (!pending_io && !pending_ack && !pending_write && (SDRAM_READ_READY ||
+                (BIOS_FAST_READ && bios_fast_ce))))) begin
     if(!pending_write && !pending_ack) read_data<=DI;
     M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1; gap_age<=0; state<=GAP;
     end
