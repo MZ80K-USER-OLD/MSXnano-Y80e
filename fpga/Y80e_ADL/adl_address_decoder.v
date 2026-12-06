@@ -1,5 +1,5 @@
 // R26 normal memory map. Combinational; caller must latch transaction selection.
-// Not connected to the production bus in v0.5.0b.
+// Connected to wrapper in v0.5.0c.
 module adl_address_decoder (
  input [23:0] cpu_addr24,
  input [7:0] mbase,

@@ -4,6 +4,9 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0, READ_SETUP_
  output reg M1_n, MREQ_n, IORQ_n, RD_n, WR_n,
  output RFSH_n, HALT_n, BUSAK_n,
  output reg [15:0] A, output reg update_addr,
+ output reg [23:0] EXT_A, output reg [22:0] EXT_PHYSICAL_A,
+ output reg EXT_MAPPED, EXT_MREQ_n, EXT_RD_n, EXT_WR_n,
+ input EXT_READY, input [7:0] EXT_DI,
  input [7:0] DI, output reg [7:0] DO, output Data_Reverse);
  wire mr,mw,ios,ior,ia,fetch,halt,dma;
  wire [23:0] ma;
@@ -13,6 +16,14 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0, READ_SETUP_
  wire [7:0] md,iod;
  reg [7:0] read_data;
  reg [2:0] state;
+ wire dec_msx, dec_ext, dec_mapped;
+ wire [15:0] dec_msx_a;
+ wire [22:0] dec_phys;
+ reg pending_ext;
+ adl_address_decoder address_decoder (.cpu_addr24(ma), .mbase(mbase),
+ .mem_cycle((mr || mw) && !ios && !ia), .msx_select(dec_msx),
+ .msx_addr16(dec_msx_a), .ext_select(dec_ext), .ext_mapped(dec_mapped),
+ .physical_addr(dec_phys));
  reg pending_io,pending_ack,pending_write,pending_fetch;
  localparam STEP=0, INSPECT=1, SETUP=2, ACCESS=3, GAP=4;
  reg [3:0] setup_age;
@@ -41,13 +52,17 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0, READ_SETUP_
   if (!RESET_n) begin
    state<=STEP; bios_ce_count<=0; setup_age<=0; gap_age<=0; skip_first_access_ce<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
    M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1;
+   pending_ext<=0; EXT_A<=0; EXT_PHYSICAL_A<=0; EXT_MAPPED<=0;
+   EXT_MREQ_n<=1; EXT_RD_n<=1; EXT_WR_n<=1;
    pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
   end else case(state)
    STEP: state<=INSPECT;
    INSPECT: if(bus_request) begin
-    A<=ios ? ioa : ma[15:0]; DO<=ios ? iod : md;
+    A<=ios ? ioa : (ia ? ma[15:0] : dec_msx_a); DO<=ios ? iod : md;
+    pending_ext<=dec_ext; EXT_A<=dec_ext ? ma : 24'h0;
+    EXT_PHYSICAL_A<=dec_phys; EXT_MAPPED<=dec_mapped;
     pending_io<=ios; pending_ack<=ia; pending_write<=mw || (ios && !ior);
-    pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
+    pending_fetch<=fetch; update_addr<=!dec_ext; setup_age<=0; state<=SETUP;
    end else state<=STEP;
    SETUP: begin
     // Allow internal address decoding and synchronous ROM prefetch.
@@ -61,19 +76,22 @@ module y80e_msx_wrapper #(parameter Mode=0, IOWait=1, BIOS_CE_DIV=0, READ_SETUP_
     // that CE to terminate a legacy access; explicit SDRAM ready is OK.
     bios_ce_count<=0;
     skip_first_access_ce<=!clk_enable;
-    update_addr<=0; M1_n<=~(pending_fetch || pending_ack);
-    MREQ_n<=pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
-    RD_n<=pending_write || pending_ack; WR_n<=~pending_write; state<=ACCESS;
+    update_addr<=0; M1_n<=pending_ext || ~(pending_fetch || pending_ack);
+    MREQ_n<=pending_ext || pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
+    RD_n<=pending_ext || pending_write || pending_ack; WR_n<=pending_ext || ~pending_write;
+    EXT_MREQ_n<=!pending_ext; EXT_RD_n<=!pending_ext || pending_write;
+    EXT_WR_n<=!pending_ext || !pending_write; state<=ACCESS;
     end
    end
    // Only a positively completed SDRAM read may bypass the legacy CE.
    ACCESS: begin
     bios_ce_count<=bios_ce_count+1'b1;
     if(clk_enable) skip_first_access_ce<=0;
-    if(WAIT_n && ((clk_enable && !skip_first_access_ce) ||
+    if(pending_ext ? (!EXT_MAPPED || EXT_READY) : (WAIT_n && ((clk_enable && !skip_first_access_ce) ||
                (!pending_io && !pending_ack && !pending_write && (SDRAM_READ_READY ||
-                (BIOS_FAST_READ && bios_fast_ce))))) begin
-    if(!pending_write && !pending_ack) read_data<=DI;
+                (BIOS_FAST_READ && bios_fast_ce)))))) begin
+    if(!pending_write && !pending_ack) read_data<=pending_ext ? (EXT_MAPPED ? EXT_DI : 8'hff) : DI;
+    EXT_MREQ_n<=1; EXT_RD_n<=1; EXT_WR_n<=1;
     M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1; gap_age<=0; state<=GAP;
     end
    end

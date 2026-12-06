@@ -47,7 +47,7 @@
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\impulse.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\logo_fm.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\megaram.v" type="verilog"/>
-        <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\memory.v" type="verilog"/>
+        <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\memory_adl.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\msx2p_debug.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\ocm\rtc.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\psg_filter.v" type="verilog"/>
@@ -80,8 +80,9 @@
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tn_vdp_v3_v9958\src\v9958_top.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tn_vdp_v3_v9958\src\vram.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v" type="verilog"/>
+        <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\adl_address_decoder.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_msx_wrapper.v" type="verilog"/>
-        <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_normal.v" type="verilog"/>
+        <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_normal_adl.v" type="verilog"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\G80A\T80s.vhd" type="vhdl"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\G80A\g80a.vhd" type="vhdl"/>
         <File path="D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\G80A\t80.vhd" type="vhdl"/>

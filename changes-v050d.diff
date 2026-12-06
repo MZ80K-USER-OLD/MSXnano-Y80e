@@ -1,0 +1,164 @@
+--- fpga/src/memory.v
++++ fpga/src/memory_adl.v
+@@ -1,6 +1,6 @@
+ `define SDRAM_32
+ 
+-module memory_ctrl #(parameter INDEPENDENT_CPU = 0, parameter REFRESH_CYCLES = 400) (
++module memory_ctrl_adl #(parameter INDEPENDENT_CPU = 0, parameter REFRESH_CYCLES = 400) (
+     input wire clk_27m,
+ 	input wire clk_108m,
+ 	input wire bus_reset_n,
+@@ -8,6 +8,10 @@
+ 	input wire video_dlclk,
+ 
+ 	input wire [7:0] mapper_din,
++    input wire ext_req, ext_write,
++    input wire [22:0] ext_addr,
++    output wire ext_done,
++    output reg [7:0] ext_dout,
+     input wire mapper_req,
+     input wire mapper_write,
+ 	input wire megaram_req,
+@@ -70,15 +74,16 @@
+     reg [2:0] sdram_seq;
+     reg enable_sdram;
+     // Request toggle crosses to the SDRAM clock; address/data stay stable until ack.
+-    reg request_toggle, owner_mapper;
++    reg request_toggle, owner_mapper, owner_ext;
+     reg ack_toggle, ack_meta, ack_sync;
+     reg req_meta, req_sync, ready_meta, ready_sync;
+     reg slot_cpu, slot_token;
+     reg [15:0] refresh_count;
+     wire refresh_due = refresh_count >= REFRESH_CYCLES-1;
+     assign memory_ready = ready_sync;
+-    assign mapper_done = (sdram_seq == 3'd4) && owner_mapper;
+-    assign megaram_done = (sdram_seq == 3'd4) && !owner_mapper;
++    assign mapper_done = (sdram_seq == 3'd4) && owner_mapper && !owner_ext;
++    assign megaram_done = (sdram_seq == 3'd4) && !owner_mapper && !owner_ext;
++    assign ext_done = (sdram_seq == 3'd4) && owner_ext;
+ 
+ 
+     always @ (posedge clk_27m) begin
+@@ -89,19 +94,22 @@
+             sdram_write <= 0;
+             request_toggle <= 0;
+             owner_mapper <= 0;
++            owner_ext <= 0;
++            ext_dout <= 8'hff;
+         end
+         else begin
+             enable_sdram <= 0;
+             case ( sdram_seq )
+                 3'd0 : begin
+                     sdram_write <= 0;
+-                    if  ( ( mapper_req == 1 || megaram_req == 1 ) && (!INDEPENDENT_CPU || memory_ready) && ( video_dlclk == 1 && video_dhclk == 1 ) ) begin
++                    if  ( ( mapper_req == 1 || megaram_req == 1 || ext_req == 1 ) && (!INDEPENDENT_CPU || memory_ready) && ( video_dlclk == 1 && video_dhclk == 1 ) ) begin
+                         sdram_seq <= 3'd1;
+                     end
+                 end
+                 3'd1 : begin
+                     enable_sdram <= 1;
+                     owner_mapper <= mapper_req;
++                    owner_ext <= ext_req && !mapper_req && !megaram_req;
+                     if (INDEPENDENT_CPU) request_toggle <= ~request_toggle;
+                     if ( mapper_req == 1 ) begin
+     `ifndef SDRAM_32
+@@ -111,13 +119,16 @@
+     `endif
+                         sdram_write <= mapper_write;
+                     end
+-                    else begin
++                    else if (megaram_req == 1) begin
+     `ifndef SDRAM_32
+                         sdram_addr <= { 2'b10, megaram_addr[19:0] };
+     `else
+                         sdram_addr <= { 3'b10, megaram_addr[20:0] };
+     `endif
+                         sdram_write <= megaram_write;
++                    end else begin
++                        sdram_addr <= ext_addr;
++                        sdram_write <= ext_write;
+                     end
+                     sdram_seq <= 3'd2;
+                 end
+@@ -131,7 +142,9 @@
+                 3'd3 : begin
+                     enable_sdram <= 1;
+                     sdram_write <= 0;
+-                    if ( INDEPENDENT_CPU ? owner_mapper : mapper_req ) begin
++                    if (owner_ext) begin
++                        ext_dout <= RamDbi;
++                    end else if ( INDEPENDENT_CPU ? owner_mapper : mapper_req ) begin
+                         mapper_dout <= RamDbi;
+                     end
+                     else begin
+@@ -140,7 +153,7 @@
+                     sdram_seq <= 3'd4;
+                 end
+                 3'd4 : begin
+-                    if ( mapper_req == 0 && megaram_req == 0 ) begin
++                    if (owner_ext ? !ext_req : (mapper_req == 0 && megaram_req == 0)) begin
+                         sdram_seq <= 3'd0;
+                     end
+                 end
+--- fpga/top_adl.v
++++ fpga/top_adl.v
+@@ -686,6 +686,10 @@
+ `endif
+ 
+     wire sdram_memory_ready, mapper_done, megaram_done;
++    wire [22:0] ext_physical_a;
++    wire ext_mapped, ext_mreq_n, ext_rd_n, ext_wr_n, ext_done;
++    wire [7:0] ext_dout;
++    wire ext_req = ext_mapped && !ext_mreq_n && (!ext_rd_n || !ext_wr_n);
+     reg mapper_data_ready, megaram_data_ready;
+     // One extra 54 MHz edge for the registered cpu_din multiplexer.
+     always @(posedge clk_54m) begin
+@@ -762,9 +766,9 @@
+         .SDRAM_READ_READY (cpu_sdram_read_ready),
+         .BIOS_FAST_READ (cpu_bios_fast_read),
+         // v050c: extension backend stub; no SDRAM access yet.
+-        .EXT_A (), .EXT_PHYSICAL_A (), .EXT_MAPPED (),
+-        .EXT_MREQ_n (), .EXT_RD_n (), .EXT_WR_n (),
+-        .EXT_READY (1'b1), .EXT_DI (8'hff),
++        .EXT_A (), .EXT_PHYSICAL_A (ext_physical_a), .EXT_MAPPED (ext_mapped),
++        .EXT_MREQ_n (ext_mreq_n), .EXT_RD_n (ext_rd_n), .EXT_WR_n (ext_wr_n),
++        .EXT_READY (ext_req && ext_done), .EXT_DI (ext_dout),
+     `endif
+         .DI         (cpu_din),
+         .DO         (cpu_dout),
+@@ -1122,9 +1126,9 @@
+ reg [7:0] megaram_dout;
+ 
+ `ifdef USE_Y80E
+-memory_ctrl #(.INDEPENDENT_CPU(1)) mem1 (
++memory_ctrl_adl #(.INDEPENDENT_CPU(1)) mem1 (
+ `else
+-memory_ctrl mem1 (
++memory_ctrl_adl mem1 (
+ `endif
+     .clk_27m(clk_54m),
+     .clk_108m(clk_108m),
+@@ -1133,6 +1137,11 @@
+     .video_dlclk(VideoDLClk),
+ 
+     .mapper_din(cpu_dout),
++    .ext_req(ext_req),
++    .ext_write(!ext_wr_n),
++    .ext_addr(ext_physical_a),
++    .ext_done(ext_done),
++    .ext_dout(ext_dout),
+     .mapper_req(mapper_req),
+     .mapper_write(mapper_write),
+     .megaram_req(megaram_req),
+--- fpga/MSXNano_Y80e_ADL/MSXNanoTang20K_Y80e_ADL.gprj
++++ fpga/MSXNano_Y80e_ADL/MSXNanoTang20K_Y80e_ADL.gprj
+@@ -48,7 +48,7 @@
+         <File path="../src/impulse.v" type="file.verilog" enable="1"/>
+         <File path="../src/logo_fm.v" type="file.verilog" enable="1"/>
+         <File path="../src/megaram.v" type="file.verilog" enable="1"/>
+-        <File path="../src/memory.v" type="file.verilog" enable="1"/>
++        <File path="../src/memory_adl.v" type="file.verilog" enable="1"/>
+         <File path="../src/msx2p_debug.v" type="file.verilog" enable="1"/>
+         <File path="../src/ocm/rtc.v" type="file.verilog" enable="1"/>
+         <File path="../src/psg_filter.v" type="file.verilog" enable="1"/>

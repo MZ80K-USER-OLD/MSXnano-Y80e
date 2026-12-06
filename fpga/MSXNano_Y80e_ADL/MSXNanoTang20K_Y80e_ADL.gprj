@@ -48,7 +48,7 @@
         <File path="../src/impulse.v" type="file.verilog" enable="1"/>
         <File path="../src/logo_fm.v" type="file.verilog" enable="1"/>
         <File path="../src/megaram.v" type="file.verilog" enable="1"/>
-        <File path="../src/memory.v" type="file.verilog" enable="1"/>
+        <File path="../src/memory_adl.v" type="file.verilog" enable="1"/>
         <File path="../src/msx2p_debug.v" type="file.verilog" enable="1"/>
         <File path="../src/ocm/rtc.v" type="file.verilog" enable="1"/>
         <File path="../src/psg_filter.v" type="file.verilog" enable="1"/>
@@ -81,8 +81,9 @@
         <File path="../tn_vdp_v3_v9958/src/v9958_top.v" type="file.verilog" enable="1"/>
         <File path="../tn_vdp_v3_v9958/src/vram.v" type="file.verilog" enable="1"/>
         <File path="../Y80e_ADL/y80e_core.v" type="file.verilog" enable="1"/>
+        <File path="../Y80e_ADL/adl_address_decoder.v" type="file.verilog" enable="1"/>
         <File path="../Y80e_ADL/y80e_msx_wrapper.v" type="file.verilog" enable="1"/>
-        <File path="../top_normal.v" type="file.verilog" enable="1"/>
+        <File path="../top_normal_adl.v" type="file.verilog" enable="1"/>
         <File path="../G80A/T80s.vhd" type="file.vhdl" enable="1"/>
         <File path="../G80A/g80a.vhd" type="file.vhdl" enable="1"/>
         <File path="../G80A/t80.vhd" type="file.vhdl" enable="1"/>
