@@ -1163,6 +1163,10 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
           12'b1xxx01011111,
           12'b1xxx01xx1100,
           12'b1xxx01xx0010,
+          12'b1xxx01101101, // LD MB,A (or NOP in Z80 mode)
+          12'b1xxx01101110, // LD A,MB (or NOP in Z80 mode)
+          12'b100001111101, // STMIX
+          12'b100001111110, // RSMIX
           12'b1xxx01xx1010: state_nxt = `sIF1B;
           12'b010011101001,
           12'b010111101001,
@@ -5788,7 +5792,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
 /** data path module                                                  Rev 0.0  05/13/2012 **/
 /**                                                                                       **/
 /*******************************************************************************************/
-module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
@@ -5845,15 +5849,23 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
   output  [7:0] dout_io_reg;   /* i/o write data bus                                       */
   output  [7:0] dout_mem_reg;  /* memory write data bus                                    */
   output reg adl_mode;
+  output reg madl_mode;
+  output reg prefix_valid;
+  output data_long, imm_long;
+  reg prefix_data_long, prefix_imm_long;
+  output reg prefix_pending;
+  output reg jp_third;
+  reg [7:0] jp_upper;
   output reg [7:0] mbase;
-  // Foundation only: instruction-controlled updates are not implemented yet.
+  input [`STATE_IDX:0] state_reg;
+  // ADL entry/exit: limited unconditional JP path.
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       adl_mode <= 1'b0;
       mbase <= 8'h00;
     end else if (cpu_ce) begin
-      adl_mode <= 1'b0;
-      mbase <= 8'h00;
+      if (jp_commit && prefix_valid) adl_mode <= data_long;
+      if (mb_write) mbase <= aa_reg_out;
     end
   end
 
@@ -5965,6 +5977,26 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
   reg  [`ALUA_IDX:0] alua_reg    /* synthesis syn_preserve=1 */;
   reg  [`ALUB_IDX:0] alub_reg    /* synthesis syn_preserve=1 */;
   reg [`ALUOP_IDX:0] aluop_reg   /* synthesis syn_preserve=1 */;
+  // v050e foundation: upper bytes are reset-only until long writeback is implemented.
+  reg [7:0] m_bcu_reg, m_deu_reg, m_hlu_reg;
+  reg [7:0] a_bcu_reg, a_deu_reg, a_hlu_reg;
+  reg [7:0] ixu_reg, iyu_reg;
+  reg [23:0] spl_reg;
+  wire [23:0] bc_long = {alt_bnk_reg ? a_bcu_reg : m_bcu_reg, bc_reg_out};
+  wire [23:0] de_long = {alt_bnk_reg ? a_deu_reg : m_deu_reg, de_reg_out};
+  wire [23:0] hl_long = {alt_bnk_reg ? a_hlu_reg : m_hlu_reg, hl_reg_out};
+  wire [23:0] ix_long = {ixu_reg, ix_reg};
+  wire [23:0] iy_long = {iyu_reg, iy_reg};
+  // sp_reg remains SPS. No long instruction may use SPL yet.
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) begin
+      m_bcu_reg <= 8'h00; m_deu_reg <= 8'h00; m_hlu_reg <= 8'h00;
+      a_bcu_reg <= 8'h00; a_deu_reg <= 8'h00; a_hlu_reg <= 8'h00;
+      ixu_reg <= 8'h00; iyu_reg <= 8'h00;
+      spl_reg <= 24'h000000;
+    end
+  end
+
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -6077,6 +6109,56 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
 
   assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
                     cflg_en) && !wait_st;
+  wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
+                   (page_reg == `ED_PAGE) && ld_ctrl && !wait_st;
+  // Width prefix and limited unconditional JP implementation.
+  wire jp_abs = (page_reg == `MAIN_PG) && (inst_reg == 8'hc3);
+  wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) begin jp_third <= 0; jp_upper <= 0; end
+    else if (cpu_ce && ld_ctrl) begin
+      if (state_reg == `sOF2B && jp_abs && imm_long) begin
+        if (!jp_third) jp_third <= 1;
+        else begin jp_upper <= data_in; jp_third <= 0; end
+      end
+    end
+  end
+  wire width_opcode = (inst_reg == 8'h40 || inst_reg == 8'h49 ||
+                       inst_reg == 8'h52 || inst_reg == 8'h5b);
+  assign data_long = prefix_valid ? prefix_data_long : adl_mode;
+  assign imm_long = prefix_valid ? prefix_imm_long : adl_mode;
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) begin
+      madl_mode <= 1'b0;
+      prefix_valid <= 1'b0;
+      prefix_data_long <= 1'b0;
+      prefix_imm_long <= 1'b0;
+      prefix_pending <= 1'b0;
+    end else if (cpu_ce && ld_ctrl) begin
+      if (state_reg == `sDEC2 && page_reg == `ED_PAGE && !wait_st) begin
+        if (inst_reg == 8'h7d) madl_mode <= 1'b1;
+        if (inst_reg == 8'h7e) madl_mode <= 1'b0;
+      end
+      if (state_reg == `sDEC1) begin
+        prefix_pending <= width_opcode;
+        if (width_opcode) begin
+          prefix_valid <= 1'b1;
+          prefix_data_long <= inst_reg[3];
+          prefix_imm_long <= inst_reg[4];
+        end
+      end
+      if (state_reg == `sIF1B) begin
+        if (!prefix_pending) prefix_valid <= 1'b0;
+        prefix_pending <= 1'b0;
+      end
+      if (state_reg == `sINTA || state_reg == `sDMA1) begin
+        prefix_valid <= 1'b0;
+        prefix_pending <= 1'b0;
+      end
+    end
+  end
+  wire mb_write = mb_commit && (inst_reg == 8'h6d);
+  wire mb_read  = mb_commit && (inst_reg == 8'h6e);
   assign ld_regf = wr_addr[`WR_REG] && !wait_st;
 
   /*****************************************************************************************/
@@ -6157,7 +6239,8 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
       iy_reg   <= 16'h0000;
       end
     else if (cpu_ce) begin
-      if (ld_m_aa) m_aa_reg <= data_bus[15:8];
+      if (mb_read && !alt_af_reg) m_aa_reg <= mbase;
+      else if (ld_m_aa) m_aa_reg <= data_bus[15:8];
       if (ld_m_ff) m_ff_reg <= ff_reg_in;
       if (ld_m_bb) m_bb_reg <= data_bus[15:8];
       if (ld_m_cc) m_cc_reg <= data_bus[7:0];
@@ -6165,7 +6248,8 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
       if (ld_m_ee) m_ee_reg <= de_reg_in[7:0];
       if (ld_m_hh) m_hh_reg <= data_bus[15:8];
       if (ld_m_ll) m_ll_reg <= data_bus[7:0];
-      if (ld_a_aa) a_aa_reg <= data_bus[15:8];
+      if (mb_read && alt_af_reg) a_aa_reg <= mbase;
+      else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
       if (ld_a_ff) a_ff_reg <= ff_reg_in;
       if (ld_a_bb) a_bb_reg <= data_bus[15:8];
       if (ld_a_cc) a_cc_reg <= data_bus[7:0];
@@ -6190,7 +6274,15 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
       end
     else if (cpu_ce) begin
       if (ld_ii)  ii_reg  <= data_bus[15:8];
-      if (ld_pc)  pc_reg  <= {8'h00, data_bus};
+      if (jp_commit) begin
+        pc_reg <= {data_long ? (imm_long ? jp_upper : mbase) : mbase,
+                   din1_reg, din0_reg};
+      end else if (ld_pc) begin
+        if (jp_third && state_reg == `sOF2A)
+          pc_reg <= adl_mode ? pc_reg + 24'd1 : {mbase, pc_reg[15:0] + 16'd1};
+        else
+          pc_reg <= {adl_mode ? (pc_reg[15:0] == 16'hffff && data_bus == 16'h0000 && state_reg != `sPCA ? pc_reg[23:16] + 8'd1 : pc_reg[23:16]) : mbase, data_bus};
+      end
       if (ld_rr)
         rr_reg  <= data_bus[15:8];
 `ifdef RREG_EMU
@@ -6240,7 +6332,7 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
       end
     else if (cpu_ce) begin
       if (di_ctl[0])   din0_reg     <= data_in;
-      if (di_ctl[1])   din1_reg     <= data_in;
+      if (di_ctl[1] && !(jp_third && state_reg == `sOF2B)) din1_reg <= data_in;
       if (ld_dout_io)  dout_io_reg  <= data_bus[7:0];
       if (ld_dout_mem) dout_mem_reg <= (do_ctl[0]) ? data_bus[15:8] : data_bus[7:0];
       end
@@ -6482,8 +6574,8 @@ module datapath (adl_mode, mbase, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout
   assign addr_pc  = (addsel_reg[`AD_PC])  ? pc_reg[15:0] : 16'h0000;
   assign addr_sp  = (addsel_reg[`AD_SP])  ? sp_reg     : 16'h0000;
 
-  // Phase 1: legacy address generation remains 16-bit.
-  assign addr_reg_in = {mbase, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
+  // Only PC address path is extended in this revision.
+  assign addr_reg_in = {(adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] : mbase, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
 
   endmodule
 
@@ -7329,12 +7421,13 @@ module machine (cpu_ce, ld_ctrl, state_reg, wait_st, clkc, dmar_reg, intr_reg, l
 /** processor top level                                               Rev 0.0  06/13/2012 **/
 /**                                                                                       **/
 /*******************************************************************************************/
-module y80_top (adl_mode, mbase, cpu_ce, ftch_tran, dma_ack, halt_tran, iack_tran, io_addr_out, io_data_out, io_read, io_strobe,
+module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, cpu_ce, ftch_tran, dma_ack, halt_tran, iack_tran, io_addr_out, io_data_out, io_read, io_strobe,
                 io_tran, ivec_rd, mem_addr_out, mem_data_out, mem_rd, mem_tran, mem_wr,
                 reti_tran, t1, clearb, clkc, dma_req, int_req, io_data_in, ivec_data_in,
                 mem_data_in, nmi_req, resetb, wait_req);
 
   output adl_mode;
+  output madl_mode, prefix_valid, data_long, imm_long;
   output [7:0] mbase;
   output ftch_tran;
   input cpu_ce;
@@ -7437,6 +7530,17 @@ module y80_top (adl_mode, mbase, cpu_ce, ftch_tran, dma_ack, halt_tran, iack_tra
   wire   [`NFLG_IDX:0] nflg_ctl;                           /* negate flag control          */
   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
+  wire jp_third, prefix_pending;
+  wire width_dec = state_reg == `sDEC1 && (inst_reg == 8'h40 || inst_reg == 8'h49 || inst_reg == 8'h52 || inst_reg == 8'h5b);
+  wire jp_extra = state_reg == `sOF2B && page_reg == `MAIN_PG && inst_reg == 8'hc3 && imm_long && !jp_third;
+  wire [`STATE_IDX:0] state_nxt_raw;
+  wire [`PCCTL_IDX:0] pc_sel_raw;
+  wire [`TTYPE_IDX:0] tran_sel_raw;
+  wire [`ADCTL_IDX:0] add_sel_raw;
+  assign state_nxt = jp_extra ? `sOF2A : state_nxt_raw;
+  assign pc_sel = width_dec ? `PC_LD : pc_sel_raw;
+  assign tran_sel = jp_extra ? `TRAN_IF : tran_sel_raw;
+  assign add_sel = jp_extra ? `ADD_PC : add_sel_raw;
   wire  [`STATE_IDX:0] state_nxt, state_reg;               /* machine state                */
   wire   [`TFLG_IDX:0] tflg_ctl;                           /* temp flag control            */
   wire  [`TTYPE_IDX:0] tran_sel;                           /* transaction type             */
@@ -7478,7 +7582,7 @@ module y80_top (adl_mode, mbase, cpu_ce, ftch_tran, dma_ack, halt_tran, iack_tra
   /* control module                                                                        */
   /*                                                                                       */
   /*****************************************************************************************/
-  control CONTROL   ( .add_sel(add_sel), .alua_sel(alua_sel), .alub_sel(alub_sel),
+  control CONTROL   ( .add_sel(add_sel_raw), .alua_sel(alua_sel), .alub_sel(alub_sel),
                       .aluop_sel(aluop_sel), .cflg_en(cflg_en), .di_ctl(di_ctl),
                       .do_ctl(do_ctl), .ex_af_pls(ex_af_pls), .ex_bank_pls(ex_bank_pls),
                       .ex_dehl_inst(ex_dehl_inst), .halt_nxt(halt_nxt), .hflg_ctl(hflg_ctl),
@@ -7486,9 +7590,9 @@ module y80_top (adl_mode, mbase, cpu_ce, ftch_tran, dma_ack, halt_tran, iack_tra
                       .imd_ctl(imd_ctl), .ld_dmaa(ld_dmaa), .ld_inst(ld_inst),
                       .ld_inta(ld_inta), .ld_page(ld_page), .ld_wait(ld_wait),
                       .nflg_ctl(nflg_ctl), .output_inh(output_inh), .page_sel(page_sel),
-                      .pc_sel(pc_sel), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
+                      .pc_sel(pc_sel_raw), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
                       .rd_nxt(rd_nxt), .reti_nxt(reti_nxt), .rreg_en(rreg_en), .sflg_en(sflg_en),
-                      .state_nxt(state_nxt), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel),
+                      .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
                       .wr_addr(wr_addr), .wr_frst(wr_frst), .zflg_en(zflg_en),
                       .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
                       .intr_reg(intr_reg), .page_reg(page_reg), .par_bit(par_bit),
@@ -7501,7 +7605,8 @@ module y80_top (adl_mode, mbase, cpu_ce, ftch_tran, dma_ack, halt_tran, iack_tra
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .adl_mode(adl_mode), .mbase(mbase), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
+  datapath DATAPATH ( .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
+                      .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
                       .inst_reg(inst_reg), .intr_reg(intr_reg), .page_reg(page_reg),
                       .par_bit(par_bit), .sign_bit(sign_bit), .tflg_reg(tflg_reg),

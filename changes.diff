@@ -1,76 +1,151 @@
---- fpga/Y80e_ADL/y80e_msx_wrapper.v (v050b)
-+++ fpga/Y80e_ADL/y80e_msx_wrapper.v (v050c)
-@@ -4,6 +4,9 @@
-  output reg M1_n, MREQ_n, IORQ_n, RD_n, WR_n,
-  output RFSH_n, HALT_n, BUSAK_n,
-  output reg [15:0] A, output reg update_addr,
-+ output reg [23:0] EXT_A, output reg [22:0] EXT_PHYSICAL_A,
-+ output reg EXT_MAPPED, EXT_MREQ_n, EXT_RD_n, EXT_WR_n,
-+ input EXT_READY, input [7:0] EXT_DI,
-  input [7:0] DI, output reg [7:0] DO, output Data_Reverse);
-  wire mr,mw,ios,ior,ia,fetch,halt,dma;
-  wire [23:0] ma;
-@@ -13,6 +16,14 @@
-  wire [7:0] md,iod;
-  reg [7:0] read_data;
-  reg [2:0] state;
-+ wire dec_msx, dec_ext, dec_mapped;
-+ wire [15:0] dec_msx_a;
-+ wire [22:0] dec_phys;
-+ reg pending_ext;
-+ adl_address_decoder address_decoder (.cpu_addr24(ma), .mbase(mbase),
-+ .mem_cycle((mr || mw) && !ios && !ia), .msx_select(dec_msx),
-+ .msx_addr16(dec_msx_a), .ext_select(dec_ext), .ext_mapped(dec_mapped),
-+ .physical_addr(dec_phys));
-  reg pending_io,pending_ack,pending_write,pending_fetch;
-  localparam STEP=0, INSPECT=1, SETUP=2, ACCESS=3, GAP=4;
-  reg [3:0] setup_age;
-@@ -41,13 +52,17 @@
-   if (!RESET_n) begin
-    state<=STEP; bios_ce_count<=0; setup_age<=0; gap_age<=0; skip_first_access_ce<=0; A<=0; DO<=0; read_data<=8'hff; update_addr<=0;
-    M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1;
-+   pending_ext<=0; EXT_A<=0; EXT_PHYSICAL_A<=0; EXT_MAPPED<=0;
-+   EXT_MREQ_n<=1; EXT_RD_n<=1; EXT_WR_n<=1;
-    pending_io<=0; pending_ack<=0; pending_write<=0; pending_fetch<=0;
-   end else case(state)
-    STEP: state<=INSPECT;
-    INSPECT: if(bus_request) begin
--    A<=ios ? ioa : ma[15:0]; DO<=ios ? iod : md;
-+    A<=ios ? ioa : (ia ? ma[15:0] : dec_msx_a); DO<=ios ? iod : md;
-+    pending_ext<=dec_ext; EXT_A<=dec_ext ? ma : 24'h0;
-+    EXT_PHYSICAL_A<=dec_phys; EXT_MAPPED<=dec_mapped;
-     pending_io<=ios; pending_ack<=ia; pending_write<=mw || (ios && !ior);
--    pending_fetch<=fetch; update_addr<=1; setup_age<=0; state<=SETUP;
-+    pending_fetch<=fetch; update_addr<=!dec_ext; setup_age<=0; state<=SETUP;
-    end else state<=STEP;
-    SETUP: begin
-     // Allow internal address decoding and synchronous ROM prefetch.
-@@ -61,19 +76,22 @@
-     // that CE to terminate a legacy access; explicit SDRAM ready is OK.
-     bios_ce_count<=0;
-     skip_first_access_ce<=!clk_enable;
--    update_addr<=0; M1_n<=~(pending_fetch || pending_ack);
--    MREQ_n<=pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
--    RD_n<=pending_write || pending_ack; WR_n<=~pending_write; state<=ACCESS;
-+    update_addr<=0; M1_n<=pending_ext || ~(pending_fetch || pending_ack);
-+    MREQ_n<=pending_ext || pending_io || pending_ack; IORQ_n<=~(pending_io || pending_ack);
-+    RD_n<=pending_ext || pending_write || pending_ack; WR_n<=pending_ext || ~pending_write;
-+    EXT_MREQ_n<=!pending_ext; EXT_RD_n<=!pending_ext || pending_write;
-+    EXT_WR_n<=!pending_ext || !pending_write; state<=ACCESS;
+--- a/fpga/Y80e_ADL/y80e_core.v
++++ b/fpga/Y80e_ADL/y80e_core.v
+@@ -5792,7 +5792,7 @@
+ /** data path module                                                  Rev 0.0  05/13/2012 **/
+ /**                                                                                       **/
+ /*******************************************************************************************/
+-module datapath (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
++module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
+                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
+                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
+@@ -5852,16 +5852,19 @@
+   output reg madl_mode;
+   output reg prefix_valid;
+   output data_long, imm_long;
+-  reg prefix_data_long, prefix_imm_long, prefix_pending;
++  reg prefix_data_long, prefix_imm_long;
++  output reg prefix_pending;
++  output reg jp_third;
++  reg [7:0] jp_upper;
+   output reg [7:0] mbase;
+   input [`STATE_IDX:0] state_reg;
+-  // ADL entry/exit remains a later implementation step.
++  // ADL entry/exit: limited unconditional JP path.
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+       adl_mode <= 1'b0;
+       mbase <= 8'h00;
+     end else if (cpu_ce) begin
+-      // ADL transition writer will be added with the 24-bit PC.
++      if (jp_commit && prefix_valid) adl_mode <= data_long;
+       if (mb_write) mbase <= aa_reg_out;
      end
-    end
-    // Only a positively completed SDRAM read may bypass the legacy CE.
-    ACCESS: begin
-     bios_ce_count<=bios_ce_count+1'b1;
-     if(clk_enable) skip_first_access_ce<=0;
--    if(WAIT_n && ((clk_enable && !skip_first_access_ce) ||
-+    if(pending_ext ? (!EXT_MAPPED || EXT_READY) : (WAIT_n && ((clk_enable && !skip_first_access_ce) ||
-                (!pending_io && !pending_ack && !pending_write && (SDRAM_READ_READY ||
--                (BIOS_FAST_READ && bios_fast_ce))))) begin
--    if(!pending_write && !pending_ack) read_data<=DI;
-+                (BIOS_FAST_READ && bios_fast_ce)))))) begin
-+    if(!pending_write && !pending_ack) read_data<=pending_ext ? (EXT_MAPPED ? EXT_DI : 8'hff) : DI;
-+    EXT_MREQ_n<=1; EXT_RD_n<=1; EXT_WR_n<=1;
-     M1_n<=1; MREQ_n<=1; IORQ_n<=1; RD_n<=1; WR_n<=1; gap_age<=0; state<=GAP;
-     end
-    end
+   end
+@@ -6108,7 +6111,18 @@
+                     cflg_en) && !wait_st;
+   wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
+                    (page_reg == `ED_PAGE) && ld_ctrl && !wait_st;
+-  // Width observation only: do not change instruction execution yet.
++  // Width prefix and limited unconditional JP implementation.
++  wire jp_abs = (page_reg == `MAIN_PG) && (inst_reg == 8'hc3);
++  wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
++  always @(posedge clkc or negedge resetb) begin
++    if (!resetb) begin jp_third <= 0; jp_upper <= 0; end
++    else if (cpu_ce && ld_ctrl) begin
++      if (state_reg == `sOF2B && jp_abs && imm_long) begin
++        if (!jp_third) jp_third <= 1;
++        else begin jp_upper <= data_in; jp_third <= 0; end
++      end
++    end
++  end
+   wire width_opcode = (inst_reg == 8'h40 || inst_reg == 8'h49 ||
+                        inst_reg == 8'h52 || inst_reg == 8'h5b);
+   assign data_long = prefix_valid ? prefix_data_long : adl_mode;
+@@ -6133,7 +6147,10 @@
+           prefix_imm_long <= inst_reg[4];
+         end
+       end
+-      if (state_reg == `sIF1B && !prefix_pending) prefix_valid <= 1'b0;
++      if (state_reg == `sIF1B) begin
++        if (!prefix_pending) prefix_valid <= 1'b0;
++        prefix_pending <= 1'b0;
++      end
+       if (state_reg == `sINTA || state_reg == `sDMA1) begin
+         prefix_valid <= 1'b0;
+         prefix_pending <= 1'b0;
+@@ -6257,7 +6274,15 @@
+       end
+     else if (cpu_ce) begin
+       if (ld_ii)  ii_reg  <= data_bus[15:8];
+-      if (ld_pc)  pc_reg  <= {8'h00, data_bus};
++      if (jp_commit) begin
++        pc_reg <= {data_long ? (imm_long ? jp_upper : mbase) : mbase,
++                   din1_reg, din0_reg};
++      end else if (ld_pc) begin
++        if (jp_third && state_reg == `sOF2A)
++          pc_reg <= adl_mode ? pc_reg + 24'd1 : {mbase, pc_reg[15:0] + 16'd1};
++        else
++          pc_reg <= {adl_mode ? (pc_reg[15:0] == 16'hffff && data_bus == 16'h0000 && state_reg != `sPCA ? pc_reg[23:16] + 8'd1 : pc_reg[23:16]) : mbase, data_bus};
++      end
+       if (ld_rr)
+         rr_reg  <= data_bus[15:8];
+ `ifdef RREG_EMU
+@@ -6307,7 +6332,7 @@
+       end
+     else if (cpu_ce) begin
+       if (di_ctl[0])   din0_reg     <= data_in;
+-      if (di_ctl[1])   din1_reg     <= data_in;
++      if (di_ctl[1] && !(jp_third && state_reg == `sOF2B)) din1_reg <= data_in;
+       if (ld_dout_io)  dout_io_reg  <= data_bus[7:0];
+       if (ld_dout_mem) dout_mem_reg <= (do_ctl[0]) ? data_bus[15:8] : data_bus[7:0];
+       end
+@@ -6549,8 +6574,8 @@
+   assign addr_pc  = (addsel_reg[`AD_PC])  ? pc_reg[15:0] : 16'h0000;
+   assign addr_sp  = (addsel_reg[`AD_SP])  ? sp_reg     : 16'h0000;
+ 
+-  // Phase 1: legacy address generation remains 16-bit.
+-  assign addr_reg_in = {mbase, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
++  // Only PC address path is extended in this revision.
++  assign addr_reg_in = {(adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] : mbase, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
+ 
+   endmodule
+ 
+@@ -7505,6 +7530,17 @@
+   wire   [`NFLG_IDX:0] nflg_ctl;                           /* negate flag control          */
+   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
+   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
++  wire jp_third, prefix_pending;
++  wire width_dec = state_reg == `sDEC1 && (inst_reg == 8'h40 || inst_reg == 8'h49 || inst_reg == 8'h52 || inst_reg == 8'h5b);
++  wire jp_extra = state_reg == `sOF2B && page_reg == `MAIN_PG && inst_reg == 8'hc3 && imm_long && !jp_third;
++  wire [`STATE_IDX:0] state_nxt_raw;
++  wire [`PCCTL_IDX:0] pc_sel_raw;
++  wire [`TTYPE_IDX:0] tran_sel_raw;
++  wire [`ADCTL_IDX:0] add_sel_raw;
++  assign state_nxt = jp_extra ? `sOF2A : state_nxt_raw;
++  assign pc_sel = width_dec ? `PC_LD : pc_sel_raw;
++  assign tran_sel = jp_extra ? `TRAN_IF : tran_sel_raw;
++  assign add_sel = jp_extra ? `ADD_PC : add_sel_raw;
+   wire  [`STATE_IDX:0] state_nxt, state_reg;               /* machine state                */
+   wire   [`TFLG_IDX:0] tflg_ctl;                           /* temp flag control            */
+   wire  [`TTYPE_IDX:0] tran_sel;                           /* transaction type             */
+@@ -7546,7 +7582,7 @@
+   /* control module                                                                        */
+   /*                                                                                       */
+   /*****************************************************************************************/
+-  control CONTROL   ( .add_sel(add_sel), .alua_sel(alua_sel), .alub_sel(alub_sel),
++  control CONTROL   ( .add_sel(add_sel_raw), .alua_sel(alua_sel), .alub_sel(alub_sel),
+                       .aluop_sel(aluop_sel), .cflg_en(cflg_en), .di_ctl(di_ctl),
+                       .do_ctl(do_ctl), .ex_af_pls(ex_af_pls), .ex_bank_pls(ex_bank_pls),
+                       .ex_dehl_inst(ex_dehl_inst), .halt_nxt(halt_nxt), .hflg_ctl(hflg_ctl),
+@@ -7554,9 +7590,9 @@
+                       .imd_ctl(imd_ctl), .ld_dmaa(ld_dmaa), .ld_inst(ld_inst),
+                       .ld_inta(ld_inta), .ld_page(ld_page), .ld_wait(ld_wait),
+                       .nflg_ctl(nflg_ctl), .output_inh(output_inh), .page_sel(page_sel),
+-                      .pc_sel(pc_sel), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
++                      .pc_sel(pc_sel_raw), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
+                       .rd_nxt(rd_nxt), .reti_nxt(reti_nxt), .rreg_en(rreg_en), .sflg_en(sflg_en),
+-                      .state_nxt(state_nxt), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel),
++                      .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
+                       .wr_addr(wr_addr), .wr_frst(wr_frst), .zflg_en(zflg_en),
+                       .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
+                       .intr_reg(intr_reg), .page_reg(page_reg), .par_bit(par_bit),
+@@ -7569,7 +7605,7 @@
+   /* data path module                                                                      */
+   /*                                                                                       */
+   /*****************************************************************************************/
+-  datapath DATAPATH ( .madl_mode(madl_mode), .prefix_valid(prefix_valid),
++  datapath DATAPATH ( .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
+                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
+                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
+                       .inst_reg(inst_reg), .intr_reg(intr_reg), .page_reg(page_reg),

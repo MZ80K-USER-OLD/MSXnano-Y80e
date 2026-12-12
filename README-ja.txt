@@ -1,1 +1,2 @@
-v0.5.0c / v0.5.0bに上書き。ADL専用GPRJを開く。既存16bit版・SDC・core変更なし。拡張バスは仮接続（全読出しFF、書込み破棄、即時応答）。実SDRAM接続は次段階。ADL/MBASE固定のため実機では拡張アクセス未到達。Gowin/HDL simulation未実施。top_adl.vはv043 SETUP5から複製。ローカル変更があれば要比較。
+v0.5.0e3a-partial / v0.5.0e2 に適用
+変更: y80e_core.v のみ。STMIX/RSMIX の MADL 保持と幅指定観測信号を追加。ADL の毎 CE の 0 代入を削除したが、遷移命令がないためリセット後は 0 のまま。幅指定は観測のみで、40/49/52/5B の実行は既存の自己 LD のまま。割込み抑止・MADL 割込み処理・24bit PC・実際の幅切替は未実装。STMIX を用いた実機運用は禁止（割込み仕様未完成）。追加出力は既存 named-port wrapper では未接続なので合成で除去され得る。Gowin/HDL シミュレーション未実施。既存 CE/SDC は変更なし。

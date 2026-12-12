@@ -1,5 +1,6 @@
-v0.4.3 direct internal address trial
-Base: v0.4.1 DIV=4. Replace two RTL files.
-Remove unused external address mux (ports already commented in supplied top.v). Keep update_addr interface for compatibility. Replace WAIT FSM reset reference IDLE with WAIT_IDLE (both zero).
-READ_SETUP_CYCLES=5 default trial; 7 restores original read timing, 6 intermediate. Keep BIOS_CE_DIV=4. Writes, IO, GAP, ACCESS, CPU CE and SDC unchanged. No new physical external bus pins. Do not use with external multiplexed bus hardware.
-No synthesis or hardware test performed. Check boot, DOS, SofaRun, Space Manbow, BASIC and timing. If failure restore 7 or revert patch.
+v050e3b experimental / v050e3a partial baseline
+Only fpga/Y80e_ADL/y80e_core.v changed.
+Unconditional JP C3, width prefix capture, third operand via OF2A/B reuse, PC upper byte, ADL transition.
+NOT complete eZ80: other long operands, ALU, stack, interrupt, MADL, PC relative wrap and all prefix combinations not verified.
+No HDL simulation or Gowin build performed. Do not enable interrupts in ADL tests.
+First test legacy MSX, DOS, SofaRun; then isolated DI test only after review.
