@@ -5877,6 +5877,9 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
   /*                                                                                       */
   /*****************************************************************************************/
   wire         adder_c;                                    /* math carry                   */
+  wire         carry16;                                    /* raw 16-bit ALU carry         */
+  wire pc_inc_carry = carry16 && (alua_reg == `ALUA_ONE) &&
+                      (alub_reg == `ALUB_PC) && (aluop_reg == `ALUOP_ADD);
   wire         adder_hc;                                   /* math half-carry              */
   wire         adder_ov;                                   /* math overflow result         */
   wire         alu_carry;                                  /* final carry                  */
@@ -6281,7 +6284,8 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
         if (jp_third && state_reg == `sOF2A)
           pc_reg <= adl_mode ? pc_reg + 24'd1 : {mbase, pc_reg[15:0] + 16'd1};
         else
-          pc_reg <= {adl_mode ? (pc_reg[15:0] == 16'hffff && data_bus == 16'h0000 && state_reg != `sPCA ? pc_reg[23:16] + 8'd1 : pc_reg[23:16]) : mbase, data_bus};
+          // Carry is an arithmetic data input, not an explicit write enable.
+          pc_reg <= {adl_mode ? (pc_reg[23:16] + {7'b0, (pc_inc_carry && state_reg != `sPCA)}) : mbase, data_bus};
       end
       if (ld_rr)
         rr_reg  <= data_bus[15:8];
@@ -6503,7 +6507,7 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
                      .alua_in(alua_in), .alub_in(alub_in), .aluop_reg(aluop_reg[`AOP_IDX:0]),
                      .carry_bit(carry_bit) );
 
-  alu_math ALUMATH ( .adder_c(adder_c), .adder_hc(adder_hc), .adder_out(adder_out),
+  alu_math ALUMATH ( .carry16(carry16), .adder_c(adder_c), .adder_hc(adder_hc), .adder_out(adder_out),
                      .adder_ov(adder_ov), .alua_in(alua_in), .alub_in(alub_in),
                      .aluop_reg(aluop_reg[`AOP_IDX:0]), .carry_bit(carry_bit),
                      .carry_daa(carry_daa), .daa_op(daa_op), .word_op(word_op) );
@@ -6666,7 +6670,7 @@ module alu_log  (logic_c, logic_hc, logic_out, alua_in, alub_in, aluop_reg, carr
 /** alu math module                                                   Rev 0.0  07/29/2011 **/
 /**                                                                                       **/
 /*******************************************************************************************/
-module alu_math (adder_c, adder_hc, adder_out, adder_ov, alua_in, alub_in, aluop_reg,
+module alu_math (carry16, adder_c, adder_hc, adder_out, adder_ov, alua_in, alub_in, aluop_reg,
                  carry_bit, carry_daa, daa_op, word_op);
 
   input         carry_bit;     /* carry flag                                               */
@@ -6676,6 +6680,7 @@ module alu_math (adder_c, adder_hc, adder_out, adder_ov, alua_in, alub_in, aluop
   input  [15:0] alua_in;       /* alu a input                                              */
   input  [15:0] alub_in;       /* alu b input                                              */
   input  [`AOP_IDX:0] aluop_reg;   /* alu operation control subset                         */
+  output        carry16;       /* raw 16-bit carry */
   output        adder_c;       /* alu math carry result                                    */
   output        adder_hc;      /* alu math half-carry result                               */
   output        adder_ov;      /* alu math overflow result                                 */
@@ -6770,6 +6775,7 @@ module alu_math (adder_c, adder_hc, adder_out, adder_ov, alua_in, alub_in, aluop
   /* alu math flag generation                                                              */
   /*                                                                                       */
   /*****************************************************************************************/
+  assign carry16 = alu3_out[4];
   assign adder_c  = (word_op) ? alu3_out[4] :
                     (daa_op)  ? carry_daa   : alu1_out[4];
   assign adder_hc = (word_op) ? alu2_out[4] : alu0_out[4];
