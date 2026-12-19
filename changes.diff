@@ -1,25 +1,46 @@
 --- a/fpga/Y80e_ADL/y80e_core.v
 +++ b/fpga/Y80e_ADL/y80e_core.v
-@@ -6595,8 +6595,21 @@
-   // ADR1 selects ALU/DIN; ADR2 issues the absolute memory transaction.
-   // Never apply the operand bank to instruction fetch or other ALU addresses.
-   wire abs_mem_addr = abs_mem24 && (state_reg == `sADR2) && addsel_reg[`AD_ALU];
-+  // v050e3e: only the six unindexed accumulator indirect transfers.
-+  // ADR2 consumes the address selected by DEC1. Short transfers retain MBASE.
-+  wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
-+                    (state_reg == `sADR2);
-+  wire indirect_hl = indirect24 && addsel_reg[`AD_HL] &&
-+                     (inst_reg == 8'h77 || inst_reg == 8'h7e);
-+  wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
-+                     (inst_reg == 8'h02 || inst_reg == 8'h0a);
-+  wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
-+                     (inst_reg == 8'h12 || inst_reg == 8'h1a);
+@@ -6576,9 +6576,13 @@
+   assign bsign_ext = {addb_in[7],  addb_in[7],  addb_in[7],  addb_in[7],
+                       addb_in[7],  addb_in[7],  addb_in[7],  addb_in[7]};
+ 
+-  always @ (aluop_reg or adda_in or addb_in or bsign_ext) begin
++  // v050e4: reuse the existing signed-displacement address adder.
++  // Zero-extend the 16-bit operands to expose the carry from bit 15.
++  wire [16:0] addr_disp_sum = {1'b0, adda_in} +
++                             {1'b0, bsign_ext[15:8], addb_in[7:0]};
++  always @ (aluop_reg or adda_in or addb_in or addr_disp_sum) begin
+     case (aluop_reg)
+-      `ALUOP_ADS:  adda_out = adda_in + {bsign_ext[15:8], addb_in[7:0]};
++      `ALUOP_ADS:  adda_out = addr_disp_sum[15:0];
+       `ALUOP_BADD,
+       `ALUOP_ADD:  adda_out = adda_in + addb_in;
+       `ALUOP_APAS: adda_out = adda_in;
+@@ -6605,11 +6609,26 @@
+                      (inst_reg == 8'h02 || inst_reg == 8'h0a);
+   wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
+                      (inst_reg == 8'h12 || inst_reg == 8'h1a);
++  // v050e4: DD/FD 7E and 77 only. ADR1 prepares IX/IY+d; ADR2
++  // launches the data transaction. The signed displacement is always 8 bits.
++  // For +d, carry increments the bank. For -d, absence of carry
++  // decrements it. Compute the adjusted bank in parallel with the low word
++  // so the carry only selects a result, rather than driving a second adder.
++  wire indexed24 = data_long && (state_reg == `sADR2) &&
++                   addsel_reg[`AD_ALU] && (aluop_reg == `ALUOP_ADS) &&
++                   (page_reg == `DD_PAGE || page_reg == `FD_PAGE) &&
++                   (inst_reg == 8'h77 || inst_reg == 8'h7e);
++  wire [7:0] index_upper = page_reg[0] ? iy_long[23:16] : ix_long[23:16];
++  wire [7:0] index_adjusted = index_upper +
++                              (addb_in[7] ? 8'hff : 8'h01);
++  wire [7:0] index_addr_upper = (addr_disp_sum[16] ^ addb_in[7]) ?
++                                index_adjusted : index_upper;
    wire [7:0] addr_upper = (adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] :
--                          abs_mem_addr ? jp_upper : mbase;
-+                          abs_mem_addr ? jp_upper :
-+                          indirect_hl ? hl_long[23:16] :
-+                          indirect_bc ? bc_long[23:16] :
-+                          indirect_de ? de_long[23:16] : mbase;
+                           abs_mem_addr ? jp_upper :
+                           indirect_hl ? hl_long[23:16] :
+                           indirect_bc ? bc_long[23:16] :
+-                          indirect_de ? de_long[23:16] : mbase;
++                          indirect_de ? de_long[23:16] :
++                          indexed24 ? index_addr_upper : mbase;
    assign addr_reg_in = {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
  
    endmodule

@@ -1,0 +1,8 @@
+Y80e ADL staged tests
+RUNNOW.BAT is ONLY for the v0.5.0e4 ADL build.
+ADL01-07, ADL08B, ADL09, ADL09S: run now.
+ADL10 and later: DO NOT RUN until the corresponding RTL is implemented.
+Future tests may hang on incomplete firmware.
+Use freshly booted MSX-DOS. Tests overwrite scratch private RAM.
+Reference model results for future COMs do not certify RTL or hardware.
+See README-ja.txt on PC for stage-specific test descriptions.

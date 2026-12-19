@@ -1,0 +1,198 @@
+=== v050e4 ADL01 ===
+COM out/tests/ADL01.COM 133 bytes
+BDOS ADL01: JP.LIL / JP.SIS. START
+
+BDOS ADL01 PASS: returned, A=5B
+
+PASS: returned to Z80 caller, CE cycles=140
+out/sim/tb_com.v:59: $finish called at 2835000 (1ps)
+=== v050e4 ADL02 ===
+COM out/tests/ADL02.COM 151 bytes
+BDOS ADL02: MB read, reset MB=00. START
+
+BDOS ADL02 PASS: MB read returned 00
+
+PASS: returned to Z80 caller, CE cycles=142
+out/sim/tb_com.v:59: $finish called at 2875000 (1ps)
+=== v050e4 ADL03 ===
+COM out/tests/ADL03.COM 150 bytes
+BDOS ADL03: MB same-value write. START
+
+BDOS ADL03 PASS: MB=00 after write
+
+PASS: returned to Z80 caller, CE cycles=146
+out/sim/tb_com.v:59: $finish called at 2955000 (1ps)
+=== v050e4 ADL04 ===
+COM out/tests/ADL04.COM 185 bytes
+BDOS ADL04: private RAM write/read/execute. START
+
+BDOS ADL04 PASS
+
+PASS: returned to Z80 caller, CE cycles=312
+out/sim/tb_com.v:59: $finish called at 6275000 (1ps)
+=== v050e4 ADL05 ===
+COM out/tests/ADL05.COM 349 bytes
+BDOS ADL05: MB change and restore. START
+
+BDOS ADL05 PASS
+
+PASS: returned to Z80 caller, CE cycles=828
+out/sim/tb_com.v:59: $finish called at 16595000 (1ps)
+=== v050e4 ADL06 ===
+COM out/tests/ADL06.COM 154 bytes
+BDOS ADL06: PC 64K boundary. START
+
+BDOS ADL06 PASS
+
+PASS: returned to Z80 caller, CE cycles=288
+out/sim/tb_com.v:59: $finish called at 5795000 (1ps)
+=== v050e4 ADL07 ===
+COM out/tests/ADL07.COM 142 bytes
+BDOS ADL07: FFFF slot isolation. START
+
+BDOS ADL07 PASS
+
+PASS: returned to Z80 caller, CE cycles=228
+out/sim/tb_com.v:59: $finish called at 4595000 (1ps)
+=== v050e4 ADL08B ===
+COM out/tests/ADL08B.COM 262 bytes
+BDOS ADL08B: HL/BC/DE indirect START
+
+BDOS ADL08B PASS
+
+PASS: returned to Z80 caller, CE cycles=518
+out/sim/tb_com.v:59: $finish called at 10395000 (1ps)
+=== v050e4 ADL09 ===
+COM out/tests/ADL09.COM 2579 bytes
+BDOS ADL09 START
+
+BDOS ADL09 PASS
+
+PASS: returned to Z80 caller, CE cycles=3486
+out/sim/tb_com.v:59: $finish called at 69755000 (1ps)
+=== v050e4 ADL09S ===
+COM out/tests/ADL09S.COM 1373 bytes
+BDOS ADL09S START
+
+BDOS ADL09S PASS
+
+PASS: returned to Z80 caller, CE cycles=1174
+out/sim/tb_com.v:59: $finish called at 23515000 (1ps)
+=== v050e3e ADL01 ===
+COM out/tests/ADL01.COM 133 bytes
+BDOS ADL01: JP.LIL / JP.SIS. START
+
+BDOS ADL01 PASS: returned, A=5B
+
+PASS: returned to Z80 caller, CE cycles=140
+out/sim/tb_com.v:59: $finish called at 2835000 (1ps)
+=== v050e3e ADL02 ===
+COM out/tests/ADL02.COM 151 bytes
+BDOS ADL02: MB read, reset MB=00. START
+
+BDOS ADL02 PASS: MB read returned 00
+
+PASS: returned to Z80 caller, CE cycles=142
+out/sim/tb_com.v:59: $finish called at 2875000 (1ps)
+=== v050e3e ADL03 ===
+COM out/tests/ADL03.COM 150 bytes
+BDOS ADL03: MB same-value write. START
+
+BDOS ADL03 PASS: MB=00 after write
+
+PASS: returned to Z80 caller, CE cycles=146
+out/sim/tb_com.v:59: $finish called at 2955000 (1ps)
+=== v050e3e ADL04 ===
+COM out/tests/ADL04.COM 185 bytes
+BDOS ADL04: private RAM write/read/execute. START
+
+BDOS ADL04 PASS
+
+PASS: returned to Z80 caller, CE cycles=312
+out/sim/tb_com.v:59: $finish called at 6275000 (1ps)
+=== v050e3e ADL05 ===
+COM out/tests/ADL05.COM 349 bytes
+BDOS ADL05: MB change and restore. START
+
+BDOS ADL05 PASS
+
+PASS: returned to Z80 caller, CE cycles=828
+out/sim/tb_com.v:59: $finish called at 16595000 (1ps)
+=== v050e3e ADL06 ===
+COM out/tests/ADL06.COM 154 bytes
+BDOS ADL06: PC 64K boundary. START
+
+BDOS ADL06 PASS
+
+PASS: returned to Z80 caller, CE cycles=288
+out/sim/tb_com.v:59: $finish called at 5795000 (1ps)
+=== v050e3e ADL07 ===
+COM out/tests/ADL07.COM 142 bytes
+BDOS ADL07: FFFF slot isolation. START
+
+BDOS ADL07 PASS
+
+PASS: returned to Z80 caller, CE cycles=228
+out/sim/tb_com.v:59: $finish called at 4595000 (1ps)
+=== v050e3e ADL08B ===
+COM out/tests/ADL08B.COM 262 bytes
+BDOS ADL08B: HL/BC/DE indirect START
+
+BDOS ADL08B PASS
+
+PASS: returned to Z80 caller, CE cycles=518
+out/sim/tb_com.v:59: $finish called at 10395000 (1ps)
+=== v050e3e negative control ADL09 ===
+COM out/tests/ADL09.COM 2579 bytes
+BDOS ADL09 START
+
+BDOS ADL09 FAIL IX_ZERO_READ
+
+FATAL: out/sim/tb_com.v:57: FAIL: passes=0 fails=1 calls=2 adl=0
+       Time: 5475000  Scope: tb_com
+Expected FAIL
+=== v050e3e negative control ADL09S ===
+COM out/tests/ADL09S.COM 1373 bytes
+BDOS ADL09S START
+
+BDOS ADL09S FAIL IX_L_READ
+
+FATAL: out/sim/tb_com.v:57: FAIL: passes=0 fails=1 calls=2 adl=0
+       Time: 6755000  Scope: tb_com
+Expected FAIL
+=== mutation no_bank_correction (ADL09) ===
+COM out/tests/ADL09.COM 2579 bytes
+BDOS ADL09 START
+
+BDOS ADL09 FAIL IX_CARRY_READ
+
+FATAL: out/sim/tb_com.v:57: FAIL: passes=0 fails=1 calls=2 adl=0
+       Time: 25515000  Scope: tb_com
+Expected FAIL
+=== mutation no_borrow (ADL09) ===
+COM out/tests/ADL09.COM 2579 bytes
+BDOS ADL09 START
+
+BDOS ADL09 FAIL IX_BORROW_READ
+
+FATAL: out/sim/tb_com.v:57: FAIL: passes=0 fails=1 calls=2 adl=0
+       Time: 32195000  Scope: tb_com
+Expected FAIL
+=== mutation no_width_check (ADL09S) ===
+COM out/tests/ADL09S.COM 1373 bytes
+BDOS ADL09S START
+
+BDOS ADL09S FAIL IX_S_READ
+
+FATAL: out/sim/tb_com.v:57: FAIL: passes=0 fails=1 calls=2 adl=0
+       Time: 4875000  Scope: tb_com
+Expected FAIL
+=== v050c wrapper/decoder + v050e4 core, SETUP=5, GAP=4, delayed EXT_READY ===
+WRAPPER COM out/tests/ADL09.COM 2579 bytes
+BDOS ADL09 START
+BDOS ADL09 PASS
+PASS: Z80 caller; external reads=50 writes=50 FFFF accesses=20, clocks=31478
+WRAPPER COM out/tests/ADL09S.COM 1373 bytes
+BDOS ADL09S START
+BDOS ADL09S PASS
+PASS: Z80 caller; external reads=6 writes=4 FFFF accesses=0, clocks=10726
