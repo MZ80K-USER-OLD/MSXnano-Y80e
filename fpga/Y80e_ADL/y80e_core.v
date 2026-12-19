@@ -6599,25 +6599,33 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
   // ADR1 selects ALU/DIN; ADR2 issues the absolute memory transaction.
   // Never apply the operand bank to instruction fetch or other ALU addresses.
   wire abs_mem_addr = abs_mem24 && (state_reg == `sADR2) && addsel_reg[`AD_ALU];
-  // v050e3e: only the six unindexed accumulator indirect transfers.
-  // ADR2 consumes the address selected by DEC1. Short transfers retain MBASE.
+  // v050e5: the LD r,(HL) / LD (HL),r opcode families share the
+  // existing ADR2 address path. Exactly one register field must be
+  // memory (110), excluding HALT (76h) and register-only transfers.
+  wire ld_mem_r = (inst_reg[7:6] == 2'b01) &&
+                  ((inst_reg[5:3] == 3'b110) ^ (inst_reg[2:0] == 3'b110));
+  wire ld_mem_n = (inst_reg == 8'h36);
   wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
                     (state_reg == `sADR2);
-  wire indirect_hl = indirect24 && addsel_reg[`AD_HL] &&
-                     (inst_reg == 8'h77 || inst_reg == 8'h7e);
+  // LD (HL),n launches its write in OF1B, not ADR2.
+  wire indirect_hl = data_long && (page_reg == `MAIN_PG) &&
+                     addsel_reg[`AD_HL] &&
+                     (((state_reg == `sADR2) && ld_mem_r) ||
+                      ((state_reg == `sOF1B) && ld_mem_n));
   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
                      (inst_reg == 8'h02 || inst_reg == 8'h0a);
   wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
                      (inst_reg == 8'h12 || inst_reg == 8'h1a);
-  // v050e4: DD/FD 7E and 77 only. ADR1 prepares IX/IY+d; ADR2
-  // launches the data transaction. The signed displacement is always 8 bits.
-  // For +d, carry increments the bank. For -d, absence of carry
-  // decrements it. Compute the adjusted bank in parallel with the low word
-  // so the carry only selects a result, rather than driving a second adder.
-  wire indexed24 = data_long && (state_reg == `sADR2) &&
+  // Reuse the signed displacement carry (v050e4) for all indexed LD
+  // byte transfers. DD/FD 36h launches the write in OF2B, after d and n.
+  // Do not apply this bank to operand fetches or non-memory operations.
+  wire indexed24 = data_long &&
                    addsel_reg[`AD_ALU] && (aluop_reg == `ALUOP_ADS) &&
                    (page_reg == `DD_PAGE || page_reg == `FD_PAGE) &&
-                   (inst_reg == 8'h77 || inst_reg == 8'h7e);
+                   (((state_reg == `sADR2) && ld_mem_r) ||
+                    ((state_reg == `sOF2B) && ld_mem_n));
+  // For +d, carry increments the bank. For -d, absence of carry
+  // decrements it. Compute the adjusted bank in parallel with the low word.
   wire [7:0] index_upper = page_reg[0] ? iy_long[23:16] : ix_long[23:16];
   wire [7:0] index_adjusted = index_upper +
                               (addb_in[7] ? 8'hff : 8'h01);

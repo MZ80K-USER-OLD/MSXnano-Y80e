@@ -1,0 +1,7 @@
+COM sd_tests/ADL10.COM 2737 bytes
+BDOS ADL10 START
+
+BDOS ADL10 FAIL HL_B_READ
+
+FATAL: out/sim/tb_com.v:57: FAIL: passes=0 fails=1 calls=2 adl=0
+       Time: 4435000  Scope: tb_com

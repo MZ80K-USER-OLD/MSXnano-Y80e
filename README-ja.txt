@@ -1,43 +1,56 @@
-v0.5.0e4: IX/IY signed-displacement ADL address generation
-Base: confirmed v0.5.0e3e
-対象: fpga/Y80e_ADL/y80e_core.v のみ。MSXNano_normal、ラッパー、memory、
-Gowin project、SDC、CE、READ_SETUP=5、GAP=4 は変更なし。
+Y80e ADL v0.5.0e5 — 8bitレジスタ間接転送の24bitアドレス拡張
 
-適用方法:
-1. v0.5.0e3e をコミット済みの作業ツリーで以下のどちらか一方。
-   - git apply --check changes.diff → git apply changes.diff
-   - 本 ZIP の fpga/Y80e_ADL/y80e_core.v で同パスのファイルを上書き
-2. ADL版 Gowin project をビルド。実機書き込み。
-3. MSX/MSX-DOS/SofaRun/Space Manbowを確認。
-4. tests の COM を SD カードにコピー、ADL01〜07、ADL08B、
-   ADL09、ADL09S を個別に実行。各 START/PASS/DOS 復帰を確認。
-   ADL08（Bなし）は旧テストなので不要。COMは私有RAMを破壊的に使用する。
-   ADL09S はCOM内の予約データと私有RAMを使用。ADL09は私有RAM01〜04バンク
-   の指定アドレスに書き込む。重要なデータを私有RAMに残さないこと。
-5. Gowin Timing Report / Resource Report を取得。
-   e3e CPU Fmax=58.381MHz を比較基準とし、54MHzクロックのSetup/Hold、
-   MCP維持、CLS、LUT、レジスタ数を確認。
-   Fmax はまだ測定していない。CPUクロックを変更しない。
+対象: v0.5.0e4 (ADL01〜ADL09S実機PASS版)
+旧 core SHA256: 759e36a44f428a5213cea5d2f684b242d98dd93fcf18c7b5c2c51139d5008401
+新 core SHA256: 35d91f9a65aab4ffb1908afdcde4b2110cf1488731c87c789929c74b6b28f499
 
-追加命令（DD/FD 7E,77 のみ）：LD A,(IX/IY+d), LD (IX/IY+d),A。
-data_long=1のときADR2で24bitアドレスを選択。dは符号付き8bitのまま。
-従来の専用アドレスALUの16bit和を17bitにしてキャリー取得。
-正変位・キャリー=1で上位+1、負変位・キャリー=0で上位-1。
-補正候補を下位加算と並列生成し、キャリーと符号で選択。
-Z80短アドレスは従来どおりMBASE:下位16bit。
-IXU/IYUの既存16 FFが使用されるため合成で残る見込み。
-他のインデックス命令、LEA、24bit演算、スタック等は今回未拡張。
+適用手順:
+1. v0.5.0e4 の実機確認済みプロジェクトを Git commit しておく。
+2. このZIP内の fpga/Y80e_ADL/y80e_core.v だけを同じ位置に上書きする。
+   またはリポジトリルートから git apply --check changes.diff, git apply changes.diff。
+   上書きと差分適用の両方は行わない。
+3. 既存ADL版 Gowin プロジェクトをビルド。SDC/PLL/STEP/GAP/READ_SETUP、
+   ラッパー、アドレスデコーダ、SDRAM、非ADLプロジェクトは変更不要。
+4. MSX/BIOS、MSX-DOS、SofaRun、Space Manbowの従来動作を確認。
+5. SDカードに先行配布した ADL10.COM を実行し、START・PASS・DOS復帰を確認。
+   既存 all-staged-tests の ADL10.COM はこのZIPのCOMと完全に同じ。
+   RUNNOW.BAT は以前の10本に ADL10 を追加したもの。必要なら更新する。
+   ADL11以降はまだ実機で実行しない（フリーズの可能性あり）。
+6. Timing Report、Resource Reportを含むimplフォルダZIPで評価する。
 
-シミュレーション: Icarus Verilog 12.0。sim/run.sh によるCOM全10本の
-コア試験PASS。ADL01〜08BのCEサイクル数はe3eと完全一致。
-ADL09/09S は旧e3eでは意図どおりFAIL。上位補正禁止、借り禁止、
-幅判定禁止の故障注入でも意図どおりFAIL。sim/results.txt参照。
-v050cのラッパー＋アドレスデコーダー（SETUP=5/GAP=4）と
-仮想RAMによる接続試験でもADL09/09S PASS。sim/run_wrapper.sh参照。
-FFFFアクセス20回でMSX側MREQ非アクティブを確認。
-実際のSDRAMコントローラ、VDP、MSX-DOS本体、実機タイミングは対象外。
+実装範囲:
+- LD r,(HL), LD (HL),r, LD (HL),n
+- LD r,(IX+d)/(IY+d), LD (IX+d)/(IY+d),r, LD (IX+d)/(IY+d),n
+- r = A,B,C,D,E,H,L, nは8bit, dは符号付き8bit。
+- LD r,(rr) と LD (rr),r はADR2。LD (HL),n はOF1B、
+  LD (IX/IY+d),n はOF2Bのみバンク選択を有効にする。
+- HALT (76h) とレジスタ間LDは除外。DD/FDのH,Lは既存デコードを維持。
+- data_long のときのみ24bitアドレス。短形式はMBASE+16bitを使用。
+- IX/IYの符号付き変位の加算はe4と同じ16bitアドレスALU、carryと
+  displacement signによる上位byte補正を共有。レジスタ/ステート追加なし。
+- 既存のMBASE一致判定とMSX/私有RAM分岐はそのまま。
+- 既存のMCP制約は変更しない。
 
-基準コア SHA256:
-a902b272ce9dedb491f7304b979323e9a79ae3b06ccee7ce3899bb6a9d54f345
-変更後 SHA256:
-759e36a44f428a5213cea5d2f684b242d98dd93fcf18c7b5c2c51139d5008401
+ローカル検証:
+Icarus Verilogによる実RTLテスト。Gowin実機試験ではない。
+CPU単体: ADL01〜ADL07, ADL08B, ADL09, ADL09S, ADL10 全11本PASS。
+既存10本はv050e4とCEサイクル数が一致。ADL10は3308 CEサイクル。
+CPU+既存ラッパー+既存アドレスデコーダ+簡易メモリ: 同11本PASS。
+ADL10で外部RAM read39/write60、外部FFFFアクセス33回、MSX MREQ誤発行なし。
+追加シミュレーション専用LD8WIDTH: CPU単体/ラッパー両方PASS。
+  MBASE=00、上位レジスタ02の状況で、HL/IX/IYそれぞれについて
+  ADL中.S、Z80中.L、普通のZ80で、Bの読出し/Cの書込み/n即値書込み、
+  両メモリ空間のalias非破壊を検証（IX+d=+3/IY+d=-3）。
+  この追加COMはsim内にあり、SDカードへの追加は不要。
+v050e4の未変更RTLでは同じADL10がHL_B_READでFAILすることを確認。
+
+sim/run.sh: Icarus VerilogとvvpがPATHにある環境で単体テスト再現。
+sim/run_wrapper.sh /path/to/MSXnano: 既存ラッパーを含む回帰試験再現。
+sim/results_*.txt: 今回の実行ログ。
+
+制限:
+ADL11 (24bit INC/DEC)、ADL11A (24bit ADD/ADC/SBC)、メモリALU/CB、
+24bit stack/control/interrupt等は今回の範囲外。
+Fmax/CLS/実機の動作はGowinビルド後に確認。
+今回CPUの制御ステートは増やしていないが、デコード経路のタイミングは
+実装後レポートがないため、58MHz維持やSetup/Hold余裕は保証しない。

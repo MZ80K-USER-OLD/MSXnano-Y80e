@@ -1,0 +1,77 @@
+COM sd_tests/ADL01.COM 133 bytes
+BDOS ADL01: JP.LIL / JP.SIS. START
+
+BDOS ADL01 PASS: returned, A=5B
+
+PASS: returned to Z80 caller, CE cycles=140
+out/sim/tb_com.v:59: $finish called at 2835000 (1ps)
+COM sd_tests/ADL02.COM 151 bytes
+BDOS ADL02: MB read, reset MB=00. START
+
+BDOS ADL02 PASS: MB read returned 00
+
+PASS: returned to Z80 caller, CE cycles=142
+out/sim/tb_com.v:59: $finish called at 2875000 (1ps)
+COM sd_tests/ADL03.COM 150 bytes
+BDOS ADL03: MB same-value write. START
+
+BDOS ADL03 PASS: MB=00 after write
+
+PASS: returned to Z80 caller, CE cycles=146
+out/sim/tb_com.v:59: $finish called at 2955000 (1ps)
+COM sd_tests/ADL04.COM 185 bytes
+BDOS ADL04: private RAM write/read/execute. START
+
+BDOS ADL04 PASS
+
+PASS: returned to Z80 caller, CE cycles=312
+out/sim/tb_com.v:59: $finish called at 6275000 (1ps)
+COM sd_tests/ADL05.COM 349 bytes
+BDOS ADL05: MB change and restore. START
+
+BDOS ADL05 PASS
+
+PASS: returned to Z80 caller, CE cycles=828
+out/sim/tb_com.v:59: $finish called at 16595000 (1ps)
+COM sd_tests/ADL06.COM 154 bytes
+BDOS ADL06: PC 64K boundary. START
+
+BDOS ADL06 PASS
+
+PASS: returned to Z80 caller, CE cycles=288
+out/sim/tb_com.v:59: $finish called at 5795000 (1ps)
+COM sd_tests/ADL07.COM 142 bytes
+BDOS ADL07: FFFF slot isolation. START
+
+BDOS ADL07 PASS
+
+PASS: returned to Z80 caller, CE cycles=228
+out/sim/tb_com.v:59: $finish called at 4595000 (1ps)
+COM sd_tests/ADL08B.COM 262 bytes
+BDOS ADL08B: HL/BC/DE indirect START
+
+BDOS ADL08B PASS
+
+PASS: returned to Z80 caller, CE cycles=518
+out/sim/tb_com.v:59: $finish called at 10395000 (1ps)
+COM sd_tests/ADL09.COM 2579 bytes
+BDOS ADL09 START
+
+BDOS ADL09 PASS
+
+PASS: returned to Z80 caller, CE cycles=3486
+out/sim/tb_com.v:59: $finish called at 69755000 (1ps)
+COM sd_tests/ADL09S.COM 1373 bytes
+BDOS ADL09S START
+
+BDOS ADL09S PASS
+
+PASS: returned to Z80 caller, CE cycles=1174
+out/sim/tb_com.v:59: $finish called at 23515000 (1ps)
+COM sd_tests/ADL10.COM 2737 bytes
+BDOS ADL10 START
+
+BDOS ADL10 PASS
+
+PASS: returned to Z80 caller, CE cycles=3308
+out/sim/tb_com.v:59: $finish called at 66195000 (1ps)

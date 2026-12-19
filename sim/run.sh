@@ -4,7 +4,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 iverilog -g2012 -s tb_com -o "$tmp/core.vvp" "$root/fpga/Y80e_ADL/y80e_core.v" "$root/sim/tb_com.v"
-for name in ADL01 ADL02 ADL03 ADL04 ADL05 ADL06 ADL07 ADL08B ADL09 ADL09S; do
+for name in ADL01 ADL02 ADL03 ADL04 ADL05 ADL06 ADL07 ADL08B ADL09 ADL09S ADL10; do
     echo "=== $name ==="
     vvp "$tmp/core.vvp" "+com=$root/tests/$name.COM"
 done
+vvp "$tmp/core.vvp" "+com=$root/sim/LD8WIDTH.COM"

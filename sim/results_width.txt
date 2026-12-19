@@ -1,0 +1,14 @@
+COM e5/sim/LD8WIDTH.COM 1782 bytes
+BDOS LD8WIDTH START
+
+BDOS LD8WIDTH PASS
+
+PASS: returned to Z80 caller, CE cycles=1602
+out/sim/tb_com.v:59: $finish called at 32075000 (1ps)
+WRAPPER COM e5/sim/LD8WIDTH.COM 1782 bytes
+BDOS LD8WIDTH START
+
+BDOS LD8WIDTH PASS
+
+PASS: Z80 caller; external reads=12 writes=9 FFFF accesses=0, clocks=14590
+out/sim/tb_wrapper.v:64: $finish called at 145935000 (1ps)
