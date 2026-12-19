@@ -1,12 +1,25 @@
 --- a/fpga/Y80e_ADL/y80e_core.v
 +++ b/fpga/Y80e_ADL/y80e_core.v
-@@ -6284,7 +6284,8 @@
-         if (jp_third && state_reg == `sOF2A)
-           pc_reg <= adl_mode ? pc_reg + 24'd1 : {mbase, pc_reg[15:0] + 16'd1};
-         else
--          pc_reg <= {adl_mode ? (pc_inc_carry && state_reg != `sPCA ? pc_reg[23:16] + 8'd1 : pc_reg[23:16]) : mbase, data_bus};
-+          // Carry is an arithmetic data input, not an explicit write enable.
-+          pc_reg <= {adl_mode ? (pc_reg[23:16] + {7'b0, (pc_inc_carry && state_reg != `sPCA)}) : mbase, data_bus};
-       end
-       if (ld_rr)
-         rr_reg  <= data_bus[15:8];
+@@ -6595,8 +6595,21 @@
+   // ADR1 selects ALU/DIN; ADR2 issues the absolute memory transaction.
+   // Never apply the operand bank to instruction fetch or other ALU addresses.
+   wire abs_mem_addr = abs_mem24 && (state_reg == `sADR2) && addsel_reg[`AD_ALU];
++  // v050e3e: only the six unindexed accumulator indirect transfers.
++  // ADR2 consumes the address selected by DEC1. Short transfers retain MBASE.
++  wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
++                    (state_reg == `sADR2);
++  wire indirect_hl = indirect24 && addsel_reg[`AD_HL] &&
++                     (inst_reg == 8'h77 || inst_reg == 8'h7e);
++  wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
++                     (inst_reg == 8'h02 || inst_reg == 8'h0a);
++  wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
++                     (inst_reg == 8'h12 || inst_reg == 8'h1a);
+   wire [7:0] addr_upper = (adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] :
+-                          abs_mem_addr ? jp_upper : mbase;
++                          abs_mem_addr ? jp_upper :
++                          indirect_hl ? hl_long[23:16] :
++                          indirect_bc ? bc_long[23:16] :
++                          indirect_de ? de_long[23:16] : mbase;
+   assign addr_reg_in = {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
+ 
+   endmodule

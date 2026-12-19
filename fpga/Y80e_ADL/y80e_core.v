@@ -5980,7 +5980,7 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
   reg  [`ALUA_IDX:0] alua_reg    /* synthesis syn_preserve=1 */;
   reg  [`ALUB_IDX:0] alub_reg    /* synthesis syn_preserve=1 */;
   reg [`ALUOP_IDX:0] aluop_reg   /* synthesis syn_preserve=1 */;
-  // v050e foundation: upper bytes are reset-only until long writeback is implemented.
+  // v050e3c: upper bytes receive long immediate loads.
   reg [7:0] m_bcu_reg, m_deu_reg, m_hlu_reg;
   reg [7:0] a_bcu_reg, a_deu_reg, a_hlu_reg;
   reg [7:0] ixu_reg, iyu_reg;
@@ -5997,6 +5997,16 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
       a_bcu_reg <= 8'h00; a_deu_reg <= 8'h00; a_hlu_reg <= 8'h00;
       ixu_reg <= 8'h00; iyu_reg <= 8'h00;
       spl_reg <= 24'h000000;
+    end else if (cpu_ce && ld_ctrl && !wait_st &&
+                 state_reg == `sOF2B && jp_third && ld_imm24) begin
+      case ({page_reg, inst_reg})
+        {`MAIN_PG, 8'h01}: if (alt_bnk_reg) a_bcu_reg <= data_in; else m_bcu_reg <= data_in;
+        {`MAIN_PG, 8'h11}: if (alt_bnk_reg) a_deu_reg <= data_in; else m_deu_reg <= data_in;
+        {`MAIN_PG, 8'h21}: if (alt_bnk_reg) a_hlu_reg <= data_in; else m_hlu_reg <= data_in;
+        {`DD_PAGE, 8'h21}: ixu_reg <= data_in;
+        {`FD_PAGE, 8'h21}: iyu_reg <= data_in;
+        default: ;
+      endcase
     end
   end
 
@@ -6116,11 +6126,15 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
                    (page_reg == `ED_PAGE) && ld_ctrl && !wait_st;
   // Width prefix and limited unconditional JP implementation.
   wire jp_abs = (page_reg == `MAIN_PG) && (inst_reg == 8'hc3);
+  wire abs_mem24 = imm_long && (page_reg == `MAIN_PG) &&
+                   (inst_reg == 8'h32 || inst_reg == 8'h3a);
+  wire ld_imm24 = data_long && imm_long && ((page_reg == `MAIN_PG && (inst_reg == 8'h01 || inst_reg == 8'h11 || inst_reg == 8'h21)) ||
+                      ((page_reg == `DD_PAGE || page_reg == `FD_PAGE) && inst_reg == 8'h21));
   wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin jp_third <= 0; jp_upper <= 0; end
     else if (cpu_ce && ld_ctrl) begin
-      if (state_reg == `sOF2B && jp_abs && imm_long) begin
+      if (state_reg == `sOF2B && ((jp_abs && imm_long) || ld_imm24 || abs_mem24)) begin
         if (!jp_third) jp_third <= 1;
         else begin jp_upper <= data_in; jp_third <= 0; end
       end
@@ -6578,8 +6592,25 @@ module datapath (jp_third, prefix_pending, madl_mode, prefix_valid, data_long, i
   assign addr_pc  = (addsel_reg[`AD_PC])  ? pc_reg[15:0] : 16'h0000;
   assign addr_sp  = (addsel_reg[`AD_SP])  ? sp_reg     : 16'h0000;
 
-  // Only PC address path is extended in this revision.
-  assign addr_reg_in = {(adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] : mbase, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
+  // ADR1 selects ALU/DIN; ADR2 issues the absolute memory transaction.
+  // Never apply the operand bank to instruction fetch or other ALU addresses.
+  wire abs_mem_addr = abs_mem24 && (state_reg == `sADR2) && addsel_reg[`AD_ALU];
+  // v050e3e: only the six unindexed accumulator indirect transfers.
+  // ADR2 consumes the address selected by DEC1. Short transfers retain MBASE.
+  wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
+                    (state_reg == `sADR2);
+  wire indirect_hl = indirect24 && addsel_reg[`AD_HL] &&
+                     (inst_reg == 8'h77 || inst_reg == 8'h7e);
+  wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
+                     (inst_reg == 8'h02 || inst_reg == 8'h0a);
+  wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
+                     (inst_reg == 8'h12 || inst_reg == 8'h1a);
+  wire [7:0] addr_upper = (adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] :
+                          abs_mem_addr ? jp_upper :
+                          indirect_hl ? hl_long[23:16] :
+                          indirect_bc ? bc_long[23:16] :
+                          indirect_de ? de_long[23:16] : mbase;
+  assign addr_reg_in = {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
 
   endmodule
 
@@ -7538,7 +7569,12 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
   wire jp_third, prefix_pending;
   wire width_dec = state_reg == `sDEC1 && (inst_reg == 8'h40 || inst_reg == 8'h49 || inst_reg == 8'h52 || inst_reg == 8'h5b);
-  wire jp_extra = state_reg == `sOF2B && page_reg == `MAIN_PG && inst_reg == 8'hc3 && imm_long && !jp_third;
+  wire abs_mem24 = imm_long && (page_reg == `MAIN_PG) &&
+                   (inst_reg == 8'h32 || inst_reg == 8'h3a);
+  wire ld_imm24 = data_long && imm_long && ((page_reg == `MAIN_PG && (inst_reg == 8'h01 || inst_reg == 8'h11 || inst_reg == 8'h21)) ||
+                      ((page_reg == `DD_PAGE || page_reg == `FD_PAGE) && inst_reg == 8'h21));
+  wire jp_extra = state_reg == `sOF2B && !jp_third &&
+                  ((page_reg == `MAIN_PG && inst_reg == 8'hc3 && imm_long) || ld_imm24 || abs_mem24);
   wire [`STATE_IDX:0] state_nxt_raw;
   wire [`PCCTL_IDX:0] pc_sel_raw;
   wire [`TTYPE_IDX:0] tran_sel_raw;
