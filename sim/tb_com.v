@@ -187,4 +187,26 @@ module tb_com;
      stack_monitor=0;
    end
  end
+ // v050e9a: every selected SP step must match independent full-width
+ // arithmetic, not just the final pointer of a multi-byte instruction.
+ reg [23:0] step_expected_spl;
+ reg [15:0] step_expected_sps;
+ always @(posedge clkc) if(resetb && cpu_ce && dut.DATAPATH.ld_sp &&
+       dut.DATAPATH.aluop_reg==`ALUOP_ADD &&
+       dut.DATAPATH.alub_reg[`AB_SP] &&
+       (dut.DATAPATH.alua_reg==`ALUA_M1 || dut.DATAPATH.alua_reg==`ALUA_ONE)) begin
+   step_expected_spl=dut.DATAPATH.spl_reg;
+   step_expected_sps=dut.DATAPATH.sp_reg;
+   if(data_long)
+     step_expected_spl=step_expected_spl+
+         (dut.DATAPATH.alua_reg==`ALUA_M1 ? 24'hffffff : 24'd1);
+   else
+     step_expected_sps=step_expected_sps+
+         (dut.DATAPATH.alua_reg==`ALUA_M1 ? 16'hffff : 16'd1);
+   #1;
+   if(dut.DATAPATH.spl_reg!==step_expected_spl ||
+      dut.DATAPATH.sp_reg!==step_expected_sps)
+     $fatal(1,"INC/DEC active SP changed incorrectly (SPL=%h SPS=%h expected %h %h)",
+            dut.DATAPATH.spl_reg,dut.DATAPATH.sp_reg,step_expected_spl,step_expected_sps);
+ end
 endmodule

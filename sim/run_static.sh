@@ -5,8 +5,11 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 python3 "$root/sim/check_decode.py"
 python3 "$root/sim/check_e8.py"
 python3 "$root/sim/check_e9.py"
+python3 "$root/sim/check_e9a.py"
 c++ -O2 -std=c++17 "$root/sim/check_carry.cpp" -o "$tmp/check_carry"
 "$tmp/check_carry"
+c++ -O2 -std=c++17 "$root/sim/check_spl_boundary.cpp" -o "$tmp/check_spl_boundary"
+"$tmp/check_spl_boundary"
 python3 - "$root" <<'PY'
 from pathlib import Path
 import sys

@@ -6448,13 +6448,16 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
       if (ld_sp) begin
         if (data_long) begin
           spl_reg[15:0] <= data_bus;
-          // All pointer steps already use the lower 16-bit ALUMATH.
-          // Its carry16 is no-borrow for ADD FFFFh, carry for ADD 0001h.
+          // v050e9a: the SP step is always +/-1. Reuse the existing
+          // stack address boundary detectors and precomputed bank values.
+          // The lower 16-bit ALUMATH still writes data_bus as before.
+          // Do not feed its late carry16 into SPL's upper-byte write mux:
+          // synthesis can turn a conditional self-hold into a CE path.
           if (aluop_reg == `ALUOP_ADD && alub_reg[`AB_SP]) begin
             if (alua_reg == `ALUA_M1)
-              spl_reg[23:16] <= !carry16 ? spl_dec_bank : spl_reg[23:16];
+              spl_reg[23:16] <= spl_low_wrap_dec ? spl_dec_bank : spl_reg[23:16];
             else if (alua_reg == `ALUA_ONE)
-              spl_reg[23:16] <= carry16 ? spl_inc_bank : spl_reg[23:16];
+              spl_reg[23:16] <= spl_low_wrap_inc ? spl_inc_bank : spl_reg[23:16];
           end else if (stack_page && inst_reg == 8'hf9)
             spl_reg[23:16] <= rr_step_upper; // LD SP,HL/IX/IY
         end else sp_reg <= data_bus;

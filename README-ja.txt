@@ -1,86 +1,65 @@
-Y80e ADL v0.5.0e9 — SPS/SPL・24bitスタック関連命令（実機検証待ち版）
+Y80e ADL v0.5.0e9a — SPL上位byteのcarry-to-CEタイミング改善（実機検証待ち版）
 
-基準: v0.5.0e8（ユーザーがGit COMMIT済み、従来ADLテスト19本・MSX回帰実機PASS）
-旧core SHA256: 7f3076a8fd547b3716370d12efaad24aec1b5847bbe451a61eecae226ea5d87a
-新core SHA256: bc89b720b8dacc8fa5e717e08e72bec7a2b932dd1a8deeeb48b117da1a8e5d26
+基準: v0.5.0e9（ユーザーがGit COMMIT済み、ADLテスト21本・MSX回帰実機PASS）
+旧core SHA256: bc89b720b8dacc8fa5e717e08e72bec7a2b932dd1a8deeeb48b117da1a8e5d26
+新core SHA256: 7dfee6e6023e400420c23aaa8cb6fd129a7efd3a1cbd35e534203fb975213940
 
-注意: 静的デコード照合、独立したスタック/算術/命令モデル、
-パッチ適用確認のみ。Icarus Verilog/vvpが利用できないため、
-実RTLコンパイル、RTLシミュレーション、Gowin合成/配置配線、実機試験は未実施。
-異常時はCOMMIT済みe8に戻す。CALL/RET/RSTのADL処理は今回対象外。
+目的
+e9のGowin Timing Reportでは54MHzに対してFmax 51.838MHz、WNS -0.772ns、
+同一54MHzドメインSetup違反8件、Hold違反0件、Setup TNS -5.041ns。
+8件すべてがinst_reg[7]からALUMATH等を経由してSPL上位byteのCEへ達する経路。
+既存DATAPATH Q->DのMCPをCEに広げず、問題のRTL依存関係を切り離す。
 
-適用・実機検証手順
-1. 保存済みv0.5.0e8のfpga/Y80e_ADL/y80e_core.vをZIPの同名ファイルで上書き。
-   またはリポジトリルートで git apply --check changes.diff、
-   確認後 git apply changes.diff（2方式を同時に行わない）。
-2. ADL版Gowinプロジェクトをビルド。
-   非ADLプロジェクト、CPUラッパー、SD-RAM、MBASEアドレス分岐、
-   PLL、CPU 54MHz、READ_SETUP_CYCLES=5、GAP=4、SDC/MCPは変更なし。
+変更内容
+- SPL上位byteのINC/DEC用データ選択式2か所のみ変更（注釈を除く）。
+- 上位byteの+1/-1は従来通り並列計算したspl_inc_bank/spl_dec_bankを利用する。
+- carry16 / !carry16を使用していた選択を、既存のstack address用
+  spl_low_wrap_inc (全bit=1、FFFFh) / spl_low_wrap_dec (全bit=0、0000h)
+  に置き換える。
+- ALUMATHによる下位16bitの演算、書き戻し、cpu_ce/data_long/ld_spの
+  ゲート条件、alua_regでの加減算判定、上位即値/直接/絶対転送の優先順位は不変。
+  INC/DEC SP、PUSH/POPのスタックステップに適用。
+- 既存BC/DE/HL/IX/IYのcarry-select、PCキャリー、ADD/ADC/SBCのcarry16、
+  EX (SP),rr、MLT、その他命令の処理は変更しない。
+- FF/状態/バスサイクル追加なし。新たな比較器もRTL上は追加せず共用。
+- ADL版以外、PLL、ラッパー、SDRAM、READ_SETUP_CYCLES=5、GAP=4、
+  CPU 54MHz、SDC/MCPは変更なし。
+- 合成によって局所的な比較結果がCEに変換される可能性はあるが、
+  SPL更新の判定から16bit ALUMATHのキャリー伝搬依存を除去した。
+  合成後の配線、Fmax/CLS、違反の消滅はGowin実測が必要。
+  RTL構造の変更だけで54MHzの収束を保証しない。
+
+適用と実機確認
+1. COMMIT済みe9を基準にZIP内fpga/Y80e_ADL/y80e_core.vのみ上書き。
+   またはリポジトリルートで git apply --check changes.diff の後
+   git apply changes.diff（両方同時には行わない）。
+2. ADL版Gowinプロジェクトを通常と同じ条件でビルド。
 3. MSX-DOS、SofaRun、Space Manbowを確認。
-4. 以前のSDカードのCOMはそのまま使用し、tests/RUNNOW.BATだけ更新。
-   ADL15.COM、ADL15X.COMは以前の一括配布版とバイト単位で同一。
-   従来19本と新たに有効化する2本の合計21本について
-   START、PASS、DOS復帰を確認する。
-   ADL16以降の未対応テストはまだ実行しない（ADL18Mは既に検証済み）。
-   テストが使用する外部RAMの領域は破壊される。
-5. Timing ReportとResource Reportを含むimplのZIPを提出。
-   e8基準: CPU Fmax 58.533MHz、54MHz制約、Setup余裕+1.434ns、
-   CPU同一クロックのSetup/Hold違反0、CLS 8868/10368、BSRAM 42/46、
-   CPU MULT9X9 1個。e9はFmax、使用量、タイミング未確認。
+4. 前回のSDカードのRUNNOW.BATとCOMをそのまま実行。
+   ADL01系～ADL15X（ADL18Mを含む既対応21本）、START/PASS/DOS復帰。
+   RUNNOW.BAT・COM・ASMはe9と完全に同じ。SDへの新規コピー不要。
+   未対応ADL16以降のテストは実行しない（ADL18Mを除く）。
+5. Timing Report、Resource Reportを含むimplフォルダをZIP化。
+   合格目標: 54MHz制約でCPU Fmax >=54MHz、CPU setup/hold違反0。
+   e8の58.533MHz、e9の51.838MHzと比較する。
+   e9基準: CLS 8920/10368、CPU core LUT 2997 FF 532、
+   BSRAM 42/46、CPU MULT9X9 1個。
+   全FPGAの違反はe9でsetup 8件/hold 34件。CPU外のholdは別途評価対象。
 
-実装内容
-A. SPS/SPL分離。
-   SPS=従来sp_reg 16bit、SPL=24bit。
-   有効データ幅(data_long)でALU/アドレス入力と書込み先を選ぶ。
-   ADL幅を示すプリフィクスは既存のdata_longを利用。
-   Z80モード/短形式はSPSを選び、SPLは保持する。
-   ADLモード/長形式はSPLを選び、SPSは保持する。
-   SPの加減算は既存16bit ALUMATHのcarry16を利用して上位byteを更新。
-   メモリ要求のアドレスは既存下位アドレスALUと上位byteの繰上/繰下で構成。
-   64KBの境界を越えるPUSH/POP/EXのアドレスを処理する。
-   CALL/RET/RST/割込みのADL時の戻りアドレス長、混在stack frameは未実装。
-
-B. 24bitスタック転送
-   PUSH/POP BC, DE, HL, IX, IY、およびAF。
-   Z80では2byte、長形式では3byte。
-   AFの長形式では上位00hをpushし、pop時に上位byteを破棄する
-   （UM007715-0415の仕様。初期eZ80のerrataに記載された動作は模倣しない）。
-   PUSH: 既存WR1A/Bを一度追加で巡回して上位→中位→下位の順で格納。
-   POP: RD2A/Bを一度追加で巡回。最終readの上位を直接書き、
-   既存din0/din1の下位wordを保持する。
-   EX (SP),HL/IX/IY: RD2A/B・WR2A/Bを1回ずつ追加巡回。
-   SPLは変更せず、SP+2の3byte目を交換する。
-   追加制御は1bitのstack_third、EX上位データ保持用8bit。
-   状態コードや既存制御デコード表は追加・変更しない。
-   16bit命令の巡回数は従来どおり。長形式では追加byte分だけバスサイクル増加。
-
-C. SP転送とSPを使う演算
-   LD SP,nn/Mmn（31）、LD SP,HL/IX/IY（F9/DD F9/FD F9）、
-   LD (nn/Mmn),SP（ED73）、LD SP,(nn/Mmn)（ED7B）。
-   絶対転送は既存の3byte目abs_rr_loopを再利用。
-   INC/DEC SP、ADD HL/IX/IY,SP、ADC/SBC HL,SPを長幅に対応。
-   既存MLT SPは16bit結果を有効なSPの下位wordに書き込む。
-   DSP乗算式、フラグ、ALUステートは変更なし。
-   標準的なネイティブ、短/長プリフィクスの有効幅を使用。
-   Zilogが推奨しないLD SP,Mmnの異幅の組み合わせ等を網羅することは
-   今回の目的外（全プリフィクスの厳密な確認は後の混在モード段階）。
-
-検証状況
-- PUSH/POP 6組、EX/LD SP 3組、INC/DEC SP、LD SP,nn、
-  ADD/ADC/SBC SP、ED73/7B、MLT SPの既存デコード/制御パスを照合。
-- stack loop guard 15形式/4096 page+opcode、1770ケースの
-  独立したスタック動作/アドレス/byte順/短長幅モデル PASS。
-- 既存のINC/DEC 67108864ケース、算術・絶対アドレス・RMW等の
-  静的/独立モデル検証を再実行。
-- 既配布ADL15.COM（382命令）、ADL15X.COM（220命令）が
-  独立COM命令モデルでSTART/PASS/復帰を確認。実RTL PASSではない。
-- ADL15/15XにはAF、INC/DEC SP、ADD/ADC/SBC SP、MLT SP、
-  全プリフィクス組み合わせの個別実機チェックはないことに注意。
-- sim/tb_com.vにスタック全幅アドレス、SPS/SPL分離、byte順の
-  監視を追加した（Icarus実行は未確認）。
-- sim/run_static.sh、sim/results_static.txtに検証手順・ログ。
-  sim/run.sh、sim/run_wrapper.shは21本を対象に更新した。
+検証
+- 修正2か所と注釈を元に戻したソースがe9のSHA256と一致。
+  それ以外のRTL変更なし。
+- 24bit全入力値×INC/DEC: 33,554,432ケースでe9 carry16方式と
+  e9a FFFFh/0000h判定、24bit modulo演算の結果が一致。
+- 33,554,432ケースの独立SPS/SPL短幅モデルPASS。
+- e9までのデコード・独立算術・アドレス・スタックモデルを再実行PASS。
+- ADL15.COM、ADL15X.COMを含む独立COM命令モデルPASS。
+- 実RTLシミュレーション用tb_com.vにSP更新ごとの比較を追加。
+  sim/run_static.sh、sim/results_static.txtで静的・数式モデルを再現できる。
+- Git差分適用、既配布21本COM/ASM、RUNNOW.BATの同一性、ZIP整合性確認済み。
+- 注意: Icarus Verilog/vvpが利用できず実RTLコンパイル/シミュレーション、
+  Gowin合成/配置配線、実機試験は未実施。上記PASSは静的/独立モデルの結果。
+  異常時はCOMMIT済みe9に戻す。
 
 次段階
-ADL16系（ADL16J/16R/16C/16F）: 24bit制御転送、JP/JR、CALL/RET/RST。
-その後、ADL17以降のeZ80固有命令・ブロック命令・混在モードと割込み対応。
+e9aのCPUタイミングと実機回帰結果を確認後、24bit制御転送に進む。

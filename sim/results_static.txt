@@ -144,7 +144,11 @@ Absolute 24-bit address +0/+1/+2 equations: 983040 cases PASS
 LD SP,nn; INC/DEC SP; ADD/ADC/SBC with SP; absolute ED73/7B controls PASS
 Stack loop opcode guard: 15 forms among 4096 PASS
 1770 stack transaction/address/byte-order cases (including AF dummy, 64KB/16MB wrap, short forms) PASS
+e9a: only the two SPL upper-byte selectors and comment changed; e9 source hash matches PASS
+e9a: local zero/all-ones comparators and original bank arithmetic reused PASS
 PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
+e9a direct boundary vs e9 carry16: 33554432 long step cases PASS
+e9a separate SPS/SPL model: 33554432 short step cases PASS
 ADL11.COM 145 instructions ['ADL11 START', 'ADL11 PASS']
 INCWIDTH.COM 3860 instructions ['INCWIDTH START', 'INCWIDTH PASS']
 ADL11A.COM 141 instructions ['ADL11A START', 'ADL11A PASS']
