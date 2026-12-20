@@ -69,6 +69,13 @@ class CPU:
             def disp():
                 d=self.fetch();return d-256 if d&128 else d
             def ea():return (self.pair(hl,wd)+(disp() if idx else 0))&mask
+            # Extended indexed LD before ordinary DD/FD opcode interpretations.
+            if idx and o in [7,0x17,0x27,0xf,0x1f,0x2f,0x31,0x37,0x3e,0x3f]:
+                a=ea()
+                pair=P[o>>4] if o>>4<3 else (('IY' if idx=='IX' else 'IX') if o in (0x31,0x3e) else idx)
+                if o&8:self.mw(a,self.pair(pair,wd),n)
+                else:self.setpair(pair,self.mr(a,n),wd)
+                continue
             if o in [0xf3,0xfb]:self.iff=(o==0xfb);continue
             if o==0:continue
             if o==0x08:
@@ -179,12 +186,6 @@ class CPU:
             if o==0xf9:self.setpair('SP',self.pair(hl,wd),wd);continue
             if o==0xe3:
                 a=self.sp[int(wd)];v=self.mr(a,n);self.mw(a,self.pair(hl,wd),n);self.setpair(hl,v,wd);continue
-            # Extended indirect rr (DD/FD 07,17,27/0F,1F,2F).
-            if idx and o in [7,0x17,0x27,0xf,0x1f,0x2f]:
-                a=ea();pair=P[o>>4]
-                if o&8:self.mw(a,self.pair(pair,wd),n)
-                else:self.setpair(pair,self.mr(a,n),wd)
-                continue
             if o==0xed:
                 op=self.fetch()
                 if op in [0x56,0x5e]:self.im=1 if op==0x56 else 2;continue
@@ -228,8 +229,8 @@ class CPU:
                      3:('BC','IY'),0x13:('DE','IY'),0x23:('HL','IY'),0x54:('IX','IY'),0x33:('IY','IY')}
                 if op in lea:
                     dst,src=lea[op];self.setpair(dst,self.pair(src,wd)+disp(),wd);continue
-                if op in [7,0x17,0x27,0xf,0x1f,0x2f]:
-                    a=self.pair('HL',wd);pair=P[op>>4]
+                if op in [7,0x17,0x27,0xf,0x1f,0x2f,0x36,0x37,0x3e,0x3f]:
+                    a=self.pair('HL',wd);pair=P[op>>4] if op>>4<3 else ('IX' if op&1 else 'IY')
                     if op&8:self.mw(a,self.pair(pair,wd),n)
                     else:self.setpair(pair,self.mr(a,n),wd)
                     continue

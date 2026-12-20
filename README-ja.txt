@@ -1,95 +1,86 @@
-Y80e ADL v0.5.0e11 — Native ADL 24bit memory block instructions（実機検証待ち）
-基準: COMMIT済み v0.5.0e10（ADLテスト26本およびMSX回帰実機PASS）
+Y80e ADL v0.5.0e12 — Native ADL LEA / PEA / extended register indirect LD（実機検証待ち）
+基準: COMMIT済み v0.5.0e11（ADL 28本・MSX回帰実機PASS）
 
-【残りの工程（毎回更新）】
-今回 e11: 24bitブロック転送・比較（LDI/LDD/LDIR/LDDR, CPI/CPD/CPIR/CPDR）
-  追加実機テスト ADL17 / ADL17C。38本中26本実機PASS済み。
-  今回の2本がPASSすれば28/38。
-e12: LEA/PEA/拡張LD（ADL18, ADL18P, ADL19）。
-e13: 混在モードCALL/RET、幅プリフィックス（ADL20S, ADL20C）。
-e14: ADL割込み IM1/IM2/NMI（ADL22I, ADL22V, ADL22N）。
-e15: MADLと混在割込み（ADL23A, ADL23Z）。
-v0.5.0: Zilog標準eZ80との全命令・幅・割込み仕様の照合、
-        未カバー命令（ブロックI/O拡張を含む）の追加、タイミング最適化、
-        MSX回帰、BASIC性能評価。
-        38本PASSは完成の必要条件であり、全eZ80命令を網羅する証明ではない。
-その後: SDRAM先読み/キャッシュ（別ブランチ推奨）。
+【残工程（現状28/38本実機PASS）】
+今回 e12: LEA 10形式、PEA 2形式、拡張LD 30形式。
+  新規実機対象 ADL18 / ADL18P / ADL19（既配布バイナリ）。合格後31/38。
+e13: 混在モードCALL/RET・モード/幅プリフィックス（ADL20S, ADL20C）。33/38。
+e14: ADL割込み IM1/IM2/NMI（ADL22I, ADL22V, ADL22N）。36/38。
+e15: MADL・混在割込み（ADL23A, ADL23Z）。38/38。
+v0.5.0: Zilog標準eZ80の全命令・幅・メモリ・フラグ・割込み仕様との照合、
+        未カバー命令（ブロックI/O拡張など）、実機回帰、BASICベンチ、
+        リソースとタイミングの最適化。38本合格だけで全仕様適合とはしない。
+その後: SDRAM先読み・キャッシュ（別ブランチ推奨）。
 
-【今回の変更】
-* ADL=1かつ幅プリフィックスなし、EDページのA0/A1/A8/A9/B0/B1/B8/B9
-  に限定して24bit化する。Z80モードの既存マイクロコードは維持。
-* HLおよびDEの下位16bitインクリメント/デクリメント処理はALUMATHを再利用。
-  BCは方向に関係なくデクリメントする。
-  上位8bitはrr_step_upper/rr_step_adjustedの既存候補を再利用しつつ、
-  下位16bitが0000/FFFFかを局所比較して選択する。
-  新たにALUMATHの遅いcarry16を上位byteのCEに接続しない。
-* ブロック命令の既存下位レジスタ書戻しと同期して上位byteを更新。
-  RD1A/RD2AでBC、RD2B/IF1BでDE（転送のみ）、WR1B/WR2BまたはBLK2でHL
-  の上位書戻しを既存ld_regf（wait_stを含む）に揃える。
-  EXXによるメイン/オルタネートバンク選択も既存の上位書戻しを共用。
-* 初回のメモリアクセスのHL・DEと、反復時の更新後HL/DEのバンクを選ぶ。
-  ADD_ALU、および登録済みALUB_HL/DEの選択に限定するため、PCフェッチは
-  ブロックデータの上位byteで置換しない。
-* 反復終了およびP/Vを、BC全24bitの減算前値==1で判定する。
-  BC=010001hからの最初のデクリメントで下位16bitが0000hになっても
-  BCUが01hである限り継続する。初期BC=0も24bit modulo演算を維持。
-  CPIR/CPDRの一致検出は既存Z判定とP/Vを使用して終了させる。
-* 反復命令のPCA/PCO終了経路で、非ゼロバンクのPCとフェッチアドレスの
-  上位byteを一致させる。割込み/DMAによる早期離脱でPC-2になるときは
-  PC[15:0]が0000/0001なら上位byteを減算。
-  ADL割込みフレーム、プレフィックス付き命令の再開は後工程。
-* 新規マイクロステートなし、新規レジスタFF宣言なし。
-  元のcontrolモジュールのデコード表・ステート遷移は全て不変。
-  新規組合せ選択が合成時にどう最適化されるかはGowin実測で要確認。
-* 今回はメモリブロック転送・比較8命令のネイティブADL版のみ。
-  INI/IND/INIR/INDR、OUT系およびeZ80拡張I/Oは今回の24bit化対象外。
-  幅プリフィックス付きブロック命令も今回の合格範囲外。
-* 変更する合成対象はfpga/Y80e_ADL/y80e_core.vのみ。
-  通常版、wrapper、SDRAM、PLL、54MHz、SETUP=5、GAP=4、SDC/MCP不変。
-  既存SPL境界比較、e10制御転送を維持。既存サイクル数維持を設計目標とする。
+【今回の実装】
+・対象はADL=1かつ幅プリフィックスなし。
+・LEA: ED02/03/12/13/22/23/32/33/54/55。既存のALUOP_ADSで下位16bit、
+  インデックス用符号付きアドレス加算の上位byteを共用し、IF1Bの既存書戻し
+  ld_regfと同期してBCU/DEU/HLU/IXU/IYUを更新する。
+  元のソース選択をpage_reg[0]から登録済みALUA_IYへ変更。
+  EDページでもIX/IYを正しく選択し、DD/FD/DDCB/FDCBの既存選択と一致させる。
+・PEA: ED65/66。既存のPUSH用stack_loop/stack_thirdとSPL更新回路を共用。
+  24bit符号付き実効アドレスのU/H/Lの順で3byteを積み、SPLを3減算。
+  スタックメモリの最終配置はlittle endian、SPSは変更しない。
+  元のADR2のALUB選択表にはED65/66のDINとTMPの重複があった。
+  符号付き変位を選ぶ先行DINを残し、後続の重複TMPだけを削除。
+  これによりVerilogの先行一致動作を維持しつつparallel_caseの曖昧さを除く。
+・拡張LD: BC/DE/HL/IX/IYと(HL)/(IX+d)/(IY+d)の読出・書込30形式。
+  ED 07/17/27/36/37, 0F/1F/2F/3E/3F。
+  DD/FD 07/17/27/31/37, 0F/1F/2F/3E/3F。
+  既存の絶対アドレス3byte転送のabs_rr_loop/abs_rr_thirdを共用するが、
+  abs_rr_opcodeには含めず、余計な24bit即値取得を起こさない。
+  初回アドレスはHLまたはIX/IY+d。次の2byteは既存の下位加算を利用し、
+  以前の外部アドレス上位byteとFFFF/FFFEの境界判定を用いる。
+  上位byte+1は境界判定と並列計算し、結果を選択する。
+  下位16bitは旧書戻し、高位8bitは3byte目で書戻し。
+  64KB境界および16MB modulo境界でキャリー/借りを処理する。
+・新規マイクロステートなし、新規レジスタFF宣言なし。
+  LEAは既存シーケンスのサイクル数を変えない設計。
+  PEAと拡張LDは3byte目のため既存2状態を1回再使用。
+  Z80モードの追加ループは発生させない（PEAの重複デコード修正を除き
+  既存controlの表は不変）。幅プリフィックス付き新命令は後工程。
+・合成対象の変更はfpga/Y80e_ADL/y80e_core.vのみ。
+  通常版、CPU wrapper、SDRAM、PLL、54MHz、SETUP=5、GAP=4、SDC/MCP不変。
+  SDC例外拡大は行わない。合成結果のLogic/FF/タイミングは要確認。
 
-【適用・実機確認】
-1. COMMIT済みe10を基準に、ZIP内のfpga/Y80e_ADL/y80e_core.vを上書き。
-   またはリポジトリルートで git apply --check changes.diff の後
-   git apply changes.diff（両方法を同時には行わない）。
+【適用手順】
+1. COMMIT済みe11を基準にZIP内のfpga/Y80e_ADL/y80e_core.vを上書き。
+   またはリポジトリルートで git apply --check changes.diff
+   の後に git apply changes.diff（両方の適用方法を併用しない）。
 2. ADL版Gowinプロジェクトを同条件で合成・配置配線。
-3. MSX-DOS、SofaRun、Space Manbowを確認。
-4. 前回までの26本を実行後、ADL17とADL17CでSTART/PASS/DOS復帰を確認。
-   SDカード上のCOMは事前配布の同じファイルを使用する。
-   tests/RUNNOW.BATだけ更新すれば28本まとめて実行できる。
-   ADL17はLDIR/LDDRの正逆64KB境界と周囲メモリ保持。
-   ADL17CはCPIR/CPDRの一致終了、HL更新、BC残数とLDI時BCU借りを確認。
-   これらは8命令全種類/全フラグ/全境界/高BC長時間反復を完全網羅しない。
-   未対応のADL18以降は実行しない（ADL18M/ADL21Rを除く）。
-   異常が出た場合は対象名と表示内容を記録し、必要なら電源再投入。
-5. Timing Report/Resource Report付きimplフォルダをZIP化。
-   合格目標: CPU Fmax >=54MHz、CPU setup/hold違反0。
-   基準e10: 56.021MHz、CPU最悪Setup Slack +0.668ns、
-   CPU同一クロックsetup/hold違反0、CLS 9000/10368 (87%)、
-   CPUコアLUT3146 FF532、BSRAM42/46、CPU MULT9X9 1。
-   SDRAM→VDPの既存クロスドメインSetup違反（e10最悪 -3.197ns）は別課題。
-   CPUタイミング不足時は、MCPを安易に拡大せずRTLを改善する。
+3. MSX-DOS起動、SofaRun起動、Space Manbowプレイ確認。
+4. tests/RUNNOW.BATだけSDカード上で更新して実行（31本）。
+   COMは事前配布済みと同一。新規COMの作成・コピーは不要。
+   ADL18: LEAの正負変位・バンク境界・転送先の確認。
+   ADL18P: PEAのスタック順序・24bitアドレス・DOSへの復帰。
+   ADL19: BC/DE/HLとHL/IX/IY間接アドレスの3byte転送と境界・周囲データ確認。
+   ADL19の既配布版はBC/DE/HLの18形式を重点確認するもので、
+   追加したIX/IYデータ転送12形式はデコード表と演算モデルの確認のみ。
+   これらも最終全命令検証の対象とする。
+5. Timing/Resource Report付きimplフォルダをZIP化。
+   e11基準: CPU Fmax 56.415 MHz、CPU同一クロックSetup slack +0.793ns、
+   CPU setup/hold違反0、CLS 8897/10368 (86%)、CPUコア LUT3175/FF532、
+   BSRAM 42/46。目標はCPU Fmax >=54MHz、同一クロックsetup/hold違反0。
+   不合格時はMCPを広げず、上位バンク加算とアドレスMUXのパスを見直す。
+   CPU以外の既存クロスドメイン制約は別課題として評価する。
 
 【作成側の検証】
-* 実際の従来RTLデコード表の8命令を照合。
-  BC減算/DE/HL書戻し/メモリバス/フラグ/反復制御の状態を確認。
-* 上位byte更新: 全24bitのINC/DECに対する33,554,432通りの算術モデルPASS。
-  全16,777,216個のBC入力について減算前==1と結果ゼロが一致。
-* 独立ブロック1byte処理モデル8192ケースPASS。
-  LDIR/LDDRの65,537byteモデル、CPIR/CPDRのBCUが非ゼロの状態から
-  一致終了するモデル、PC-2バンク境界式PASS。
-* ADL17.COM / ADL17C.COMを含む既存テストの独立命令モデルPASS。
-  既存e10までの静的/算術モデルを再実行PASS。
-* 実RTLシミュレーション用にtb_com.vへブロックアドレス・BC/DE/HL更新、
-  P/Vと終了判定、PCコミットの監視を追加。
-* 開発環境にIcarus Verilog/vvpがなく、実RTLコンパイル・シミュレーション、
-  Gowin、および実機は未実施。モデルPASSを実機PASSとは扱わない。
-* sim/run_static.sh、sim/results_static.txtに静的/独立モデルの検証を収録。
-* Git差分適用、既配布28本のCOM/ASMの同一性、ZIP整合性を確認。
-  不具合時はCOMMIT済みe10に戻す。
+・既存デコード表でLEA 10、PEA 2、拡張LD 30形式の状態・バス・低位書戻しを照合。
+・4096ページ/オペコード組合せの拡張LD/LEAの選択、宛先を確認。
+・65536下位ワード×256変位=16777216通りの符号付きアドレス算術モデルPASS。
+・65536下位アドレスの3byte転送位置、3633 PEAモデルの順序/アドレスPASS。
+・ADL18/18P/19の独立命令モデルと既存静的検証を再実行PASS。
+・sim/tb_com.vにLEA結果・PEAスタック・拡張LD 3アドレス・フラグ監視を追加。
+・Icarus Verilog/vvpがこの開発環境に無いため、実RTLコンパイル/シミュレーション、
+  Gowin合成・タイミング、実機動作は未実施。モデルPASSは実機PASSではない。
+・sim/results_static.txtに静的検証と算術モデルの実行結果を収録。
+  sim/run.sh と sim/run_wrapper.sh に既存31本を設定。
+・Git差分適用、ZIP整合性、31本のCOM/ASMの既配布版との一致を確認。
+  不具合発生時はCOMMIT済みe11へ戻す。
 
-参照: Zilog eZ80 CPU User Manual (UM007715-0415), CPIR/CPDR/LDIR/LDDR。
+参照: Zilog eZ80 CPU User Manual (UM007715-0415)。
 https://www.zilog.com/docs/UM0077.pdf
 
-旧core SHA256: 661a7245fa534fef3ee3716f29877cffa53be3217be05b5dbb7d5848359d8078
-新core SHA256: 3625c212bd05152c43bea5d65275630e40a0120d5fb21227c4b93d683cd47743
+旧core SHA256: 3625c212bd05152c43bea5d65275630e40a0120d5fb21227c4b93d683cd47743
+新core SHA256: 84a9ef1c1b240925f68e8e8e64a08ae472050a6b9a5cb5fe6eebb27889f3f95e

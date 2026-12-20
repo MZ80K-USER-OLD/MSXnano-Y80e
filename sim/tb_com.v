@@ -157,7 +157,7 @@ module tb_com;
        $fatal(1,"Stack address got=%h expected=%h",dut.DATAPATH.addr_reg_in,stack_expected_addr);
    end
    if((dut.state_reg==`sDEC1 || dut.state_reg==`sDEC2) &&
-      !dut.DATAPATH.ctrl_push && !dut.DATAPATH.ctrl_ret &&
+      !dut.DATAPATH.ctrl_push && !dut.DATAPATH.ctrl_ret && !dut.DATAPATH.pea24 &&
       (dut.DATAPATH.stack_push || dut.DATAPATH.stack_pop || dut.DATAPATH.stack_ex)) begin
      stack_monitor=1;
      stack_before_sp=dut.DATAPATH.spl_reg;
@@ -319,5 +319,79 @@ module tb_com;
      $fatal(1,"Block compare flags/termination mismatch");
    if(blk_check_pc && dut.DATAPATH.pc_reg!==blk_pc_exp)
      $fatal(1,"Block repeat PC bank mismatch");
+ end
+ // v050e12: full-width independent monitors.
+ function [23:0] idx_disp24(input [23:0] pair, input [7:0] d);
+   idx_disp24 = pair + {{16{d[7]}},d};
+ endfunction
+ reg [23:0] lea_exp, pea_exp, pea_sp, ind_base, ind_exp;
+ reg [2:0] lea_sel, ind_sel;
+ reg [7:0] lea_flags, pea_flags, ind_flags;
+ reg [15:0] pea_sps;
+ reg pea_active=0, ind_active=0, ind_read=0;
+ always @(posedge clkc) if(resetb && cpu_ce && dut.DATAPATH.lea_wr) begin
+   lea_sel=dut.DATAPATH.lea_dest;
+   lea_exp=idx_disp24(dut.DATAPATH.alua_reg[`AA_IY] ?
+         dut.DATAPATH.iy_long : dut.DATAPATH.ix_long, dut.DATAPATH.din0_reg);
+   lea_flags=dut.DATAPATH.ff_reg_out;
+   #1;
+   if(stack_pair_value(lea_sel)!==lea_exp || dut.DATAPATH.ff_reg_out!==lea_flags)
+     $fatal(1,"LEA 24-bit result/flags mismatch");
+ end
+ always @(posedge clkc) if(resetb && cpu_ce) begin
+   if(dut.DATAPATH.pea24 && dut.state_reg==`sWR1A &&
+      !dut.DATAPATH.stack_third && !dut.DATAPATH.wait_st) begin
+     pea_active=1;
+     pea_exp=idx_disp24(dut.DATAPATH.inst_reg==8'h66 ?
+         dut.DATAPATH.iy_long : dut.DATAPATH.ix_long,dut.DATAPATH.din0_reg);
+     pea_sp=dut.DATAPATH.spl_reg-24'd2;
+     pea_sps=dut.DATAPATH.sp_reg;
+     pea_flags=dut.DATAPATH.ff_reg_out;
+   end
+   if(pea_active && dut.state_reg==`sIF1B) begin
+     #1;
+     if(dut.DATAPATH.spl_reg!==pea_sp || dut.DATAPATH.sp_reg!==pea_sps ||
+        dut.DATAPATH.ff_reg_out!==pea_flags)
+       $fatal(1,"PEA stack pointer/flags mismatch");
+     if(pea_sp<=24'd524285 &&
+        {mem[pea_sp+2],mem[pea_sp+1],mem[pea_sp]}!==pea_exp)
+       $fatal(1,"PEA 24-bit stack contents mismatch");
+     pea_active=0;
+   end
+ end
+ always @(posedge clkc) if(resetb && cpu_ce && dut.DATAPATH.ind_rr_opcode) begin
+   if(dut.DATAPATH.ind_rr_first && dut.DATAPATH.ld_ctrl) begin
+     ind_active=1;
+     ind_base=dut.DATAPATH.ind_rr_index ?
+        idx_disp24(dut.DATAPATH.page_reg==`FD_PAGE ?
+          dut.DATAPATH.iy_long : dut.DATAPATH.ix_long,dut.DATAPATH.din0_reg) :
+        dut.DATAPATH.hl_long;
+     ind_sel=dut.DATAPATH.ind_rr_dest;
+     ind_read=dut.DATAPATH.ind_rr_read;
+     ind_flags=dut.DATAPATH.ff_reg_out;
+     if(ind_read && ind_base<=24'd524285)
+       ind_exp={mem[ind_base+2],mem[ind_base+1],mem[ind_base]};
+     else ind_exp=stack_pair_value(ind_sel);
+     if(dut.DATAPATH.addr_reg_in!==ind_base)
+       $fatal(1,"Indirect LD first address mismatch");
+   end
+   if(ind_active && dut.DATAPATH.ind_rr_second && dut.DATAPATH.ld_ctrl &&
+      dut.DATAPATH.addr_reg_in!==(ind_base+24'd1))
+     $fatal(1,"Indirect LD second address mismatch");
+   if(ind_active && dut.DATAPATH.abs_rr_loop && dut.DATAPATH.ld_ctrl &&
+      dut.DATAPATH.addr_reg_in!==(ind_base+24'd2))
+     $fatal(1,"Indirect LD third address mismatch");
+   if(ind_active && dut.state_reg==`sIF1B) begin
+     #1;
+     if(dut.DATAPATH.ff_reg_out!==ind_flags)
+       $fatal(1,"Indirect LD changed flags");
+     if(ind_base<=24'd524285) begin
+       if(ind_read && stack_pair_value(ind_sel)!==ind_exp)
+         $fatal(1,"Indirect LD register contents mismatch");
+       if(!ind_read && {mem[ind_base+2],mem[ind_base+1],mem[ind_base]}!==ind_exp)
+         $fatal(1,"Indirect LD memory contents mismatch");
+     end
+     ind_active=0;
+   end
  end
 endmodule

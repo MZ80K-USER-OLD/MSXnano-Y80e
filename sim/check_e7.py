@@ -117,10 +117,10 @@ assert seen_math==math_set and seen_abs==abs_set
 for token in ('rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0',
               'rr_math_carry = rr_math_result[8] ^ rr_math_sub',
               'rr_math_zero = !(|{rr_math_result[7:0], adder_out})',
-              'abs_rr_loop = data_long && abs_rr_opcode && !abs_rr_third',
+              'abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third',
               'abs_rr_third && state_reg == `sRD2B',
               'abs_rr_third && state_reg == `sWR2A',
-              'abs_rr_plus2 = tmp_reg + 16\'d2',
+              'abs_rr_plus2 = rr_xfer_base_low + 16\'d2',
               'abs_rr_loop || (abs_rr_second && tmp_reg[0])',
               'wire [15:0] mult_out = alub_in[15:8] * alub_in[7:0];'):
     assert token in s,token

@@ -262,6 +262,82 @@ ED B9: existing memory, count, writeback, flag, repeat controls PASS
 8192 independent single/repeat block-byte cases PASS
 LDIR/LDDR 65537-byte counts, CPIR/CPDR early match with high BC PASS
 Repeat completion/PC-2 target bank equations PASS
+0:09 ADD HL,BC decode, writes, flag enables PASS
+0:19 ADD HL,DE decode, writes, flag enables PASS
+0:29 ADD HL,HL decode, writes, flag enables PASS
+0:39 ADD HL,SP decode, writes, flag enables PASS
+4:09 ADD IX,BC decode, writes, flag enables PASS
+4:19 ADD IX,DE decode, writes, flag enables PASS
+4:29 ADD IX,IX decode, writes, flag enables PASS
+4:39 ADD IX,SP decode, writes, flag enables PASS
+5:09 ADD IY,BC decode, writes, flag enables PASS
+5:19 ADD IY,DE decode, writes, flag enables PASS
+5:29 ADD IY,IY decode, writes, flag enables PASS
+5:39 ADD IY,SP decode, writes, flag enables PASS
+8:42 SBC HL,BC decode, writes, flag enables PASS
+8:4A ADC HL,BC decode, writes, flag enables PASS
+8:52 SBC HL,DE decode, writes, flag enables PASS
+8:5A ADC HL,DE decode, writes, flag enables PASS
+8:62 SBC HL,HL decode, writes, flag enables PASS
+8:6A ADC HL,HL decode, writes, flag enables PASS
+8:72 SBC HL,SP decode, writes, flag enables PASS
+8:7A ADC HL,SP decode, writes, flag enables PASS
+0:22 HL absolute write legacy state/bus path PASS
+0:2A HL absolute read legacy state/bus path PASS
+4:22 IX absolute write legacy state/bus path PASS
+4:2A IX absolute read legacy state/bus path PASS
+5:22 IY absolute write legacy state/bus path PASS
+5:2A IY absolute read legacy state/bus path PASS
+8:43 BC absolute write legacy state/bus path PASS
+8:4B BC absolute read legacy state/bus path PASS
+8:53 DE absolute write legacy state/bus path PASS
+8:5B DE absolute read legacy state/bus path PASS
+8:63 HL absolute write legacy state/bus path PASS
+8:6B HL absolute read legacy state/bus path PASS
+8:73 SP absolute write legacy state/bus path PASS
+8:7B SP absolute read legacy state/bus path PASS
+ED 4C MLT BC uses unchanged multiplier path PASS
+ED 5C MLT DE uses unchanged multiplier path PASS
+ED 6C MLT HL uses unchanged multiplier path PASS
+ED 7C MLT SP uses unchanged multiplier path PASS
+Page/opcode guard model: 20 arithmetic, 14 absolute (4096 combinations), PASS
+Upper-byte carry-select equations: 262144 cases PASS
+24-bit arithmetic/carry/zero/sign/overflow equation model: 201296 cases PASS
+Absolute 24-bit address +0/+1/+2 equations: 983040 cases PASS
+LEA 10 forms and PEA 2 forms: original low-word control paths PASS
+8:07 BC read from HL path PASS
+8:17 DE read from HL path PASS
+8:27 HL read from HL path PASS
+8:37 IX read from HL path PASS
+8:36 IY read from HL path PASS
+8:0F BC write from HL path PASS
+8:1F DE write from HL path PASS
+8:2F HL write from HL path PASS
+8:3F IX write from HL path PASS
+8:3E IY write from HL path PASS
+4:07 BC read from IX path PASS
+4:17 DE read from IX path PASS
+4:27 HL read from IX path PASS
+4:37 IX read from IX path PASS
+4:31 IY read from IX path PASS
+4:0F BC write from IX path PASS
+4:1F DE write from IX path PASS
+4:2F HL write from IX path PASS
+4:3F IX write from IX path PASS
+4:3E IY write from IX path PASS
+5:07 BC read from IY path PASS
+5:17 DE read from IY path PASS
+5:27 HL read from IY path PASS
+5:37 IY read from IY path PASS
+5:31 IX read from IY path PASS
+5:0F BC write from IY path PASS
+5:1F DE write from IY path PASS
+5:2F HL write from IY path PASS
+5:3F IY write from IY path PASS
+5:3E IX write from IY path PASS
+4096 page/opcode combinations: LEA and 30 extended LD guards/destination PASS
+16777216 signed effective-address carry/borrow cases PASS
+65536 indirect base low-word cases and 3633 PEA push address/byte-order cases PASS
 Block boundary INC/DEC 33554432 cases; BC stop/PV all 16777216 values PASS
 PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
 e9a direct boundary vs e9 carry16: 33554432 long step cases PASS
@@ -284,3 +360,6 @@ ADL16F.COM 76 instructions ['ADL16F START', 'ADL16F PASS']
 ADL21R.COM 1271 instructions ['ADL21R START', 'ADL21R PASS']
 ADL17.COM 147 instructions ['ADL17 START', 'ADL17 PASS']
 ADL17C.COM 120 instructions ['ADL17C START', 'ADL17C PASS']
+ADL18.COM 145 instructions ['ADL18 START', 'ADL18 PASS']
+ADL18P.COM 41 instructions ['ADL18P START', 'ADL18P PASS']
+ADL19.COM 544 instructions ['ADL19 START', 'ADL19 PASS']
