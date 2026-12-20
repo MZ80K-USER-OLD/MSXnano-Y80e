@@ -424,4 +424,35 @@ module tb_com;
    if (dut.DATAPATH.upper_dest_ce!==e12b_ce)
      $fatal(1,"Shared upper/low write selector mismatch");
  end
+
+ // Compare new shared arithmetic with the pre-e12d upper step equation.
+ // Block addresses and register writes are checked independently.
+ reg e12c_dec, e12c_wrap;
+ reg [7:0] e12c_step_expected;
+ reg [8:0] e12c_math_expected;
+ reg [7:0] e12c_math_a;
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   e12c_dec=dut.inst_reg[3] || (dut.DATAPATH.block24 && dut.DATAPATH.alub_reg[`AB_BC]);
+   e12c_wrap=dut.DATAPATH.block24 ?
+       (dut.DATAPATH.aluop_reg==`ALUOP_ADD && dut.DATAPATH.block_wrap) :
+       (dut.DATAPATH.carry16 ^ dut.inst_reg[3]);
+   e12c_step_expected=dut.DATAPATH.rr_step_upper+
+       (e12c_wrap ? (e12c_dec ? 8'hff : 8'h01) : 8'h00);
+   if ((dut.DATAPATH.upper_step_valid || dut.DATAPATH.block_step_wr) &&
+        dut.DATAPATH.upper_arith_data!==e12c_step_expected)
+      $fatal(1,"Shared INC/DEC upper write data mismatch");
+   if (dut.DATAPATH.block_addr24 &&
+       dut.DATAPATH.block_step_bank!==e12c_step_expected)
+      $fatal(1,"Shared block address bank mismatch");
+   if (dut.DATAPATH.rr_math_wr) begin
+     e12c_math_a=({8{dut.DATAPATH.alua_reg[`AA_HL]}} & dut.DATAPATH.hl_long[23:16]) |
+                 ({8{dut.DATAPATH.alua_reg[`AA_IX]}} & dut.DATAPATH.ixu_reg) |
+                 ({8{dut.DATAPATH.alua_reg[`AA_IY]}} & dut.DATAPATH.iyu_reg);
+     e12c_math_expected={1'b0, e12c_math_a}+
+         {1'b0, (dut.DATAPATH.rr_step_upper ^ {8{dut.DATAPATH.rr_math_sub}})}+
+         (dut.DATAPATH.carry16 ^ dut.DATAPATH.rr_math_sub);
+     if (dut.DATAPATH.alua_reg[`AA_M1] || dut.DATAPATH.rr_math_result!==e12c_math_expected)
+        $fatal(1,"Shared ADD/ADC/SBC upper result mismatch");
+   end
+ end
 endmodule

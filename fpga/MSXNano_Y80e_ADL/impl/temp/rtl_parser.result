@@ -634,28 +634,28 @@
                         "InstLine": 45,
                         "InstName": "core",
                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                        "ModuleLine": 7961,
+                        "ModuleLine": 7954,
                         "ModuleName": "y80_top",
                         "SubInsts": [
                             {
                                 "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                "InstLine": 8108,
+                                "InstLine": 8101,
                                 "InstName": "EXTINT",
                                 "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                "ModuleLine": 7737,
+                                "ModuleLine": 7730,
                                 "ModuleName": "extint"
                             },
                             {
                                 "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                "InstLine": 8129,
+                                "InstLine": 8122,
                                 "InstName": "MACHINE",
                                 "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                "ModuleLine": 7902,
+                                "ModuleLine": 7895,
                                 "ModuleName": "machine"
                             },
                             {
                                 "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                "InstLine": 8139,
+                                "InstLine": 8132,
                                 "InstName": "CONTROL",
                                 "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
                                 "ModuleLine": 558,
@@ -663,7 +663,7 @@
                             },
                             {
                                 "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                "InstLine": 8162,
+                                "InstLine": 8155,
                                 "InstName": "DATAPATH",
                                 "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
                                 "ModuleLine": 5776,
@@ -671,50 +671,50 @@
                                 "SubInsts": [
                                     {
                                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "InstLine": 6863,
+                                        "InstLine": 6856,
                                         "InstName": "AMUX",
                                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "ModuleLine": 7421,
+                                        "ModuleLine": 7414,
                                         "ModuleName": "aluamux"
                                     },
                                     {
                                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "InstLine": 6869,
+                                        "InstLine": 6862,
                                         "InstName": "BMUX",
                                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "ModuleLine": 7533,
+                                        "ModuleLine": 7526,
                                         "ModuleName": "alubmux"
                                     },
                                     {
                                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "InstLine": 6880,
+                                        "InstLine": 6873,
                                         "InstName": "ALULOG",
                                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "ModuleLine": 7135,
+                                        "ModuleLine": 7128,
                                         "ModuleName": "alu_log"
                                     },
                                     {
                                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "InstLine": 6884,
+                                        "InstLine": 6877,
                                         "InstName": "ALUMATH",
                                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "ModuleLine": 7204,
+                                        "ModuleLine": 7197,
                                         "ModuleName": "alu_math"
                                     },
                                     {
                                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "InstLine": 6889,
+                                        "InstLine": 6882,
                                         "InstName": "ALUSHFT",
                                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "ModuleLine": 7349,
+                                        "ModuleLine": 7342,
                                         "ModuleName": "alu_shft"
                                     },
                                     {
                                         "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "InstLine": 6892,
+                                        "InstLine": 6885,
                                         "InstName": "ALUOUT",
                                         "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
-                                        "ModuleLine": 7639,
+                                        "ModuleLine": 7632,
                                         "ModuleName": "aluout"
                                     }
                                 ]

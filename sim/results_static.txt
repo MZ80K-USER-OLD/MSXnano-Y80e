@@ -352,6 +352,10 @@ Legacy CONTROL and macros unchanged PASS
 10848 active-state/WAIT/ld_ctrl/third-byte/bank model cases; 3584 pair and 552 early write events PASS
 132 actual register-write table entries decoded; old/new destination equivalence PASS
 Legacy CONTROL and macros unchanged PASS
+60 arithmetic producer decode cases: same registered ALUA/ALUB/ALUOP PASS
+Legacy ALUMATH and CONTROL unchanged PASS
+2048 upper step/carry and block boundary cases PASS
+33554432 full 24-bit INC/DEC and block step cases PASS
 Block boundary INC/DEC 33554432 cases; BC stop/PV all 16777216 values PASS
 PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
 e9a direct boundary vs e9 carry16: 33554432 long step cases PASS

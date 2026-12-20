@@ -6072,35 +6072,18 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                      ((!inst_reg[0] && (state_reg == `sWR1B || state_reg == `sWR2B)) ||
                       (inst_reg[0] && state_reg == `sBLK2));
   wire block_step_wr = block_bc_wr || block_de_wr || block_hl_wr;
-  // BC always decrements, including forward LDI/LDIR/CPI/CPIR.
-  // HL and DE step according to bit 3. The registered B selector
-  // identifies the actual low-word operation in the current cycle.
-  wire rr_step_dec = inst_reg[3] || (block24 && alub_reg[`AB_BC]);
+  // Early block boundary tests: BC decrements; HL/DE follow direction.
   wire block_wrap =
       (alub_reg[`AB_BC] && !(|bc_reg_out)) ||
       (alub_reg[`AB_DE] && (inst_reg[3] ? !(|de_reg_out) : (&de_reg_out))) ||
       (alub_reg[`AB_HL] && (inst_reg[3] ? !(|hl_reg_out) : (&hl_reg_out)));
-  // v050e6: the existing ALUMATH computes INC rr as rr + 0001h
-  // and DEC rr as rr + FFFFh. For DEC, carry16=0 means borrow.
-  // Select a single upper-byte operand with the registered B mux selects.
-  // Calculate +/-1 in parallel, then select with carry16 (not a CE input).
+  // Shared upper byte of the existing registered B operand selection.
   wire [7:0] rr_step_upper = ({8{alub_reg[`AB_BC]}} & bc_long[23:16]) |
                              ({8{alub_reg[`AB_DE]}} & de_long[23:16]) |
                              ({8{alub_reg[`AB_HL]}} & hl_long[23:16]) |
                              ({8{alub_reg[`AB_IX]}} & ix_long[23:16]) |
                              ({8{alub_reg[`AB_IY]}} & iy_long[23:16]) |
                              ({8{alub_reg[`AB_SP]}} & spl_reg[23:16]);
-  wire [7:0] rr_step_adjusted = rr_step_upper +
-                               (rr_step_dec ? 8'hff : 8'h01);
-  // Reuse the upper operand and +/-1 candidate. Block steps use
-  // local low-word boundary tests, not the late ALUMATH carry or CE.
-  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
-                               rr_step_adjusted : rr_step_upper;
-  // Shared write-back step result. Block and ordinary step cases
-  // choose the upper-byte correction before the data mux.
-  wire upper_step_adjust = block24 ?
-      (aluop_reg == `ALUOP_ADD && block_wrap) : (carry16 ^ inst_reg[3]);
-  wire [7:0] upper_step_data = upper_step_adjust ? rr_step_adjusted : rr_step_upper;
   // Match the low-word writeback in IF1B, including its wait_st guard.
   // Do not require ld_ctrl here: low-word writeback may occur on the
   // first stalled fetch cycle. Subsequent stalled cycles do not repeat it.
@@ -6108,18 +6091,30 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                        (inst_reg[7:6] == 2'b00) && (inst_reg[2:0] == 3'b011);
   wire upper_imm_wr = ld_ctrl && !wait_st &&
                       (state_reg == `sOF2B) && jp_third && ld_imm24;
-  // v050e7: keep the existing lower 16-bit datapath and its carry chain.
+  // v050e12d: extend the existing 16-bit arithmetic into one upper lane.
+  // INC/DEC already use ADD with A=+1/-1, so sign-extend A_M1 to FF.
+  // ADD/ADC/SBC already select HL/IX/IY on the same registered A mux.
   // In ALUMATH's subtraction path carry16 is a borrow, not a no-borrow.
   wire rr_math_sub = (aluop_reg == `ALUOP_SBC);
   wire [7:0] rr_math_a = ({8{alua_reg[`AA_HL]}} & hl_long[23:16]) |
                          ({8{alua_reg[`AA_IX]}} & ixu_reg) |
-                         ({8{alua_reg[`AA_IY]}} & iyu_reg);
+                         ({8{alua_reg[`AA_IY]}} & iyu_reg) |
+                         {8{alua_reg[`AA_M1]}};
   // Carry-select: calculate both upper-byte candidates without waiting
   // for the 16-bit carry chain. The late carry only selects the result.
   wire [8:0] rr_math_c0 = {1'b0, rr_math_a} +
                          {1'b0, (rr_step_upper ^ {8{rr_math_sub}})};
   wire [8:0] rr_math_c1 = rr_math_c0 + 9'd1;
   wire [8:0] rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0;
+  // In block ADD cycles use the same precomputed upper candidates,
+  // but retain the early boundary-derived carry. For A=-1, a low
+  // word of zero borrows (carry 0); otherwise carry 1 cancels FF.
+  // PASS cycles still present the original B byte on the address bus.
+  // No dependency on the late carry16 for block address generation.
+  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD) ?
+      ((block_wrap ^ alua_reg[`AA_M1]) ? rr_math_c1[7:0] : rr_math_c0[7:0]) :
+      rr_step_upper;
+  wire [7:0] upper_arith_data = block24 ? block_step_bank : rr_math_result[7:0];
   wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
                        (page_reg == `FD_PAGE)) &&
                        (inst_reg[7:6] == 2'b00) && (inst_reg[3:0] == 4'h9)) ||
@@ -6196,14 +6191,12 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire upper_src_lea = lea24;
   wire upper_src_ex = stack_ex;
   wire upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;
-  wire upper_src_math = rr_math_kind;
-  wire upper_src_step = !(upper_src_lea || upper_src_ex || upper_src_mem || upper_src_math);
+  wire upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem);
   wire [7:0] upper_write_data =
-      ({8{upper_src_step}} & upper_step_data) |
+      ({8{upper_src_arith}} & upper_arith_data) |
       ({8{upper_src_lea}} & index_addr_upper) |
       ({8{upper_src_ex}} & stack_ex_upper) |
-      ({8{upper_src_mem}} & data_in) |
-      ({8{upper_src_math}} & rr_math_result[7:0]);
+      ({8{upper_src_mem}} & data_in);
   // v050e12c: reuse the original 16-bit register-write selection.
   // A two-byte write selects the same register pair in the upper lane:
   // no independent opcode/page -> destination decode for arithmetic,

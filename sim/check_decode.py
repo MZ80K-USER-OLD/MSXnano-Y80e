@@ -49,8 +49,8 @@ for p in range(16):
                 found.add((p,o))
 assert found==expected
 # Verify the code implements the checked equations.
-for token in ("rr_step_upper +", "(rr_step_dec ? 8'hff : 8'h01)",
-              "(carry16 ^ inst_reg[3])", "(state_reg == `sIF1B) && !wait_st",
+for token in ("{8{alua_reg[`AA_M1]}}", "rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0",
+              "upper_arith_data = block24 ? block_step_bank : rr_math_result[7:0]", "(state_reg == `sIF1B) && !wait_st",
               "(inst_reg[7:6] == 2'b00) && (inst_reg[2:0] == 3'b011)",
               "wire [4:0] upper_dest_ce"):
     assert token in s,token
