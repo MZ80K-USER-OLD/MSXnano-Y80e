@@ -72,7 +72,7 @@ for token in ['wire pea24 = native_ctrl', 'wire lea_wr = lea24 && state_reg == `
               'rr_xfer_bank_base = ind_rr_opcode ? mem_addr_bank : abs_rr_base',
               'rr_xfer_bank_step = ind_rr_opcode ? ind_rr_cross : (data_long && abs_rr_wrap)',
               "abs_rr_loop ? rr_xfer_base_low == 16'hfffe : (&rr_xfer_base_low)",
-              '({8{upper_data_take[3]}} & index_addr_upper)', 'pea24 && !stack_third && state_reg == `sWR1A',
+              '({8{upper_src_lea}} & index_addr_upper)', 'pea24 && !stack_third && state_reg == `sWR1A',
               'abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read',
               'alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16]',
               'rr_xfer_bank = rr_xfer_bank_step ? rr_xfer_inc_bank : rr_xfer_bank_base']:

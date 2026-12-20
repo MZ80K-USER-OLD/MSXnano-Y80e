@@ -156,26 +156,7 @@ for bank,mem,dl,wr,cr,ind in product(range(256),range(256),range(2),range(2),ran
  base=mem if ind else bank;step=cr if ind else (dl and wr)
  assert old==(base+step)&255
 print('1048576 shared-bank adder byte/width/step cases equivalent PASS')
-# upper writeback mux, including overlapping requests
-expect('upper_step_adjust = block_step_wr ?')
-expect('upper_step_data = upper_step_adjust ? rr_step_adjusted : rr_step_upper')
-expect('assign upper_data_take[upper_i] = upper_data_req[upper_i] &&')
-expect('!(|upper_data_req[4:upper_i+1])')
-expect('({8{upper_data_take[4] || !(|upper_data_req)}} & upper_step_data)')
-for ri,byte in [(3,'index_addr_upper'),(2,'stack_ex_upper'),(1,'data_in'),(0,'rr_math_result[7:0]')]:
- expect('({8{upper_data_take['+str(ri)+']}} & '+byte+')')
-for m,block_adj,rr_adj in product(range(32),range(2),range(2)):
- bs=0xa2 if block_adj else 0x51
- rs=0xa2 if rr_adj else 0x51
- data=[bs,0x62,0x73,0x84,0x95]
- old=next((data[4-i] for i in reversed(range(5)) if m>>i&1),rs)
- t=[bool(m>>i&1) and not(m>>(i+1)) for i in range(5)]
- step=bs if m&16 else rs
- terms=[(t[4] or not m,step),(t[3],data[1]),(t[2],data[2]),(t[1],data[3]),(t[0],data[4])]
- result=0
- for a,v in terms:result|=v if a else 0
- assert old==result and sum(bool(k) for k,v in terms)==1
-print('128 writeback select/step control combinations equivalent PASS')
+# Upper writeback checks superseded by check_e12b.py.
 # Raw legacy CONTROL source unchanged from v0.5.0e12 (including macros).
 prefix=s.split('module datapath (',1)[0]
 assert hashlib.sha256(prefix.encode()).hexdigest()=='f8523a0e7a92b224e7a8af2d7d4b4963aedd67c381c6032fe699250e9ff6cd69'

@@ -52,6 +52,6 @@ assert found==expected
 for token in ("rr_step_upper +", "(rr_step_dec ? 8'hff : 8'h01)",
               "(carry16 ^ inst_reg[3])", "(state_reg == `sIF1B) && !wait_st",
               "(inst_reg[7:6] == 2'b00) && (inst_reg[2:0] == 3'b011)",
-              "case (upper_dest)"):
+              "wire [4:0] upper_dest_ce"):
     assert token in s,token
 print('Canonical upper-byte opcode/page guard: 10/4096 exactly, PASS')

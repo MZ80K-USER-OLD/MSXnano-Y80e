@@ -92,8 +92,9 @@ for token in [
     'stack_pop && !ctrl_ret && !stack_af && stack_read_upper && ld_ctrl',
     '(stack_ex || ctrl_ret) && stack_read_upper) stack_ex_upper <= data_in;',
     'stack_ex && state_reg == `sIF1B && ld_regf',
-    '({8{upper_data_take[2]}} & stack_ex_upper)',
-    'abs_sp_opcode ? 3\'d5 : stack_af ? 3\'d6 :',
+    '({8{upper_src_ex}} & stack_ex_upper)',
+    "(abs_sp_opcode || (imm_sp_opcode && ld_imm24)) ? 3'd5 :",
+    "stack_af ? 3'd6 :",
     '(stack_pop && stack_loop) ? {stack_addr_bank, adda_out}',
     'stack_plus2_addr ? {stack_addr_bank, stack_plus2}',
     '(abs_rr_loop || stack_loop) ? `PC_NUL : pc_sel_raw',
@@ -101,7 +102,7 @@ for token in [
     '((abs_rr_loop || stack_loop) && state_reg == `sRD2B)',
     'stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :',
     '({8{alub_reg[`AB_SP]}} & spl_reg[23:16])',
-    "({8{abs_rr_dest == 3'd5}} & spl_reg[23:16])",
+    "({8{rr_transfer_sel[5]}} & spl_reg[23:16])",
 ]:
     assert token in s,token
 assert s.count("op_ldimm_main <= (data_in == 8'h01 || data_in == 8'h11 || data_in == 8'h21 || data_in == 8'h31);")==1

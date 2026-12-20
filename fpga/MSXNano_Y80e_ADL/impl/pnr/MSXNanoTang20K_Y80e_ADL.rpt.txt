@@ -12,27 +12,27 @@
   <Part Number>: GW2AR-LV18QN88C8/I7
   <Device>: GW2AR-18
   <Device Version>: C
-  <Created Time>:Sun Dec 20 19:41:50 2026
+  <Created Time>:Sun Dec 20 20:39:36 2026
 
 
 2. PnR Details
 
   Running placement:
-    Placement Phase 0: CPU time = 0h 0m 6s, Elapsed time = 0h 0m 6s
-    Placement Phase 1: CPU time = 0h 0m 0.684s, Elapsed time = 0h 0m 0.684s
+    Placement Phase 0: CPU time = 0h 0m 5s, Elapsed time = 0h 0m 5s
+    Placement Phase 1: CPU time = 0h 0m 0.646s, Elapsed time = 0h 0m 0.646s
     Placement Phase 2: CPU time = 0h 0m 15s, Elapsed time = 0h 0m 15s
     Placement Phase 3: CPU time = 0h 0m 10s, Elapsed time = 0h 0m 10s
-    Total Placement: CPU time = 0h 0m 32s, Elapsed time = 0h 0m 32s
+    Total Placement: CPU time = 0h 0m 31s, Elapsed time = 0h 0m 31s
  Running routing:
-    Routing Phase 0: CPU time = 0h 0m 0.009s, Elapsed time = 0h 0m 0.009s
-    Routing Phase 1: CPU time = 0h 0m 0.736s, Elapsed time = 0h 0m 0.736s
-    Routing Phase 2: CPU time = 0h 0m 17s, Elapsed time = 0h 0m 17s
+    Routing Phase 0: CPU time = 0h 0m 0.009s, Elapsed time = 0h 0m 0.008s
+    Routing Phase 1: CPU time = 0h 0m 0.768s, Elapsed time = 0h 0m 0.768s
+    Routing Phase 2: CPU time = 0h 0m 12s, Elapsed time = 0h 0m 12s
     Routing Phase 3: CPU time = 0h 0m 0s, Elapsed time = 0h 0m 0s
-    Total Routing: CPU time = 0h 0m 18s, Elapsed time = 0h 0m 18s
+    Total Routing: CPU time = 0h 0m 13s, Elapsed time = 0h 0m 13s
  Generate output files:
     CPU time = 0h 0m 3s, Elapsed time = 0h 0m 3s
 
- Total Time and Memory Usage: CPU time = 0h 0m 54s, Elapsed time = 0h 0m 54s, Peak memory usage = 671MB
+ Total Time and Memory Usage: CPU time = 0h 0m 47s, Elapsed time = 0h 0m 47s, Peak memory usage = 691MB
 
 
 3. Resource Usage Summary
@@ -40,15 +40,15 @@
   --------------------------------------------------------------------------------
   Resources                   | Usage                               | Utilization
   --------------------------------------------------------------------------------
-  Logic                       | 14362/20736                         |  70%
-    --LUT,ALU,ROM16           | 14080(12601 LUT, 1479 ALU, 0 ROM16) | -
+  Logic                       | 14330/20736                         |  70%
+    --LUT,ALU,ROM16           | 14048(12569 LUT, 1479 ALU, 0 ROM16) | -
     --SSRAM(RAM16)            | 47                                  | -
   Register                    | 6465/15915                          |  41%
     --Logic Register as Latch | 0/15552                             |  0%
-    --Logic Register as FF    | 6426/15552                          |  42%
+    --Logic Register as FF    | 6425/15552                          |  42%
     --I/O Register as Latch   | 0/363                               |  0%
-    --I/O Register as FF      | 39/363                              |  11%
-  CLS                         | 9015/10368                          |  87%
+    --I/O Register as FF      | 40/363                              |  12%
+  CLS                         | 8994/10368                          |  87%
   I/O Port                    | 43/66                               |  66%
   I/O Buf                     | 30                                  | -
     --Input Buf               | 6                                   | -
@@ -104,7 +104,7 @@
   Signal         | Global Clock   | Location
   -------------------------------------------
   ex_clk_27m_d   | PRIMARY        |  BL
-  O_sdram_clk_d  | PRIMARY        |  TR TL
+  O_sdram_clk_d  | PRIMARY        |  TR TL BR
   clk_27m        | PRIMARY        |  TR TL BR BL
   clk_54m        | PRIMARY        |  TR TL BR BL
   vdp4/clk_audio | PRIMARY        |  BR

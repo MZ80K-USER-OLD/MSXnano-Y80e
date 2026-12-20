@@ -330,7 +330,10 @@ module tb_com;
  reg [15:0] pea_sps;
  reg pea_active=0, ind_active=0, ind_read=0;
  always @(posedge clkc) if(resetb && cpu_ce && dut.DATAPATH.lea_wr) begin
-   lea_sel=dut.DATAPATH.lea_dest;
+   // Independent expected destination from the instruction, not the DUT's
+   // shared lower/upper write-select bus.
+   lea_sel=(dut.inst_reg[6] || dut.inst_reg[5:4]==2'b11) ?
+           (dut.inst_reg[0] ? 3'd4 : 3'd3) : {1'b0,dut.inst_reg[5:4]};
    lea_exp=idx_disp24(dut.DATAPATH.alua_reg[`AA_IY] ?
          dut.DATAPATH.iy_long : dut.DATAPATH.ix_long, dut.DATAPATH.din0_reg);
    lea_flags=dut.DATAPATH.ff_reg_out;
@@ -393,5 +396,32 @@ module tb_com;
      end
      ind_active=0;
    end
+ end
+ // v050e12c: compare the shared write selector with the old e12b
+ // destination equation at each enabled CPU edge. This is independent
+ // of the new wr_addr pair selection and compares inactive lanes too.
+ reg [2:0] e12b_dst;
+ reg [4:0] e12b_ce;
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   e12b_ce=5'b00000;
+   e12b_dst=3'd7;
+   if (dut.DATAPATH.lea_wr)
+     e12b_dst=(dut.inst_reg[6] || dut.inst_reg[5:4]==2'b11) ?
+              (dut.inst_reg[0] ? 3'd4 : 3'd3) : {1'b0,dut.inst_reg[5:4]};
+   else if (dut.DATAPATH.block_step_wr)
+     e12b_dst=dut.DATAPATH.block_bc_wr ? 3'd0 :
+              dut.DATAPATH.block_de_wr ? 3'd1 : 3'd2;
+   else if (dut.DATAPATH.upper_mem_wr || dut.DATAPATH.stack_pop_upper_wr ||
+            dut.DATAPATH.stack_ex_upper_wr)
+     e12b_dst=dut.DATAPATH.abs_rr_dest;
+   else if (dut.DATAPATH.upper_imm_wr || dut.DATAPATH.upper_step_valid ||
+            dut.DATAPATH.rr_math_wr)
+     e12b_dst=dut.DATAPATH.imm_sp_opcode ? 3'd5 :
+              dut.page_reg==`DD_PAGE ? 3'd3 :
+              dut.page_reg==`FD_PAGE ? 3'd4 :
+              dut.DATAPATH.rr_math_wr ? 3'd2 : {1'b0,dut.inst_reg[5:4]};
+   if (e12b_dst<5) e12b_ce=5'b00001 << e12b_dst;
+   if (dut.DATAPATH.upper_dest_ce!==e12b_ce)
+     $fatal(1,"Shared upper/low write selector mismatch");
  end
 endmodule

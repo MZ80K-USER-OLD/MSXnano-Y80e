@@ -6025,8 +6025,6 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire lea24 = native_ctrl && page_reg == `ED_PAGE && op_lea;
   wire pea24 = native_ctrl && page_reg == `ED_PAGE && op_pea;
   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
-  wire [2:0] lea_dest = (inst_reg[6] || inst_reg[5:4] == 2'b11) ?
-                         (inst_reg[0] ? 3'd4 : 3'd3) : {1'b0, inst_reg[5:4]};
   wire stack_push = pea24 || (data_long && stack_page &&
                     (ctrl_push || (page_reg == `MAIN_PG ? op_push_main : op_push_index)));
   wire stack_pop = data_long && stack_page &&
@@ -6057,7 +6055,6 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   end
   wire stack_pop_upper_wr = stack_pop && !ctrl_ret && !stack_af && stack_read_upper && ld_ctrl;
   wire stack_ex_upper_wr = stack_ex && state_reg == `sIF1B && ld_regf;
-  wire stack_upper_wr = stack_pop_upper_wr || stack_ex_upper_wr;
   wire [23:0] bc_long = {alt_bnk_reg ? a_bcu_reg : m_bcu_reg, bc_reg_out};
   wire [23:0] de_long = {alt_bnk_reg ? a_deu_reg : m_deu_reg, de_reg_out};
   wire [23:0] hl_long = {alt_bnk_reg ? a_hlu_reg : m_hlu_reg, hl_reg_out};
@@ -6101,7 +6098,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                                rr_step_adjusted : rr_step_upper;
   // Shared write-back step result. Block and ordinary step cases
   // choose the upper-byte correction before the data mux.
-  wire upper_step_adjust = block_step_wr ?
+  wire upper_step_adjust = block24 ?
       (aluop_reg == `ALUOP_ADD && block_wrap) : (carry16 ^ inst_reg[3]);
   wire [7:0] upper_step_data = upper_step_adjust ? rr_step_adjusted : rr_step_upper;
   // Match the low-word writeback in IF1B, including its wait_st guard.
@@ -6123,12 +6120,12 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                          {1'b0, (rr_step_upper ^ {8{rr_math_sub}})};
   wire [8:0] rr_math_c1 = rr_math_c0 + 9'd1;
   wire [8:0] rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0;
-  wire rr_math_wr = data_long && (state_reg == `sIF1B) && !wait_st &&
-                    ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
+  wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
                        (page_reg == `FD_PAGE)) &&
                        (inst_reg[7:6] == 2'b00) && (inst_reg[3:0] == 4'h9)) ||
                      ((page_reg == `ED_PAGE) && (inst_reg[7:6] == 2'b01) &&
                        (inst_reg[2:0] == 3'b010)));
+  wire rr_math_wr = data_long && (state_reg == `sIF1B) && !wait_st && rr_math_kind;
   wire rr_math_carry = rr_math_result[8] ^ rr_math_sub;
   wire rr_math_zero = !(|{rr_math_result[7:0], adder_out});
   wire rr_math_overflow = ((rr_math_a[7] ^ rr_step_upper[7]) == rr_math_sub) &&
@@ -6165,52 +6162,67 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // Shared upper-byte transfer mux: BC/DE/HL/IX/IY/SPL, and dummy AF.
   wire abs_sp_opcode = page_reg == `ED_PAGE && inst_reg[5:4] == 2'b11 &&
                        abs_rr_opcode;
+  wire imm_sp_opcode = page_reg == `MAIN_PG && inst_reg == 8'h31;
+  // v050e12c: one transfer destination decoder for the third-byte
+  // immediate, memory and stack operations. SP stays in its own block.
   wire [2:0] abs_rr_dest = ind_rr_opcode ? ind_rr_dest :
                            (page_reg == `DD_PAGE) ? 3'd3 :
                            (page_reg == `FD_PAGE) ? 3'd4 :
-                           abs_sp_opcode ? 3'd5 : stack_af ? 3'd6 :
-                           (page_reg == `ED_PAGE || stack_push || stack_pop) ?
+                           (abs_sp_opcode || (imm_sp_opcode && ld_imm24)) ? 3'd5 :
+                           stack_af ? 3'd6 :
+                           (page_reg == `ED_PAGE || stack_push || stack_pop || ld_imm24) ?
                            {1'b0, inst_reg[5:4]} : 3'd2;
+  wire [5:0] rr_transfer_sel;
+  genvar transfer_i;
+  generate
+    for (transfer_i=0; transfer_i<6; transfer_i=transfer_i+1) begin : gen_rr_transfer_sel
+      assign rr_transfer_sel[transfer_i] = (abs_rr_dest == transfer_i);
+    end
+  endgenerate
   wire [7:0] abs_rr_store_upper =
-      ({8{abs_rr_dest == 3'd0}} & bc_long[23:16]) |
-      ({8{abs_rr_dest == 3'd1}} & de_long[23:16]) |
-      ({8{abs_rr_dest == 3'd2}} & hl_long[23:16]) |
-      ({8{abs_rr_dest == 3'd3}} & ixu_reg) |
-      ({8{abs_rr_dest == 3'd4}} & iyu_reg) |
-      ({8{abs_rr_dest == 3'd5}} & spl_reg[23:16]);
-  wire imm_sp_opcode = page_reg == `MAIN_PG && inst_reg == 8'h31;
-  wire [2:0] upper_dest = lea_wr ? lea_dest :
-                         block_step_wr ?
-                         (block_bc_wr ? 3'd0 : block_de_wr ? 3'd1 : 3'd2) :
-                         (upper_mem_wr || stack_upper_wr) ? abs_rr_dest :
-                         imm_sp_opcode ? 3'd5 :
-                         (page_reg == `DD_PAGE) ? 3'd3 :
-                         (page_reg == `FD_PAGE) ? 3'd4 :
-                         rr_math_wr ? 3'd2 : {1'b0, inst_reg[5:4]};
+      ({8{rr_transfer_sel[0]}} & bc_long[23:16]) |
+      ({8{rr_transfer_sel[1]}} & de_long[23:16]) |
+      ({8{rr_transfer_sel[2]}} & hl_long[23:16]) |
+      ({8{rr_transfer_sel[3]}} & ixu_reg) |
+      ({8{rr_transfer_sel[4]}} & iyu_reg) |
+      ({8{rr_transfer_sel[5]}} & spl_reg[23:16]);
   wire upper_step_valid = upper_step_wr &&
                           (((page_reg == `MAIN_PG) && inst_reg[5:4] != 2'b11) ||
                            (((page_reg == `DD_PAGE) || (page_reg == `FD_PAGE)) &&
                             (inst_reg[5:4] == 2'b10)));
-  // Decode priority once, and mask the byte candidates in parallel.
-  // Block step has highest data priority; ordinary step is the default.
-  wire [4:0] upper_data_req = {block_step_wr, lea_wr, stack_ex_upper_wr,
-                               (upper_imm_wr || upper_mem_wr || stack_pop_upper_wr),
-                               rr_math_wr};
-  wire [4:0] upper_data_take;
-  assign upper_data_take[4] = upper_data_req[4];
-  genvar upper_i;
-  generate
-    for (upper_i=0; upper_i<4; upper_i=upper_i+1) begin : gen_upper_data_take
-      assign upper_data_take[upper_i] = upper_data_req[upper_i] &&
-                                       !(|upper_data_req[4:upper_i+1]);
-    end
-  endgenerate
+  // v050e12b: select data by instruction class, not by the late
+  // write pulse. These classes are mutually exclusive for a given page
+  // and opcode. Data is don't-care when no upper register is written.
+  wire upper_src_lea = lea24;
+  wire upper_src_ex = stack_ex;
+  wire upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;
+  wire upper_src_math = rr_math_kind;
+  wire upper_src_step = !(upper_src_lea || upper_src_ex || upper_src_mem || upper_src_math);
   wire [7:0] upper_write_data =
-      ({8{upper_data_take[4] || !(|upper_data_req)}} & upper_step_data) |
-      ({8{upper_data_take[3]}} & index_addr_upper) |
-      ({8{upper_data_take[2]}} & stack_ex_upper) |
-      ({8{upper_data_take[1]}} & data_in) |
-      ({8{upper_data_take[0]}} & rr_math_result[7:0]);
+      ({8{upper_src_step}} & upper_step_data) |
+      ({8{upper_src_lea}} & index_addr_upper) |
+      ({8{upper_src_ex}} & stack_ex_upper) |
+      ({8{upper_src_mem}} & data_in) |
+      ({8{upper_src_math}} & rr_math_result[7:0]);
+  // v050e12c: reuse the original 16-bit register-write selection.
+  // A two-byte write selects the same register pair in the upper lane:
+  // no independent opcode/page -> destination decode for arithmetic,
+  // LEA, block step or EX (SP). The original long-write qualification
+  // remains essential: an 8-bit LD/ALU/MLT must not alter an upper byte.
+  wire [4:0] upper_word_sel = {
+      wr_addr[`WR_IYH] && wr_addr[`WR_IYL],
+      wr_addr[`WR_IXH] && wr_addr[`WR_IXL],
+      wr_addr[`WR_HH] && wr_addr[`WR_LL],
+      wr_addr[`WR_DD] && wr_addr[`WR_EE],
+      wr_addr[`WR_BB] && wr_addr[`WR_CC]};
+  wire upper_pair_wr = upper_step_valid || rr_math_wr ||
+                       stack_ex_upper_wr || lea_wr || block_step_wr;
+  // Unlike the common pair writes, the third byte of LD/POP is
+  // committed before the legacy IF1B low-word write. Reuse the transfer
+  // decoder for that byte; preserve the existing cycle and WAIT guards.
+  wire upper_early_wr = upper_imm_wr || upper_mem_wr || stack_pop_upper_wr;
+  wire [4:0] upper_dest_ce = ({5{upper_pair_wr}} & upper_word_sel) |
+                            ({5{upper_early_wr}} & rr_transfer_sel[4:0]);
   // v050e8: exchange the upper DE/HL bytes on exactly the same CE as
   // the existing lower-word exchange. EXX already selects the same
   // main/alternate bank for both lower and upper register bytes.
@@ -6218,31 +6230,33 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                        (state_reg == `sIF1B) && ld_regf &&
                        wr_addr[`WR_DD] && wr_addr[`WR_EE] &&
                        wr_addr[`WR_HH] && wr_addr[`WR_LL];
+  // Same organization as the original low-byte register interface:
+  // common data, independent register enables, local EX data selection.
+  wire ld_m_bcu = !alt_bnk_reg && !upper_ex_dehl && upper_dest_ce[0];
+  wire ld_a_bcu =  alt_bnk_reg && !upper_ex_dehl && upper_dest_ce[0];
+  wire ld_m_deu = !alt_bnk_reg && (upper_ex_dehl || upper_dest_ce[1]);
+  wire ld_a_deu =  alt_bnk_reg && (upper_ex_dehl || upper_dest_ce[1]);
+  wire ld_m_hlu = !alt_bnk_reg && (upper_ex_dehl || upper_dest_ce[2]);
+  wire ld_a_hlu =  alt_bnk_reg && (upper_ex_dehl || upper_dest_ce[2]);
+  wire ld_ixu = !upper_ex_dehl && upper_dest_ce[3];
+  wire ld_iyu = !upper_ex_dehl && upper_dest_ce[4];
+  wire [7:0] upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;
+  wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;
   // SPL is written only in the SP register block below.
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       m_bcu_reg <= 8'h00; m_deu_reg <= 8'h00; m_hlu_reg <= 8'h00;
       a_bcu_reg <= 8'h00; a_deu_reg <= 8'h00; a_hlu_reg <= 8'h00;
       ixu_reg <= 8'h00; iyu_reg <= 8'h00;
-    end else if (cpu_ce && upper_ex_dehl) begin
-      if (alt_bnk_reg) begin
-        a_deu_reg <= a_hlu_reg;
-        a_hlu_reg <= a_deu_reg;
-      end else begin
-        m_deu_reg <= m_hlu_reg;
-        m_hlu_reg <= m_deu_reg;
-      end
-    end else if (cpu_ce && (upper_imm_wr || upper_step_valid ||
-                             rr_math_wr || upper_mem_wr || stack_upper_wr ||
-                             lea_wr || block_step_wr)) begin
-      case (upper_dest)
-        3'd0: if (alt_bnk_reg) a_bcu_reg <= upper_write_data; else m_bcu_reg <= upper_write_data;
-        3'd1: if (alt_bnk_reg) a_deu_reg <= upper_write_data; else m_deu_reg <= upper_write_data;
-        3'd2: if (alt_bnk_reg) a_hlu_reg <= upper_write_data; else m_hlu_reg <= upper_write_data;
-        3'd3: ixu_reg <= upper_write_data;
-        3'd4: iyu_reg <= upper_write_data;
-        default: ;
-      endcase
+    end else if (cpu_ce) begin
+      if (ld_m_bcu) m_bcu_reg <= upper_write_data;
+      if (ld_a_bcu) a_bcu_reg <= upper_write_data;
+      if (ld_m_deu) m_deu_reg <= upper_de_data;
+      if (ld_a_deu) a_deu_reg <= upper_de_data;
+      if (ld_m_hlu) m_hlu_reg <= upper_hl_data;
+      if (ld_a_hlu) a_hlu_reg <= upper_hl_data;
+      if (ld_ixu) ixu_reg <= upper_write_data;
+      if (ld_iyu) iyu_reg <= upper_write_data;
     end
   end
 
