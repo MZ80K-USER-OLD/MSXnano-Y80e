@@ -43,6 +43,45 @@ Page/opcode guard model: 15 arithmetic, 12 absolute (4096 combinations), PASS
 Upper-byte carry-select equations: 262144 cases PASS
 24-bit arithmetic/carry/zero/sign/overflow equation model: 201296 cases PASS
 Absolute 24-bit address +0/+1/+2 equations: 983040 cases PASS
+0:86 memory ALU read decode PASS
+0:8E memory ALU read decode PASS
+0:96 memory ALU read decode PASS
+0:9E memory ALU read decode PASS
+0:A6 memory ALU read decode PASS
+0:AE memory ALU read decode PASS
+0:B6 memory ALU read decode PASS
+0:BE memory ALU read decode PASS
+0:34 memory ALU RMW decode PASS
+0:35 memory ALU RMW decode PASS
+4:86 memory ALU read decode PASS
+4:8E memory ALU read decode PASS
+4:96 memory ALU read decode PASS
+4:9E memory ALU read decode PASS
+4:A6 memory ALU read decode PASS
+4:AE memory ALU read decode PASS
+4:B6 memory ALU read decode PASS
+4:BE memory ALU read decode PASS
+4:34 memory ALU RMW decode PASS
+4:35 memory ALU RMW decode PASS
+5:86 memory ALU read decode PASS
+5:8E memory ALU read decode PASS
+5:96 memory ALU read decode PASS
+5:9E memory ALU read decode PASS
+5:A6 memory ALU read decode PASS
+5:AE memory ALU read decode PASS
+5:B6 memory ALU read decode PASS
+5:BE memory ALU read decode PASS
+5:34 memory ALU RMW decode PASS
+5:35 memory ALU RMW decode PASS
+CB DEC2 all 256: memory and register disjoint PASS
+page 2: CB memory 32 forms, BIT-read-only + RMW PASS
+page 6: CB memory 32 forms, BIT-read-only + RMW PASS
+page 7: CB memory 32 forms, BIT-read-only + RMW PASS
+ED:67 RRD/RLD address path PASS
+ED:6F RRD/RLD address path PASS
+EX DE,HL lower/upper CE and EXX bank wiring PASS
+RMW opcode guard model: 80 forms among 4096, BIT excluded PASS
+RMW retention and DE/HL width model: 12800 displacement+20000 exchange cases PASS
 PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
 ADL11.COM 145 instructions ['ADL11 START', 'ADL11 PASS']
 INCWIDTH.COM 3860 instructions ['INCWIDTH START', 'INCWIDTH PASS']
@@ -50,3 +89,6 @@ ADL11A.COM 141 instructions ['ADL11A START', 'ADL11A PASS']
 ADL12.COM 355 instructions ['ADL12 START', 'ADL12 PASS']
 ADL11F.COM 147 instructions ['ADL11F START', 'ADL11F PASS']
 ADL18M.COM 63 instructions ['ADL18M START', 'ADL18M PASS']
+ADL13.COM 339 instructions ['ADL13 START', 'ADL13 PASS']
+ADL13B.COM 138 instructions ['ADL13B START', 'ADL13B PASS']
+ADL14.COM 118 instructions ['ADL14 START', 'ADL14 PASS']

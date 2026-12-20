@@ -1023,17 +1023,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       `IF2B:                state_nxt = `sDEC2;
       `DEC2: begin
         casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b001000000110,
-          12'b001000001110,
-          12'b001000010110,
-          12'b001000011110,
-          12'b001000100110,
-          12'b001000101110,
-          12'b001000110110,
-          12'b001000111110,
-          12'b001001xxx110,
-          12'b001010xxx110,
-          12'b001011xxx110,
+          12'b0010xxxxx110, // CB (HL): memory operand (disjoint from register cases)
           12'b010011100001,
           12'b010011100011,
           12'b010011100101,
@@ -1089,17 +1079,9 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
           12'b1xxx11000011,
           12'b1xxx11001010,
           12'b1xxx11001011: state_nxt = `sADR2;
-          12'b001000000xxx,
-          12'b001000001xxx,
-          12'b001000010xxx,
-          12'b001000011xxx,
-          12'b001000100xxx,
-          12'b001000101xxx,
-          12'b001000110xxx,
-          12'b001000111xxx,
-          12'b001001xxxxxx,
-          12'b001010xxxxxx,
-          12'b001011xxxxxx,
+          12'b0010xxxxx0xx,
+          12'b0010xxxxx10x,
+          12'b0010xxxxx111, // CB register operand: exclude 110 (HL)
           12'b010000100011,
           12'b010000100100,
           12'b010000100101,
@@ -5792,7 +5774,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
 /** data path module                                                  Rev 0.0  05/13/2012 **/
 /**                                                                                       **/
 /*******************************************************************************************/
-module datapath (abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+module datapath (mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
@@ -5801,6 +5783,7 @@ module datapath (abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode
                  wait_st, wr_addr, zflg_en, rreg_en);
 
   input cpu_ce;
+  input [7:0] mem_addr_bank;   /* latched external memory address upper byte */
   input         cflg_en;       /* carry flag control                                       */
   input         clearb;        /* master (testing) reset                                   */
   input         clkc;          /* main cpu clock                                           */
@@ -6076,6 +6059,13 @@ module datapath (abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode
                             (inst_reg[5:4] == 2'b10)));
   wire [7:0] upper_write_data = (upper_imm_wr || upper_mem_wr) ? data_in :
                                 rr_math_wr ? rr_math_result[7:0] : rr_step_result;
+  // v050e8: exchange the upper DE/HL bytes on exactly the same CE as
+  // the existing lower-word exchange. EXX already selects the same
+  // main/alternate bank for both lower and upper register bytes.
+  wire upper_ex_dehl = data_long && ex_dehl_reg &&
+                       (state_reg == `sIF1B) && ld_regf &&
+                       wr_addr[`WR_DD] && wr_addr[`WR_EE] &&
+                       wr_addr[`WR_HH] && wr_addr[`WR_LL];
   // sp_reg remains SPS. SPL operations are deferred to the stack stage.
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
@@ -6083,6 +6073,14 @@ module datapath (abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode
       a_bcu_reg <= 8'h00; a_deu_reg <= 8'h00; a_hlu_reg <= 8'h00;
       ixu_reg <= 8'h00; iyu_reg <= 8'h00;
       spl_reg <= 24'h000000;
+    end else if (cpu_ce && upper_ex_dehl) begin
+      if (alt_bnk_reg) begin
+        a_deu_reg <= a_hlu_reg;
+        a_hlu_reg <= a_deu_reg;
+      end else begin
+        m_deu_reg <= m_hlu_reg;
+        m_hlu_reg <= m_deu_reg;
+      end
     end else if (cpu_ce && (upper_imm_wr || upper_step_valid ||
                              rr_math_wr || upper_mem_wr)) begin
       case (upper_dest)
@@ -6697,25 +6695,54 @@ module datapath (abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode
   wire ld_mem_r = (inst_reg[7:6] == 2'b01) &&
                   ((inst_reg[5:3] == 3'b110) ^ (inst_reg[2:0] == 3'b110));
   wire ld_mem_n = (inst_reg == 8'h36);
+  // v050e8: the byte ALU stays 8 bits; only the operand address expands.
+  wire alu_mem_r = (inst_reg[7:6] == 2'b10) && (inst_reg[2:0] == 3'b110);
+  wire incdec_mem_r = (inst_reg[7:1] == 7'b0011010); // 34 / 35
+  wire cb_mem_r = (inst_reg[2:0] == 3'b110);
+  wire cb_rmw = cb_mem_r && (inst_reg[7:6] != 2'b01); // BIT is read-only
+  wire rrd_rld = (inst_reg == 8'h67 || inst_reg == 8'h6f);
+  wire index_page = (page_reg == `DD_PAGE || page_reg == `FD_PAGE);
+  wire index_cb_page = (page_reg == `DDCB_PG || page_reg == `FDCB_PG);
   wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
                     (state_reg == `sADR2);
   // LD (HL),n launches its write in OF1B, not ADR2.
-  wire indirect_hl = data_long && (page_reg == `MAIN_PG) &&
-                     addsel_reg[`AD_HL] &&
-                     (((state_reg == `sADR2) && ld_mem_r) ||
-                      ((state_reg == `sOF1B) && ld_mem_n));
+  wire indirect_hl = data_long && addsel_reg[`AD_HL] &&
+                     (((state_reg == `sADR2) &&
+                       (((page_reg == `MAIN_PG) &&
+                         (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
+                        ((page_reg == `CB_PAGE) && cb_mem_r) ||
+                        ((page_reg == `ED_PAGE) && rrd_rld))) ||
+                      ((page_reg == `MAIN_PG) &&
+                       (state_reg == `sOF1B) && ld_mem_n));
   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
                      (inst_reg == 8'h02 || inst_reg == 8'h0a);
   wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
                      (inst_reg == 8'h12 || inst_reg == 8'h1a);
-  // Reuse the signed displacement carry (v050e4) for all indexed LD
-  // byte transfers. DD/FD 36h launches the write in OF2B, after d and n.
-  // Do not apply this bank to operand fetches or non-memory operations.
+  // Reuse the signed displacement adder for byte LD and ALU accesses.
+  // DD/FD 36h launches the write in OF2B, after d and n.
+  // DD/FD CB d op launches the read in IF3B, when the final opcode is
+  // being latched (inst_reg still holds CB before this edge).
   wire indexed24 = data_long &&
                    addsel_reg[`AD_ALU] && (aluop_reg == `ALUOP_ADS) &&
-                   (page_reg == `DD_PAGE || page_reg == `FD_PAGE) &&
-                   (((state_reg == `sADR2) && ld_mem_r) ||
-                    ((state_reg == `sOF2B) && ld_mem_n));
+                   ((index_page &&
+                     (((state_reg == `sADR2) &&
+                       (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
+                      ((state_reg == `sOF2B) && ld_mem_n))) ||
+                    (index_cb_page && (state_reg == `sIF3B)));
+  // The EXTINT address register holds the original read address across
+  // RD2A (TRAN_RSTVAL). At RD2B the existing RMW microsequence issues a
+  // write to the same low word (HL or TMP); reuse its latched high byte.
+  // This adds no address state or register. BIT and normal reads must
+  // not select it when RD2B launches the following instruction fetch.
+  wire rmw_hl = addsel_reg[`AD_HL] &&
+                (((page_reg == `MAIN_PG) && incdec_mem_r) ||
+                 ((page_reg == `CB_PAGE) && cb_rmw) ||
+                 ((page_reg == `ED_PAGE) && rrd_rld));
+  wire rmw_index = addsel_reg[`AD_ALU] &&
+                   ((index_page && incdec_mem_r) ||
+                    (index_cb_page && cb_rmw));
+  wire rmw_bank24 = data_long && (state_reg == `sRD2B) &&
+                    (rmw_hl || rmw_index);
   // For +d, carry increments the bank. For -d, absence of carry
   // decrements it. Compute the adjusted bank in parallel with the low word.
   wire [7:0] index_upper = page_reg[0] ? iy_long[23:16] : ix_long[23:16];
@@ -6744,7 +6771,8 @@ module datapath (abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode
                           indirect_hl ? hl_long[23:16] :
                           indirect_bc ? bc_long[23:16] :
                           indirect_de ? de_long[23:16] :
-                          indexed24 ? index_addr_upper : mbase;
+                          indexed24 ? index_addr_upper :
+                          rmw_bank24 ? mem_addr_bank : mbase;
   assign addr_reg_in = abs_rr_loop ? {abs_rr_bank, abs_rr_plus2} :
                        {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
 
@@ -7788,7 +7816,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
+  datapath DATAPATH ( .mem_addr_bank(mem_addr_out[23:16]), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
                       .inst_reg(inst_reg), .intr_reg(intr_reg), .page_reg(page_reg),

@@ -88,4 +88,36 @@ module tb_com;
       dut.DATAPATH.ff_reg_out!==mlt_flags)
      $fatal(1,"MLT upper byte/product/flags mismatch");
  end
+ // v050e8: verify that a read-modify-write does not change the effective
+ // address, including across a signed index displacement bank boundary.
+ always @(posedge clkc) if(resetb && cpu_ce &&
+       dut.DATAPATH.rmw_bank24) begin
+   if(dut.DATAPATH.addr_reg_in!==addr)
+     $fatal(1,"ADL RMW address changed: read=%h write=%h",addr,dut.DATAPATH.addr_reg_in);
+ end
+ // Independent full-width signed-index address check at launch.
+ reg [23:0] index_base, index_expected;
+ reg signed [7:0] index_disp;
+ always @(posedge clkc) if(resetb && cpu_ce &&
+       dut.DATAPATH.indexed24) begin
+   index_base=dut.page_reg[0] ? dut.DATAPATH.iy_long : dut.DATAPATH.ix_long;
+   index_disp=dut.DATAPATH.addb_in[7:0];
+   index_expected=index_base+{{16{index_disp[7]}},index_disp};
+   if(dut.DATAPATH.addr_reg_in!==index_expected)
+     $fatal(1,"ADL indexed address mismatch");
+ end
+ // Check both active register bank and the full DE/HL value after EX.
+ reg [23:0] ex_de_before, ex_hl_before;
+ reg [7:0] ex_flags_before;
+ always @(posedge clkc) if(resetb && cpu_ce &&
+       dut.DATAPATH.upper_ex_dehl) begin
+   ex_de_before=dut.DATAPATH.de_long;
+   ex_hl_before=dut.DATAPATH.hl_long;
+   ex_flags_before=dut.DATAPATH.ff_reg_out;
+   #1;
+   if(dut.DATAPATH.de_long!==ex_hl_before ||
+      dut.DATAPATH.hl_long!==ex_de_before ||
+      dut.DATAPATH.ff_reg_out!==ex_flags_before)
+     $fatal(1,"24-bit EX DE,HL or flag preservation mismatch");
+ end
 endmodule
