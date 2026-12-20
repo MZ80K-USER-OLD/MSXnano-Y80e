@@ -210,13 +210,14 @@ class CPU:
                     self.setpair('HL',v,wd);self.c=v>mask or v<0;self.z=result==0;self.s=bool(result&sign)
                     self.p=bool(((~(a^b) if op==0x4a else (a^b))&(a^result))&sign)
                     continue
-                if op in [0xa0,0xa8,0xb0,0xb8,0xb1,0xb9]:
+                if op in [0xa0,0xa1,0xa8,0xa9,0xb0,0xb1,0xb8,0xb9]:
                     direction=-1 if op&8 else 1
                     while True:
                         a=self.pair('HL',wd);b=self.pair('DE',wd);c=self.pair('BC',wd);v=self.mr(a)
                         self.setpair('HL',a+direction,wd);self.setpair('BC',c-1,wd)
                         if op&1:self.flags(self.r['A']-v)
                         else:self.mw(b,v);self.setpair('DE',b+direction,wd)
+                        self.p=self.pair('BC',wd)!=0 # P/V: counter is nonzero
                         if not(op&16) or self.pair('BC',wd)==0 or (op&1 and self.z):break
                     continue
                 if op in [0x4c,0x5c,0x6c]:

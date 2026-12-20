@@ -268,4 +268,56 @@ module tb_com;
        $fatal(1,"JR/DJNZ 24-bit PC mismatch");
    end
  end
+ // v050e11: independent full-width block address/writeback/flag monitor.
+ reg [23:0] blk_bc_exp, blk_de_exp, blk_hl_exp, blk_addr_exp, blk_pc_exp;
+ reg blk_last_exp, blk_check_step, blk_check_count, blk_check_pc;
+ reg blk_compare_check, blk_z_exp, blk_pv_exp, blk_c_exp;
+ always @(posedge clkc) if(resetb && cpu_ce && dut.DATAPATH.block24) begin
+   blk_bc_exp=dut.DATAPATH.bc_long;
+   blk_de_exp=dut.DATAPATH.de_long;
+   blk_hl_exp=dut.DATAPATH.hl_long;
+   blk_last_exp=(blk_bc_exp==24'd1);
+   blk_check_step=dut.DATAPATH.block_step_wr;
+   blk_check_count=dut.DATAPATH.block_count_cycle && dut.DATAPATH.ld_tflg;
+   blk_check_pc=dut.DATAPATH.block_pc_target && dut.DATAPATH.ld_pc;
+   blk_compare_check=(dut.state_reg==`sBLK1 && !dut.wait_st &&
+                      dut.DATAPATH.inst_reg[0]);
+   blk_pv_exp=dut.DATAPATH.ff_reg_out[2];
+   blk_c_exp=dut.DATAPATH.ff_reg_out[0];
+   blk_z_exp=(dut.DATAPATH.aa_reg_out==dut.DATAPATH.din0_reg);
+   if(dut.DATAPATH.block_addr24) begin
+     blk_addr_exp=dut.DATAPATH.alub_reg[`AB_HL] ? blk_hl_exp : blk_de_exp;
+     if(dut.DATAPATH.aluop_reg==`ALUOP_ADD)
+       blk_addr_exp=blk_addr_exp+(dut.DATAPATH.inst_reg[3]?24'hffffff:24'd1);
+     if(dut.DATAPATH.addr_reg_in!==blk_addr_exp)
+       $fatal(1,"Block 24-bit memory address got=%h expected=%h",dut.DATAPATH.addr_reg_in,blk_addr_exp);
+   end
+   if(dut.DATAPATH.block_bc_wr) blk_bc_exp=blk_bc_exp-24'd1;
+   if(dut.DATAPATH.block_de_wr)
+     blk_de_exp=blk_de_exp+(dut.DATAPATH.inst_reg[3]?24'hffffff:24'd1);
+   if(dut.DATAPATH.block_hl_wr)
+     blk_hl_exp=blk_hl_exp+(dut.DATAPATH.inst_reg[3]?24'hffffff:24'd1);
+   if(blk_check_pc) begin
+     blk_pc_exp=dut.DATAPATH.pc_reg-(dut.DATAPATH.tflg_reg?24'd0:24'd2);
+     if(dut.DATAPATH.addr_reg_in!==blk_pc_exp)
+       $fatal(1,"Block repeat PC fetch address mismatch");
+   end
+   #1;
+   if(blk_check_step &&
+      {dut.DATAPATH.bc_long,dut.DATAPATH.de_long,dut.DATAPATH.hl_long}!==
+      {blk_bc_exp,blk_de_exp,blk_hl_exp})
+     $fatal(1,"Block BC/DE/HL writeback mismatch");
+   if(blk_check_count &&
+      (dut.DATAPATH.tflg_reg!==blk_last_exp ||
+       dut.DATAPATH.ff_reg_out[2]!==!blk_last_exp))
+     $fatal(1,"Block 24-bit count/PV mismatch");
+   if(blk_compare_check &&
+      (dut.DATAPATH.ff_reg_out[6]!==blk_z_exp ||
+       dut.DATAPATH.ff_reg_out[2]!==blk_pv_exp ||
+       dut.DATAPATH.ff_reg_out[0]!==blk_c_exp ||
+       dut.DATAPATH.tflg_reg!==(blk_z_exp || !blk_pv_exp)))
+     $fatal(1,"Block compare flags/termination mismatch");
+   if(blk_check_pc && dut.DATAPATH.pc_reg!==blk_pc_exp)
+     $fatal(1,"Block repeat PC bank mismatch");
+ end
 endmodule

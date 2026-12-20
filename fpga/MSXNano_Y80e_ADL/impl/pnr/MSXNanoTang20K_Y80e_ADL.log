@@ -1,7 +1,7 @@
-Reading netlist file: "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg"
-Parsing netlist file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg" completed
+Reading netlist file: "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg"
+Parsing netlist file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg" completed
 Processing netlist completed
-Reading constraint file: "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst"
+Reading constraint file: "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst"
 Physical Constraint parsed completed
 Running placement......
 [10%] Placement Phase 0 completed
@@ -21,11 +21,11 @@ Bitstream generation in progress......
 Bitstream generation completed
 Running power analysis......
 [100%] Power analysis completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.power.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.pin.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.rpt.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.rpt.txt" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.tr.html" completed
-Generate file "D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.tr" completed
-Sun Dec 20 15:23:55 2026
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.power.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.pin.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.rpt.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.rpt.txt" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.tr.html" completed
+Generate file "D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\MSXNanoTang20K_Y80e_ADL.tr" completed
+Sun Dec 20 15:59:11 2026
 

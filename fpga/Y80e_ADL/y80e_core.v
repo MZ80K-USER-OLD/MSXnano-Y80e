@@ -6033,6 +6033,27 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
   wire [23:0] hl_long = {alt_bnk_reg ? a_hlu_reg : m_hlu_reg, hl_reg_out};
   wire [23:0] ix_long = {ixu_reg, ix_reg};
   wire [23:0] iy_long = {iyu_reg, iy_reg};
+  // v050e11: native ADL memory-block transfer/compare (ED A0/A1/A8/A9,
+  // B0/B1/B8/B9). I/O block and width-prefix semantics are separate.
+  wire block24 = native_ctrl && page_reg == `ED_PAGE &&
+                 (inst_reg & 8'he6) == 8'ha0;
+  wire block_count_cycle = block24 && (state_reg == `sRD1A || state_reg == `sRD2A);
+  wire block_bc_last = (bc_long == 24'd1);
+  wire block_bc_wr = block_count_cycle && ld_regf;
+  wire block_de_wr = block24 && !inst_reg[0] && ld_regf &&
+                     (state_reg == `sRD2B || state_reg == `sIF1B);
+  wire block_hl_wr = block24 && ld_regf &&
+                     ((!inst_reg[0] && (state_reg == `sWR1B || state_reg == `sWR2B)) ||
+                      (inst_reg[0] && state_reg == `sBLK2));
+  wire block_step_wr = block_bc_wr || block_de_wr || block_hl_wr;
+  // BC always decrements, including forward LDI/LDIR/CPI/CPIR.
+  // HL and DE step according to bit 3. The registered B selector
+  // identifies the actual low-word operation in the current cycle.
+  wire rr_step_dec = inst_reg[3] || (block24 && alub_reg[`AB_BC]);
+  wire block_wrap =
+      (alub_reg[`AB_BC] && !(|bc_reg_out)) ||
+      (alub_reg[`AB_DE] && (inst_reg[3] ? !(|de_reg_out) : (&de_reg_out))) ||
+      (alub_reg[`AB_HL] && (inst_reg[3] ? !(|hl_reg_out) : (&hl_reg_out)));
   // v050e6: the existing ALUMATH computes INC rr as rr + 0001h
   // and DEC rr as rr + FFFFh. For DEC, carry16=0 means borrow.
   // Select a single upper-byte operand with the registered B mux selects.
@@ -6044,7 +6065,11 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
                              ({8{alub_reg[`AB_IY]}} & iy_long[23:16]) |
                              ({8{alub_reg[`AB_SP]}} & spl_reg[23:16]);
   wire [7:0] rr_step_adjusted = rr_step_upper +
-                               (inst_reg[3] ? 8'hff : 8'h01);
+                               (rr_step_dec ? 8'hff : 8'h01);
+  // Reuse the upper operand and +/-1 candidate. Block steps use
+  // local low-word boundary tests, not the late ALUMATH carry or CE.
+  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
+                               rr_step_adjusted : rr_step_upper;
   wire [7:0] rr_step_result = (carry16 ^ inst_reg[3]) ?
                              rr_step_adjusted : rr_step_upper;
   // Match the low-word writeback in IF1B, including its wait_st guard.
@@ -6113,7 +6138,9 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
       ({8{abs_rr_dest == 3'd4}} & iyu_reg) |
       ({8{abs_rr_dest == 3'd5}} & spl_reg[23:16]);
   wire imm_sp_opcode = page_reg == `MAIN_PG && inst_reg == 8'h31;
-  wire [2:0] upper_dest = (upper_mem_wr || stack_upper_wr) ? abs_rr_dest :
+  wire [2:0] upper_dest = block_step_wr ?
+                         (block_bc_wr ? 3'd0 : block_de_wr ? 3'd1 : 3'd2) :
+                         (upper_mem_wr || stack_upper_wr) ? abs_rr_dest :
                          imm_sp_opcode ? 3'd5 :
                          (page_reg == `DD_PAGE) ? 3'd3 :
                          (page_reg == `FD_PAGE) ? 3'd4 :
@@ -6122,7 +6149,8 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
                           (((page_reg == `MAIN_PG) && inst_reg[5:4] != 2'b11) ||
                            (((page_reg == `DD_PAGE) || (page_reg == `FD_PAGE)) &&
                             (inst_reg[5:4] == 2'b10)));
-  wire [7:0] upper_write_data = stack_ex_upper_wr ? stack_ex_upper :
+  wire [7:0] upper_write_data = block_step_wr ? block_step_bank :
+                                stack_ex_upper_wr ? stack_ex_upper :
                                 (upper_imm_wr || upper_mem_wr || stack_pop_upper_wr) ? data_in :
                                 rr_math_wr ? rr_math_result[7:0] : rr_step_result;
   // v050e8: exchange the upper DE/HL bytes on exactly the same CE as
@@ -6147,7 +6175,8 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
         m_hlu_reg <= m_deu_reg;
       end
     end else if (cpu_ce && (upper_imm_wr || upper_step_valid ||
-                             rr_math_wr || upper_mem_wr || stack_upper_wr)) begin
+                             rr_math_wr || upper_mem_wr || stack_upper_wr ||
+                             block_step_wr)) begin
       case (upper_dest)
         3'd0: if (alt_bnk_reg) a_bcu_reg <= upper_write_data; else m_bcu_reg <= upper_write_data;
         3'd1: if (alt_bnk_reg) a_deu_reg <= upper_write_data; else m_deu_reg <= upper_write_data;
@@ -6293,6 +6322,13 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
                               (din0_reg[7] ? 8'hff : 8'h01);
   wire [7:0] pc_rel_bank = pc_rel_wrap ?
                            pc_rel_adjusted : pc_reg[23:16];
+  // Repeating block instructions exit through PCA/PCO. At ordinary
+  // completion the PC is unchanged; on an early interrupt/DMA exit
+  // the legacy sequencer rewinds it by two bytes. Use the same bank
+  // for the target fetch address and the PC register.
+  wire block_pc_target = block24 && inst_reg[4] && state_reg == `sPCO;
+  wire [7:0] block_pc_bank = pc_reg[23:16] -
+      {7'b0, ((alua_reg == `ALUA_M2) && !(|pc_reg[15:1]))};
   wire ctrl_target = ctrl_push && state_reg == `sWR2B;
   wire [7:0] ctrl_target_bank = ctrl_rst ? 8'h00 : jp_upper;
   wire [7:0] ctrl_indirect_bank = rr_step_upper;
@@ -6470,7 +6506,8 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
           pc_reg <= adl_mode ? pc_reg + 24'd1 : {mbase, pc_reg[15:0] + 16'd1};
         else
           // Keep all upper-byte choices on the PC data path.
-          pc_reg <= {ctrl_target ? ctrl_target_bank :
+          pc_reg <= {block_pc_target ? block_pc_bank :
+                     ctrl_target ? ctrl_target_bank :
                      (ctrl_ret && state_reg == `sPCA) ? stack_ex_upper :
                      (ctrl_indirect && state_reg == `sPCO) ? ctrl_indirect_bank :
                      (ctrl_rel && state_reg == `sPCA) ? pc_rel_bank :
@@ -6514,10 +6551,11 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
   /*****************************************************************************************/
   assign ld_tflg = |tflg_ctl && !wait_st;
 
-  always @ (tflg_ctl or alu_one or alu_zero or ff_reg_out) begin
+  always @ (tflg_ctl or alu_one or alu_zero or ff_reg_out or
+            block_count_cycle or block_bc_last) begin
     casex (tflg_ctl)
       `TFLG_1:  tflg_nxt = alu_one;                        /* blk set if done (next xfr)   */
-      `TFLG_Z:  tflg_nxt = alu_zero;                       /* blk set if done (this xfr)   */
+      `TFLG_Z:  tflg_nxt = block_count_cycle ? block_bc_last : alu_zero;
       `TFLG_B:  tflg_nxt = alu_zero || !ff_reg_out[2];     /* blk cp set if done or match  */
       default:  tflg_nxt = 1'b0;
       endcase
@@ -6752,12 +6790,13 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
   assign alu_sign  = sign_nxt;
   assign alu_zero  = zero_nxt;
 
-  always @ (pflg_ctl or adder_ov or ief2_reg or par_nxt or zero_nxt) begin
+  always @ (pflg_ctl or adder_ov or ief2_reg or par_nxt or zero_nxt or
+            block_count_cycle or block_bc_last) begin
     case (pflg_ctl)
       `PFLG_V: alu_ovflo = adder_ov;
       `PFLG_1: alu_ovflo = 1'b1;
       `PFLG_P: alu_ovflo = par_nxt;
-      `PFLG_B: alu_ovflo = !zero_nxt;
+      `PFLG_B: alu_ovflo = block_count_cycle ? !block_bc_last : !zero_nxt;
       `PFLG_F: alu_ovflo = ief2_reg;
       default: alu_ovflo = 1'b0;
       endcase
@@ -6904,7 +6943,14 @@ module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third
       ((stack_plus1_addr && spl_low_wrap_inc) ||
        (stack_plus2_addr && (&spl_reg[15:1]))) ? spl_inc_bank :
       spl_reg[23:16];
-  wire [7:0] addr_upper = (abs_rr_first || abs_rr_second) ? abs_rr_bank :
+  // The block address ALU already selects old HL/DE with PASS or
+  // next HL/DE with ADD. Use its registered B selector and the same
+  // upper data candidate; do not apply the block bank to PC fetches.
+  wire block_addr24 = block24 && addsel_reg[`AD_ALU] &&
+                      (alub_reg[`AB_HL] || alub_reg[`AB_DE]);
+  wire [7:0] addr_upper = block_pc_target ? block_pc_bank :
+                          block_addr24 ? block_step_bank :
+                          (abs_rr_first || abs_rr_second) ? abs_rr_bank :
                           stack_addr24 ? stack_addr_bank :
                           ctrl_target ? ctrl_target_bank :
                           (ctrl_indirect && state_reg == `sPCO) ? ctrl_indirect_bank :
