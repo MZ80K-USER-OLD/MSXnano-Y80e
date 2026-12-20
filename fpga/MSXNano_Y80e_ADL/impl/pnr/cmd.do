@@ -1,9 +1,9 @@
--d D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
+-d D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
 -p GW2AR-18C-QFN88-8
 -pn GW2AR-LV18QN88C8/I7
--cst D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
--cfg D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\device.cfg
--sdc D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
+-cst D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
+-cfg D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\pnr\device.cfg
+-sdc D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
 -bit
 -tr
 -ph

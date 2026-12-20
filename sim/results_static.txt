@@ -1,0 +1,52 @@
+page=0, opcode=03: DEC1->IF1B, ONE+BC, write BC PASS
+page=0, opcode=0B: DEC1->IF1B, M1+BC, write BC PASS
+page=0, opcode=13: DEC1->IF1B, ONE+DE, write DE PASS
+page=0, opcode=1B: DEC1->IF1B, M1+DE, write DE PASS
+page=0, opcode=23: DEC1->IF1B, ONE+HL, write HL PASS
+page=0, opcode=2B: DEC1->IF1B, M1+HL, write HL PASS
+page=4, opcode=23: DEC2->IF1B, ONE+IX, write IX PASS
+page=4, opcode=2B: DEC2->IF1B, M1+IX, write IX PASS
+page=5, opcode=23: DEC2->IF1B, ONE+IY, write IY PASS
+page=5, opcode=2B: DEC2->IF1B, M1+IY, write IY PASS
+Canonical upper-byte opcode/page guard: 10/4096 exactly, PASS
+0:09 ADD HL,BC decode, writes, flag enables PASS
+0:19 ADD HL,DE decode, writes, flag enables PASS
+0:29 ADD HL,HL decode, writes, flag enables PASS
+4:09 ADD IX,BC decode, writes, flag enables PASS
+4:19 ADD IX,DE decode, writes, flag enables PASS
+4:29 ADD IX,IX decode, writes, flag enables PASS
+5:09 ADD IY,BC decode, writes, flag enables PASS
+5:19 ADD IY,DE decode, writes, flag enables PASS
+5:29 ADD IY,IY decode, writes, flag enables PASS
+8:42 SBC HL,BC decode, writes, flag enables PASS
+8:4A ADC HL,BC decode, writes, flag enables PASS
+8:52 SBC HL,DE decode, writes, flag enables PASS
+8:5A ADC HL,DE decode, writes, flag enables PASS
+8:62 SBC HL,HL decode, writes, flag enables PASS
+8:6A ADC HL,HL decode, writes, flag enables PASS
+0:22 HL absolute write legacy state/bus path PASS
+0:2A HL absolute read legacy state/bus path PASS
+4:22 IX absolute write legacy state/bus path PASS
+4:2A IX absolute read legacy state/bus path PASS
+5:22 IY absolute write legacy state/bus path PASS
+5:2A IY absolute read legacy state/bus path PASS
+8:43 BC absolute write legacy state/bus path PASS
+8:4B BC absolute read legacy state/bus path PASS
+8:53 DE absolute write legacy state/bus path PASS
+8:5B DE absolute read legacy state/bus path PASS
+8:63 HL absolute write legacy state/bus path PASS
+8:6B HL absolute read legacy state/bus path PASS
+ED 4C MLT BC uses unchanged multiplier path PASS
+ED 5C MLT DE uses unchanged multiplier path PASS
+ED 6C MLT HL uses unchanged multiplier path PASS
+Page/opcode guard model: 15 arithmetic, 12 absolute (4096 combinations), PASS
+Upper-byte carry-select equations: 262144 cases PASS
+24-bit arithmetic/carry/zero/sign/overflow equation model: 201296 cases PASS
+Absolute 24-bit address +0/+1/+2 equations: 983040 cases PASS
+PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
+ADL11.COM 145 instructions ['ADL11 START', 'ADL11 PASS']
+INCWIDTH.COM 3860 instructions ['INCWIDTH START', 'INCWIDTH PASS']
+ADL11A.COM 141 instructions ['ADL11A START', 'ADL11A PASS']
+ADL12.COM 355 instructions ['ADL12 START', 'ADL12 PASS']
+ADL11F.COM 147 instructions ['ADL11F START', 'ADL11F PASS']
+ADL18M.COM 63 instructions ['ADL18M START', 'ADL18M PASS']

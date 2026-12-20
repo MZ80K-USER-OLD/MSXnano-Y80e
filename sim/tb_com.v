@@ -60,4 +60,32 @@ module tb_com;
    end
    if(cycles>300000) $fatal(1,"Timeout at %h state %h",addr,dut.state_reg);
  end
+ // v050e7 simulation-only monitor: MLT must not change the upper byte/flags.
+ reg [23:0] mlt_before, mlt_expected;
+ reg [7:0] mlt_flags;
+ reg [1:0] mlt_pair;
+ reg [15:0] mlt_product;
+ function [23:0] mlt_reg_value(input [1:0] sel);
+   begin
+     case(sel)
+       2'd0: mlt_reg_value=dut.DATAPATH.bc_long;
+       2'd1: mlt_reg_value=dut.DATAPATH.de_long;
+       default: mlt_reg_value=dut.DATAPATH.hl_long;
+     endcase
+   end
+ endfunction
+ always @(posedge clkc) if(resetb && cpu_ce &&
+       dut.state_reg==`sIF1B && dut.page_reg==`ED_PAGE &&
+       !dut.wait_st && (dut.inst_reg==8'h4c || dut.inst_reg==8'h5c ||
+                       dut.inst_reg==8'h6c)) begin
+   mlt_pair=dut.inst_reg[5:4];
+   mlt_before=mlt_reg_value(mlt_pair);
+   mlt_product=mlt_before[15:8]*mlt_before[7:0];
+   mlt_expected={mlt_before[23:16],mlt_product};
+   mlt_flags=dut.DATAPATH.ff_reg_out;
+   #1;
+   if(mlt_reg_value(mlt_pair)!==mlt_expected ||
+      dut.DATAPATH.ff_reg_out!==mlt_flags)
+     $fatal(1,"MLT upper byte/product/flags mismatch");
+ end
 endmodule
