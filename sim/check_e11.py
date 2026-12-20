@@ -65,7 +65,7 @@ assert re.search(r"`BLK1: begin\s*alua_sel = \(inst_reg\[3\]\) \? `ALUA_M1 : `AL
 assert re.search(r"`BLK2: begin\s*alua_sel = \(inst_reg\[4\]\) \? `ALUA_M1 : `ALUA_ONE;",s)
 for token in [
     "wire block24 = native_ctrl && page_reg == `ED_PAGE &&",
-    "(inst_reg & 8'he6) == 8'ha0;",
+    "op_block <= ((data_in & 8'he6) == 8'ha0);",
     "block_bc_last = (bc_long == 24'd1)",
     "block_bc_wr = block_count_cycle && ld_regf",
     "block_de_wr = block24 && !inst_reg[0] && ld_regf",
@@ -74,17 +74,17 @@ for token in [
     "(alub_reg[`AB_BC] && !(|bc_reg_out))",
     "block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?",
     "rr_step_adjusted : rr_step_upper;",
-    "upper_write_data = block_step_wr ? block_step_bank :",
+    "upper_step_adjust = block_step_wr ?",
     "(block_bc_wr ? 3'd0 : block_de_wr ? 3'd1 : 3'd2)",
     "block_step_wr)) begin",
     "tflg_nxt = block_count_cycle ? block_bc_last : alu_zero;",
     "alu_ovflo = block_count_cycle ? !block_bc_last : !zero_nxt;",
     "block_addr24 = block24 && addsel_reg[`AD_ALU]",
-    "block_addr24 ? block_step_bank :",
+    "({8{bank_take[13]}} & block_step_bank)",
     "block_pc_target = block24 && inst_reg[4] && state_reg == `sPCO;",
     "((alua_reg == `ALUA_M2) && !(|pc_reg[15:1]))",
     "pc_reg <= {block_pc_target ? block_pc_bank :",
-    "addr_upper = block_pc_target ? block_pc_bank :",
+    "block_pc_target, block_addr24, ind_rr_first, ind_rr_second",
 ]:
     assert token in s,token
 active={(p,o) for p in range(16) for o in range(256) if p==8 and o&0xe6==0xa0}

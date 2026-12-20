@@ -92,7 +92,7 @@ for token in [
     'stack_pop && !ctrl_ret && !stack_af && stack_read_upper && ld_ctrl',
     '(stack_ex || ctrl_ret) && stack_read_upper) stack_ex_upper <= data_in;',
     'stack_ex && state_reg == `sIF1B && ld_regf',
-    'stack_ex_upper_wr ? stack_ex_upper',
+    '({8{upper_data_take[2]}} & stack_ex_upper)',
     'abs_sp_opcode ? 3\'d5 : stack_af ? 3\'d6 :',
     '(stack_pop && stack_loop) ? {stack_addr_bank, adda_out}',
     'stack_plus2_addr ? {stack_addr_bank, stack_plus2}',
@@ -104,7 +104,8 @@ for token in [
     "({8{abs_rr_dest == 3'd5}} & spl_reg[23:16])",
 ]:
     assert token in s,token
-assert s.count("inst_reg == 8'h11 || inst_reg == 8'h21 || inst_reg == 8'h31))")==2
+assert s.count("op_ldimm_main <= (data_in == 8'h01 || data_in == 8'h11 || data_in == 8'h21 || data_in == 8'h31);")==1
+assert "imm3_kind(imm3_kind)" in s and "page_reg == `MAIN_PG && op_ldimm_main" in s
 assert s.count("spl_reg <= 24'h000000;")==1
 # Check long opcode guard exhaustively; short never adds a cycle.
 found=set();expected={(p,o) for p,pu,po,_,_ in pairs for o in (pu,po)}|{(p,0xe3) for p in (0,4,5)}

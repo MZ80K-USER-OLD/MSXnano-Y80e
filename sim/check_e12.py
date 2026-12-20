@@ -69,13 +69,13 @@ for p in range(16):
 print('4096 page/opcode combinations: LEA and 30 extended LD guards/destination PASS')
 for token in ['wire pea24 = native_ctrl', 'wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf',
               'wire stack_push = pea24 ||', 'ind_rr_opcode = native_ctrl',
-              'ind_rr_inc_bank = mem_addr_bank +',
-              'ind_rr_next_bank = ind_rr_cross ? ind_rr_inc_bank : mem_addr_bank',
+              'rr_xfer_bank_base = ind_rr_opcode ? mem_addr_bank : abs_rr_base',
+              'rr_xfer_bank_step = ind_rr_opcode ? ind_rr_cross : (data_long && abs_rr_wrap)',
               "abs_rr_loop ? rr_xfer_base_low == 16'hfffe : (&rr_xfer_base_low)",
-              'lea_wr ? index_addr_upper', 'pea24 && !stack_third && state_reg == `sWR1A',
+              '({8{upper_data_take[3]}} & index_addr_upper)', 'pea24 && !stack_third && state_reg == `sWR1A',
               'abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read',
               'alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16]',
-              'ind_rr_opcode ? ind_rr_next_bank : abs_rr_bank']:
+              'rr_xfer_bank = rr_xfer_bank_step ? rr_xfer_inc_bank : rr_xfer_bank_base']:
  assert token in s,token
 # Signed displacement: all low words and all byte displacements.
 # Use all bank values via a deterministic rotating assignment and boundary cases.

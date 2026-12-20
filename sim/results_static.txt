@@ -363,3 +363,11 @@ ADL17C.COM 120 instructions ['ADL17C START', 'ADL17C PASS']
 ADL18.COM 145 instructions ['ADL18 START', 'ADL18 PASS']
 ADL18P.COM 41 instructions ['ADL18P START', 'ADL18P PASS']
 ADL19.COM 544 instructions ['ADL19 START', 'ADL19 PASS']
+22 actual predecode RHS x 256 opcodes: 5632 cases PASS
+65536 opcode/page/ADL/prefix/width combinations equivalent; abs/indirect disjoint PASS
+100000 fetch/reset/CE/hold model events; no dependence on ld_ctrl PASS
+8192 raw PC control / override / interrupt / WAIT combinations equivalent PASS
+65536 bank-request/IX-IY selection combinations (including overlaps) equivalent PASS
+1048576 shared-bank adder byte/width/step cases equivalent PASS
+128 writeback select/step control combinations equivalent PASS
+Original legacy CONTROL and macro definitions unchanged PASS

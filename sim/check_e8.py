@@ -93,7 +93,7 @@ for token in [
     'a_deu_reg <= a_hlu_reg;', 'a_hlu_reg <= a_deu_reg;',
     'm_deu_reg <= m_hlu_reg;', 'm_hlu_reg <= m_deu_reg;',
     'ld_regf = wr_addr[`WR_REG] && !wait_st',
-    'rmw_bank24 ? mem_addr_bank : mbase',
+    '({8{bank_take[0]}} & mem_addr_bank)',
     '.mem_addr_bank(mem_addr_out[23:16])',
     'else if (cpu_ce) if (|tran_sel) begin',
     'if (ld_mem_addr) mem_addr_out <= (output_inh) ? 24\'h000000 : addr_reg_in;',

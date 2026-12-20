@@ -1,162 +1,423 @@
+diff --git a/fpga/Y80e_ADL/y80e_core.v b/fpga/Y80e_ADL/y80e_core.v
 --- a/fpga/Y80e_ADL/y80e_core.v
 +++ b/fpga/Y80e_ADL/y80e_core.v
-@@ -3951,8 +3951,7 @@
-           12'b000011010101: alub_sel = `ALUB_DD;
-           12'b000011100101: alub_sel = `ALUB_HH;
-           12'b000011110101: alub_sel = `ALUB_AA;
--          12'b1xxx01100101,
--          12'b1xxx01100110: alub_sel = `ALUB_TMP;
-+          // PEA selects DIN above (signed displacement), not TMP.
-           default:          alub_sel = `ALUB_HL;
-         endcase
-       end
-@@ -5995,9 +5994,19 @@
-   // POP repeats RD2A/B. EX repeats both RD2A/B and WR2A/B.
-   wire stack_page = page_reg == `MAIN_PG || page_reg == `DD_PAGE ||
+@@ -5773,7 +5773,7 @@
+ /** data path module                                                  Rev 0.0  05/13/2012 **/
+ /**                                                                                       **/
+ /*******************************************************************************************/
+-module datapath (stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
++module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
+                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
+                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
+@@ -5814,6 +5814,8 @@
+   input    [`IMD_IDX:0] imd_ctl;     /* interrupt mode control                             */
+   input   [`NFLG_IDX:0] nflg_ctl;    /* negate flag control                                */
+   input  [`PCCTL_IDX:0] pc_sel;      /* program counter source control                     */
++  input  [`PCCTL_IDX:0] pc_sel_raw;  /* before extension-cycle overrides */
++  input width_dec;
+   input   [`PFLG_IDX:0] pflg_ctl;    /* parity/overflow flag control                       */
+   input   [`TFLG_IDX:0] tflg_ctl;    /* temp flag control                                  */
+   input   [`WREG_IDX:0] wr_addr;     /* register write address bus                         */
+@@ -5838,6 +5840,7 @@
+   output reg prefix_pending;
+   output reg jp_third;
+   output abs_rr_loop, abs_rr_opcode, stack_loop;
++  output ctrl_call, ctrl_rst, imm3_kind, width_opcode;
+   reg abs_rr_third;
+   reg [7:0] jp_upper;
+   output reg [7:0] mbase;
+@@ -5937,7 +5940,7 @@
+   reg          imd2_reg;                                   /* int mode 2                   */
+   reg          intr_reg;                                   /* latched int req              */
+   reg          ld_dmar, ld_intr;                           /* sample int/dma               */
+-  reg          ld_pc;                                      /* load pc                      */
++  wire         ld_pc;                                      /* load pc                      */
+   reg          nmi_hld;                                    /* nmi edge tracker             */
+   reg          nmi_reg;                                    /* latched nmi req              */
+   reg          tflg_nxt, tflg_reg;                         /* temp flag                    */
+@@ -5977,16 +5980,39 @@
+   wire spl_low_wrap_inc = &spl_reg[15:0];
+   wire spl_low_wrap_dec = !(|spl_reg[15:0]);
+ 
++  // v050e12a: fetch-time raw opcode predecode. These flags are NOT
++  // architectural state and do not add any CPU cycle. Page/prefix/ADL
++  // are deliberately qualified at use time, including a held fetch.
++  reg op_call;
++  reg op_ret;
++  reg op_rst;
++  reg op_push_main;
++  reg op_pop_main;
++  reg op_push_index;
++  reg op_pop_index;
++  reg op_ex_sp;
++  reg op_lea;
++  reg op_pea;
++  reg op_block;
++  reg op_abs_main;
++  reg op_abs_ed;
++  reg op_ind_common;
++  reg op_ind_ed;
++  reg op_ind_index;
++  reg op_jpu;
++  reg op_jpc;
++  reg op_abs_a;
++  reg op_ldimm_main;
++  reg op_ldimm_index;
++  reg op_width;
++
+   // v050e10: native ADL control transfers share the existing long
+   // stack byte cycle. Width-prefixed CALL/RET/RST and interrupt returns
+   // need mixed-mode frame handling and are deliberately excluded.
+   wire native_ctrl = adl_mode && !prefix_valid;
+-  wire ctrl_call = native_ctrl && page_reg == `MAIN_PG &&
+-                   (inst_reg == 8'hcd || (inst_reg & 8'hc7) == 8'hc4);
+-  wire ctrl_rst = native_ctrl && page_reg == `MAIN_PG &&
+-                  (inst_reg & 8'hc7) == 8'hc7;
+-  wire ctrl_ret = native_ctrl && page_reg == `MAIN_PG &&
+-                  (inst_reg == 8'hc9 || (inst_reg & 8'hc7) == 8'hc0);
++  wire ctrl_call = native_ctrl && page_reg == `MAIN_PG && op_call;
++  wire ctrl_rst = native_ctrl && page_reg == `MAIN_PG && op_rst;
++  wire ctrl_ret = native_ctrl && page_reg == `MAIN_PG && op_ret;
+   wire ctrl_push = ctrl_call || ctrl_rst;
+   // A single extra-cycle flag is shared by long PUSH, POP, EX (SP),
+   // native CALL, RET and RST.
+@@ -5996,21 +6022,16 @@
                      page_reg == `FD_PAGE;
--  wire stack_push = data_long && stack_page &&
-+  // v050e12: native LEA/PEA use the existing IX/IY signed-displacement
-+  // low-word path. PEA adds the same third stack cycle as PUSH rr.
-+  wire lea24 = native_ctrl && page_reg == `ED_PAGE &&
-+               (((inst_reg & 8'hce) == 8'h02) ||
-+                inst_reg == 8'h54 || inst_reg == 8'h55);
-+  wire pea24 = native_ctrl && page_reg == `ED_PAGE &&
-+               (inst_reg == 8'h65 || inst_reg == 8'h66);
-+  wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
-+  wire [2:0] lea_dest = (inst_reg[6] || inst_reg[5:4] == 2'b11) ?
-+                         (inst_reg[0] ? 3'd4 : 3'd3) : {1'b0, inst_reg[5:4]};
-+  wire stack_push = pea24 || (data_long && stack_page &&
-                     (ctrl_push || (page_reg == `MAIN_PG && (inst_reg & 8'hcf) == 8'hc5) ||
--                     (page_reg != `MAIN_PG && inst_reg == 8'he5));
-+                     (page_reg != `MAIN_PG && inst_reg == 8'he5)));
+   // v050e12: native LEA/PEA use the existing IX/IY signed-displacement
+   // low-word path. PEA adds the same third stack cycle as PUSH rr.
+-  wire lea24 = native_ctrl && page_reg == `ED_PAGE &&
+-               (((inst_reg & 8'hce) == 8'h02) ||
+-                inst_reg == 8'h54 || inst_reg == 8'h55);
+-  wire pea24 = native_ctrl && page_reg == `ED_PAGE &&
+-               (inst_reg == 8'h65 || inst_reg == 8'h66);
++  wire lea24 = native_ctrl && page_reg == `ED_PAGE && op_lea;
++  wire pea24 = native_ctrl && page_reg == `ED_PAGE && op_pea;
+   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
+   wire [2:0] lea_dest = (inst_reg[6] || inst_reg[5:4] == 2'b11) ?
+                          (inst_reg[0] ? 3'd4 : 3'd3) : {1'b0, inst_reg[5:4]};
+   wire stack_push = pea24 || (data_long && stack_page &&
+-                    (ctrl_push || (page_reg == `MAIN_PG && (inst_reg & 8'hcf) == 8'hc5) ||
+-                     (page_reg != `MAIN_PG && inst_reg == 8'he5)));
++                    (ctrl_push || (page_reg == `MAIN_PG ? op_push_main : op_push_index)));
    wire stack_pop = data_long && stack_page &&
-                    (ctrl_ret || (page_reg == `MAIN_PG && (inst_reg & 8'hcf) == 8'hc1) ||
-                     (page_reg != `MAIN_PG && inst_reg == 8'he1));
-@@ -6108,9 +6117,24 @@
-                           ((inst_reg == 8'h22) || (inst_reg == 8'h2a))) ||
-                          ((page_reg == `ED_PAGE) && (inst_reg[7:6] == 2'b01) &&
-                           (inst_reg[2:0] == 3'b011));
--  assign abs_rr_loop = data_long && abs_rr_opcode && !abs_rr_third &&
--                      ((inst_reg[3] && (state_reg == `sRD2B)) ||
--                       (!inst_reg[3] && (state_reg == `sWR2B)));
-+  // Extended register indirect LD, 10 forms in each of ED/DD/FD.
-+  // DD/FD 31/37/3E/3F select the opposite/same index register.
-+  // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
-+  wire ind_rr_index = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
-+  wire ind_rr_opcode = native_ctrl && (page_reg == `ED_PAGE || ind_rr_index) &&
-+                       (((inst_reg & 8'hc7) == 8'h07 &&
-+                         inst_reg[5:4] != 2'b11) ||
-+                        inst_reg == 8'h37 || inst_reg == 8'h3e ||
-+                        inst_reg == 8'h3f ||
-+                        (ind_rr_index ? inst_reg == 8'h31 : inst_reg == 8'h36));
-+  wire ind_rr_read = !inst_reg[3];
-+  wire [2:0] ind_rr_dest = inst_reg[5:4] != 2'b11 ? {1'b0, inst_reg[5:4]} :
-+      ((ind_rr_index ? (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) :
-+                        !inst_reg[0]) ? 3'd4 : 3'd3);
-+  wire rr_xfer_read = ind_rr_opcode ? ind_rr_read : inst_reg[3];
-+  assign abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third &&
-+                      ((rr_xfer_read && (state_reg == `sRD2B)) ||
-+                       (!rr_xfer_read && (state_reg == `sWR2B)));
-   always @(posedge clkc or negedge resetb) begin
-     if (!resetb) abs_rr_third <= 1'b0;
-     else if (cpu_ce && ld_ctrl) begin
-@@ -6120,12 +6144,13 @@
-         abs_rr_third <= 1'b0;
-     end
-   end
--  wire upper_mem_wr = abs_rr_third && abs_rr_opcode && inst_reg[3] &&
-+  wire upper_mem_wr = abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read &&
-                       (state_reg == `sRD2B) && ld_ctrl;
-   // Shared upper-byte transfer mux: BC/DE/HL/IX/IY/SPL, and dummy AF.
-   wire abs_sp_opcode = page_reg == `ED_PAGE && inst_reg[5:4] == 2'b11 &&
-                        abs_rr_opcode;
--  wire [2:0] abs_rr_dest = (page_reg == `DD_PAGE) ? 3'd3 :
-+  wire [2:0] abs_rr_dest = ind_rr_opcode ? ind_rr_dest :
-+                           (page_reg == `DD_PAGE) ? 3'd3 :
-                            (page_reg == `FD_PAGE) ? 3'd4 :
-                            abs_sp_opcode ? 3'd5 : stack_af ? 3'd6 :
-                            (page_reg == `ED_PAGE || stack_push || stack_pop) ?
-@@ -6138,7 +6163,8 @@
-       ({8{abs_rr_dest == 3'd4}} & iyu_reg) |
-       ({8{abs_rr_dest == 3'd5}} & spl_reg[23:16]);
-   wire imm_sp_opcode = page_reg == `MAIN_PG && inst_reg == 8'h31;
--  wire [2:0] upper_dest = block_step_wr ?
-+  wire [2:0] upper_dest = lea_wr ? lea_dest :
-+                         block_step_wr ?
-                          (block_bc_wr ? 3'd0 : block_de_wr ? 3'd1 : 3'd2) :
-                          (upper_mem_wr || stack_upper_wr) ? abs_rr_dest :
-                          imm_sp_opcode ? 3'd5 :
-@@ -6150,6 +6176,7 @@
+-                   (ctrl_ret || (page_reg == `MAIN_PG && (inst_reg & 8'hcf) == 8'hc1) ||
+-                    (page_reg != `MAIN_PG && inst_reg == 8'he1));
+-  wire stack_ex = data_long && stack_page && inst_reg == 8'he3;
++                   (ctrl_ret || (page_reg == `MAIN_PG ? op_pop_main : op_pop_index));
++  wire stack_ex = data_long && stack_page && op_ex_sp;
+   // AF has a zero dummy upper byte, not an upper architectural register.
+   wire stack_af = page_reg == `MAIN_PG && inst_reg[5:4] == 2'b11 &&
+                   (stack_push || stack_pop) && !ctrl_push && !ctrl_ret;
+@@ -6044,8 +6065,7 @@
+   wire [23:0] iy_long = {iyu_reg, iy_reg};
+   // v050e11: native ADL memory-block transfer/compare (ED A0/A1/A8/A9,
+   // B0/B1/B8/B9). I/O block and width-prefix semantics are separate.
+-  wire block24 = native_ctrl && page_reg == `ED_PAGE &&
+-                 (inst_reg & 8'he6) == 8'ha0;
++  wire block24 = native_ctrl && page_reg == `ED_PAGE && op_block;
+   wire block_count_cycle = block24 && (state_reg == `sRD1A || state_reg == `sRD2A);
+   wire block_bc_last = (bc_long == 24'd1);
+   wire block_bc_wr = block_count_cycle && ld_regf;
+@@ -6079,8 +6099,11 @@
+   // local low-word boundary tests, not the late ALUMATH carry or CE.
+   wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
+                                rr_step_adjusted : rr_step_upper;
+-  wire [7:0] rr_step_result = (carry16 ^ inst_reg[3]) ?
+-                             rr_step_adjusted : rr_step_upper;
++  // Shared write-back step result. Block and ordinary step cases
++  // choose the upper-byte correction before the data mux.
++  wire upper_step_adjust = block_step_wr ?
++      (aluop_reg == `ALUOP_ADD && block_wrap) : (carry16 ^ inst_reg[3]);
++  wire [7:0] upper_step_data = upper_step_adjust ? rr_step_adjusted : rr_step_upper;
+   // Match the low-word writeback in IF1B, including its wait_st guard.
+   // Do not require ld_ctrl here: low-word writeback may occur on the
+   // first stalled fetch cycle. Subsequent stalled cycles do not repeat it.
+@@ -6112,21 +6135,14 @@
+                            (rr_math_a[7] ^ rr_math_result[7]);
+ 
+   // Absolute word transfers: BC/DE/HL/IX/IY and SPS/SPL.
+-  assign abs_rr_opcode = (((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
+-                           (page_reg == `FD_PAGE)) &&
+-                          ((inst_reg == 8'h22) || (inst_reg == 8'h2a))) ||
+-                         ((page_reg == `ED_PAGE) && (inst_reg[7:6] == 2'b01) &&
+-                          (inst_reg[2:0] == 3'b011));
++  assign abs_rr_opcode = (stack_page && op_abs_main) ||
++                         (page_reg == `ED_PAGE && op_abs_ed);
+   // Extended register indirect LD, 10 forms in each of ED/DD/FD.
+   // DD/FD 31/37/3E/3F select the opposite/same index register.
+   // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
+   wire ind_rr_index = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
+   wire ind_rr_opcode = native_ctrl && (page_reg == `ED_PAGE || ind_rr_index) &&
+-                       (((inst_reg & 8'hc7) == 8'h07 &&
+-                         inst_reg[5:4] != 2'b11) ||
+-                        inst_reg == 8'h37 || inst_reg == 8'h3e ||
+-                        inst_reg == 8'h3f ||
+-                        (ind_rr_index ? inst_reg == 8'h31 : inst_reg == 8'h36));
++                       (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
+   wire ind_rr_read = !inst_reg[3];
+   wire [2:0] ind_rr_dest = inst_reg[5:4] != 2'b11 ? {1'b0, inst_reg[5:4]} :
+       ((ind_rr_index ? (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) :
+@@ -6175,11 +6191,26 @@
+                           (((page_reg == `MAIN_PG) && inst_reg[5:4] != 2'b11) ||
                             (((page_reg == `DD_PAGE) || (page_reg == `FD_PAGE)) &&
                              (inst_reg[5:4] == 2'b10)));
-   wire [7:0] upper_write_data = block_step_wr ? block_step_bank :
-+                                lea_wr ? index_addr_upper :
-                                 stack_ex_upper_wr ? stack_ex_upper :
-                                 (upper_imm_wr || upper_mem_wr || stack_pop_upper_wr) ? data_in :
-                                 rr_math_wr ? rr_math_result[7:0] : rr_step_result;
-@@ -6176,7 +6203,7 @@
+-  wire [7:0] upper_write_data = block_step_wr ? block_step_bank :
+-                                lea_wr ? index_addr_upper :
+-                                stack_ex_upper_wr ? stack_ex_upper :
+-                                (upper_imm_wr || upper_mem_wr || stack_pop_upper_wr) ? data_in :
+-                                rr_math_wr ? rr_math_result[7:0] : rr_step_result;
++  // Decode priority once, and mask the byte candidates in parallel.
++  // Block step has highest data priority; ordinary step is the default.
++  wire [4:0] upper_data_req = {block_step_wr, lea_wr, stack_ex_upper_wr,
++                               (upper_imm_wr || upper_mem_wr || stack_pop_upper_wr),
++                               rr_math_wr};
++  wire [4:0] upper_data_take;
++  assign upper_data_take[4] = upper_data_req[4];
++  genvar upper_i;
++  generate
++    for (upper_i=0; upper_i<4; upper_i=upper_i+1) begin : gen_upper_data_take
++      assign upper_data_take[upper_i] = upper_data_req[upper_i] &&
++                                       !(|upper_data_req[4:upper_i+1]);
++    end
++  endgenerate
++  wire [7:0] upper_write_data =
++      ({8{upper_data_take[4] || !(|upper_data_req)}} & upper_step_data) |
++      ({8{upper_data_take[3]}} & index_addr_upper) |
++      ({8{upper_data_take[2]}} & stack_ex_upper) |
++      ({8{upper_data_take[1]}} & data_in) |
++      ({8{upper_data_take[0]}} & rr_math_result[7:0]);
+   // v050e8: exchange the upper DE/HL bytes on exactly the same CE as
+   // the existing lower-word exchange. EXX already selects the same
+   // main/alternate bank for both lower and upper register bytes.
+@@ -6303,14 +6334,12 @@
+   /* register control                                                                      */
+   /*                                                                                       */
+   /*****************************************************************************************/
+-  always @ (pc_sel or dmar_reg or intr_reg or valid_dma or valid_int or wait_st) begin
+-    case (pc_sel)
+-      `PC_LD:    ld_pc = !wait_st;                         /* load PC unconditionally      */
+-      `PC_NILD:  ld_pc = !((ief1_reg && valid_int) || valid_nmi || valid_dma) && !wait_st;
+-      `PC_NILD2: ld_pc = !(intr_reg || dmar_reg) && !wait_st;     /* if no latched int     */
+-      default:   ld_pc = 1'b0;
+-      endcase
+-    end
++  // Factor PC data-write CE before the override encoder. Keep the
++  // original effective pc_sel for interrupt/DMA sampling unchanged.
++  wire raw_pc_write = (pc_sel_raw == `PC_LD) ||
++      ((pc_sel_raw == `PC_NILD) && !((ief1_reg && valid_int) || valid_nmi || valid_dma)) ||
++      ((pc_sel_raw == `PC_NILD2) && !(intr_reg || dmar_reg));
++  assign ld_pc = !wait_st && (width_dec || (!(abs_rr_loop || stack_loop) && raw_pc_write));
+ 
+   always @ (posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+@@ -6332,8 +6361,7 @@
+   // Native conditional JP consumes the third immediate even if false.
+   // CALL consumes it before starting any stack write.
+   wire jp_abs = (page_reg == `MAIN_PG) &&
+-                (inst_reg == 8'hc3 ||
+-                 (native_ctrl && (inst_reg & 8'hc7) == 8'hc2));
++                (op_jpu || (native_ctrl && op_jpc));
+   wire ctrl_indirect = native_ctrl && stack_page && inst_reg == 8'he9;
+   wire ctrl_rel = native_ctrl && page_reg == `MAIN_PG &&
+                   (inst_reg == 8'h10 || inst_reg == 8'h18 ||
+@@ -6359,22 +6387,22 @@
+   wire ctrl_target = ctrl_push && state_reg == `sWR2B;
+   wire [7:0] ctrl_target_bank = ctrl_rst ? 8'h00 : jp_upper;
+   wire [7:0] ctrl_indirect_bank = rr_step_upper;
+-  wire abs_mem24 = imm_long && (((page_reg == `MAIN_PG) &&
+-                   (inst_reg == 8'h32 || inst_reg == 8'h3a)) || abs_rr_opcode);
+-  wire ld_imm24 = data_long && imm_long && ((page_reg == `MAIN_PG && (inst_reg == 8'h01 || inst_reg == 8'h11 || inst_reg == 8'h21 || inst_reg == 8'h31)) ||
+-                      ((page_reg == `DD_PAGE || page_reg == `FD_PAGE) && inst_reg == 8'h21));
++  wire abs_mem24 = imm_long && ((page_reg == `MAIN_PG && op_abs_a) || abs_rr_opcode);
++  wire ld_imm24 = data_long && imm_long &&
++                  ((page_reg == `MAIN_PG && op_ldimm_main) ||
++                   (ind_rr_index && op_ldimm_index));
++  wire imm3_kind = ((jp_abs || ctrl_call) && imm_long) || ld_imm24 || abs_mem24;
+   wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin jp_third <= 0; jp_upper <= 0; end
+     else if (cpu_ce && ld_ctrl) begin
+-      if (state_reg == `sOF2B && (((jp_abs || ctrl_call) && imm_long) || ld_imm24 || abs_mem24)) begin
++      if (state_reg == `sOF2B && imm3_kind) begin
+         if (!jp_third) jp_third <= 1;
+         else begin jp_upper <= data_in; jp_third <= 0; end
        end
-     end else if (cpu_ce && (upper_imm_wr || upper_step_valid ||
-                              rr_math_wr || upper_mem_wr || stack_upper_wr ||
--                             block_step_wr)) begin
-+                             lea_wr || block_step_wr)) begin
-       case (upper_dest)
-         3'd0: if (alt_bnk_reg) a_bcu_reg <= upper_write_data; else m_bcu_reg <= upper_write_data;
-         3'd1: if (alt_bnk_reg) a_deu_reg <= upper_write_data; else m_deu_reg <= upper_write_data;
-@@ -6588,7 +6615,9 @@
-           !stack_read_upper) din1_reg <= data_in;
-       if (ld_dout_io)  dout_io_reg  <= data_bus[7:0];
-       if (ld_dout_mem)
--        dout_mem_reg <= (ctrl_push && !stack_third && state_reg == `sWR1A) ?
-+        dout_mem_reg <= (pea24 && !stack_third && state_reg == `sWR1A) ?
-+                        index_addr_upper :
-+                        (ctrl_push && !stack_third && state_reg == `sWR1A) ?
-                         pc_reg[23:16] :
-                         ((abs_rr_third && state_reg == `sWR2A) ||
-                          (stack_push && !stack_third && state_reg == `sWR1A) ||
-@@ -6900,7 +6929,8 @@
-                     (rmw_hl || rmw_index);
-   // For +d, carry increments the bank. For -d, absence of carry
-   // decrements it. Compute the adjusted bank in parallel with the low word.
--  wire [7:0] index_upper = page_reg[0] ? iy_long[23:16] : ix_long[23:16];
-+  // The registered ALUA selection also handles ED LEA/PEA (not DD/FD).
-+  wire [7:0] index_upper = alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16];
-   wire [7:0] index_adjusted = index_upper +
-                               (addb_in[7] ? 8'hff : 8'h01);
-   wire [7:0] index_addr_upper = (addr_disp_sum[16] ^ addb_in[7]) ?
-@@ -6912,7 +6942,16 @@
-                       (state_reg == `sADR2);
-   wire abs_rr_second = abs_rr_opcode && (data_long || imm_long) &&
-                        ((state_reg == `sRD1B) || (state_reg == `sWR1B));
--  wire [15:0] abs_rr_plus2 = tmp_reg + 16'd2;
-+  wire ind_rr_first = ind_rr_opcode && state_reg == `sADR2;
-+  wire ind_rr_second = ind_rr_opcode &&
-+                        (state_reg == `sRD1B || state_reg == `sWR1B);
-+  wire [15:0] rr_xfer_base_low = ind_rr_opcode && !ind_rr_index ? hl_reg_out : tmp_reg;
-+  wire [15:0] abs_rr_plus2 = rr_xfer_base_low + 16'd2;
-+  // EXTINT retains the previous transaction's bank. Byte 1 crosses if
-+  // base=FFFF; byte 2 crosses if base=FFFE. No extra bank register.
-+  wire ind_rr_cross = abs_rr_loop ? rr_xfer_base_low == 16'hfffe : (&rr_xfer_base_low);
-+  wire [7:0] ind_rr_inc_bank = mem_addr_bank + 8'd1;
-+  wire [7:0] ind_rr_next_bank = ind_rr_cross ? ind_rr_inc_bank : mem_addr_bank;
+     end
+   end
+-  wire width_opcode = (inst_reg == 8'h40 || inst_reg == 8'h49 ||
+-                       inst_reg == 8'h52 || inst_reg == 8'h5b);
++  wire width_opcode = op_width;
+   assign data_long = prefix_valid ? prefix_data_long : adl_mode;
+   assign imm_long = prefix_valid ? prefix_imm_long : adl_mode;
+   always @(posedge clkc or negedge resetb) begin
+@@ -6633,9 +6661,56 @@
+   /*                                                                                       */
+   /*****************************************************************************************/
+   always @ (posedge clkc or negedge resetb) begin
+-    if      (!resetb) inst_reg <= 8'h00;
+-    else if (cpu_ce) if (ld_inst) inst_reg <= data_in;
++    if (!resetb) begin
++      inst_reg <= 8'h00;
++      op_call <= 1'b0;
++      op_ret <= 1'b0;
++      op_rst <= 1'b0;
++      op_push_main <= 1'b0;
++      op_pop_main <= 1'b0;
++      op_push_index <= 1'b0;
++      op_pop_index <= 1'b0;
++      op_ex_sp <= 1'b0;
++      op_lea <= 1'b0;
++      op_pea <= 1'b0;
++      op_block <= 1'b0;
++      op_abs_main <= 1'b0;
++      op_abs_ed <= 1'b0;
++      op_ind_common <= 1'b0;
++      op_ind_ed <= 1'b0;
++      op_ind_index <= 1'b0;
++      op_jpu <= 1'b0;
++      op_jpc <= 1'b0;
++      op_abs_a <= 1'b0;
++      op_ldimm_main <= 1'b0;
++      op_ldimm_index <= 1'b0;
++      op_width <= 1'b0;
++    end else if (cpu_ce && ld_inst) begin
++      inst_reg <= data_in;
++      op_call <= (data_in == 8'hcd || (data_in & 8'hc7) == 8'hc4);
++      op_ret <= (data_in == 8'hc9 || (data_in & 8'hc7) == 8'hc0);
++      op_rst <= ((data_in & 8'hc7) == 8'hc7);
++      op_push_main <= ((data_in & 8'hcf) == 8'hc5);
++      op_pop_main <= ((data_in & 8'hcf) == 8'hc1);
++      op_push_index <= (data_in == 8'he5);
++      op_pop_index <= (data_in == 8'he1);
++      op_ex_sp <= (data_in == 8'he3);
++      op_lea <= ((data_in & 8'hce) == 8'h02 || data_in == 8'h54 || data_in == 8'h55);
++      op_pea <= (data_in == 8'h65 || data_in == 8'h66);
++      op_block <= ((data_in & 8'he6) == 8'ha0);
++      op_abs_main <= (data_in == 8'h22 || data_in == 8'h2a);
++      op_abs_ed <= ((data_in & 8'hc7) == 8'h43);
++      op_ind_common <= (((data_in & 8'hc7) == 8'h07 && data_in[5:4] != 2'b11) || data_in == 8'h37 || data_in == 8'h3e || data_in == 8'h3f);
++      op_ind_ed <= (data_in == 8'h36);
++      op_ind_index <= (data_in == 8'h31);
++      op_jpu <= (data_in == 8'hc3);
++      op_jpc <= ((data_in & 8'hc7) == 8'hc2);
++      op_abs_a <= (data_in == 8'h32 || data_in == 8'h3a);
++      op_ldimm_main <= (data_in == 8'h01 || data_in == 8'h11 || data_in == 8'h21 || data_in == 8'h31);
++      op_ldimm_index <= (data_in == 8'h21);
++      op_width <= (data_in == 8'h40 || data_in == 8'h49 || data_in == 8'h52 || data_in == 8'h5b);
+     end
++  end
+ 
+   always @ (posedge clkc or negedge resetb) begin
+     if                 (!resetb) page_reg <= 4'b0000;
+@@ -6950,15 +7025,15 @@
+   // EXTINT retains the previous transaction's bank. Byte 1 crosses if
+   // base=FFFF; byte 2 crosses if base=FFFE. No extra bank register.
+   wire ind_rr_cross = abs_rr_loop ? rr_xfer_base_low == 16'hfffe : (&rr_xfer_base_low);
+-  wire [7:0] ind_rr_inc_bank = mem_addr_bank + 8'd1;
+-  wire [7:0] ind_rr_next_bank = ind_rr_cross ? ind_rr_inc_bank : mem_addr_bank;
    wire [7:0] abs_rr_base = data_long ? (imm_long ? jp_upper : 8'h00) : mbase;
    // +1 crosses at FFFF only; +2 crosses at FFFE and FFFF.
    // Precompute the bank update in parallel with the low-address adder.
-@@ -6950,6 +6989,8 @@
+   wire abs_rr_wrap = (&tmp_reg[15:1]) &&
+                      (abs_rr_loop || (abs_rr_second && tmp_reg[0]));
+-  wire [7:0] abs_rr_bank = data_long && abs_rr_wrap ?
+-                           abs_rr_base + 8'd1 : abs_rr_base;
++  wire [7:0] rr_xfer_bank_base = ind_rr_opcode ? mem_addr_bank : abs_rr_base;
++  wire rr_xfer_bank_step = ind_rr_opcode ? ind_rr_cross : (data_long && abs_rr_wrap);
++  wire [7:0] rr_xfer_inc_bank = rr_xfer_bank_base + 8'd1;
++  wire [7:0] rr_xfer_bank = rr_xfer_bank_step ? rr_xfer_inc_bank : rr_xfer_bank_base;
+   // Stack address bank selection at transaction launch. The existing
+   // address ALU generates SP, SP-1 or SP+1 for the first two byte cycles.
+   // EX leaves SP unchanged; its added read/write use SP+2.
+@@ -6987,22 +7062,38 @@
+   // upper data candidate; do not apply the block bank to PC fetches.
+   wire block_addr24 = block24 && addsel_reg[`AD_ALU] &&
                        (alub_reg[`AB_HL] || alub_reg[`AB_DE]);
-   wire [7:0] addr_upper = block_pc_target ? block_pc_bank :
-                           block_addr24 ? block_step_bank :
-+                          ind_rr_first ? (ind_rr_index ? index_addr_upper : hl_long[23:16]) :
-+                          ind_rr_second ? ind_rr_next_bank :
-                           (abs_rr_first || abs_rr_second) ? abs_rr_bank :
-                           stack_addr24 ? stack_addr_bank :
-                           ctrl_target ? ctrl_target_bank :
-@@ -6961,7 +7002,7 @@
-                           indirect_de ? de_long[23:16] :
-                           indexed24 ? index_addr_upper :
-                           rmw_bank24 ? mem_addr_bank : mbase;
--  assign addr_reg_in = abs_rr_loop ? {abs_rr_bank, abs_rr_plus2} :
-+  assign addr_reg_in = abs_rr_loop ? {ind_rr_opcode ? ind_rr_next_bank : abs_rr_bank, abs_rr_plus2} :
+-  wire [7:0] addr_upper = block_pc_target ? block_pc_bank :
+-                          block_addr24 ? block_step_bank :
+-                          ind_rr_first ? (ind_rr_index ? index_addr_upper : hl_long[23:16]) :
+-                          ind_rr_second ? ind_rr_next_bank :
+-                          (abs_rr_first || abs_rr_second) ? abs_rr_bank :
+-                          stack_addr24 ? stack_addr_bank :
+-                          ctrl_target ? ctrl_target_bank :
+-                          (ctrl_indirect && state_reg == `sPCO) ? ctrl_indirect_bank :
+-                          (adl_mode && addsel_reg[`AD_PC]) ? pc_reg[23:16] :
+-                          abs_mem_addr ? jp_upper :
+-                          indirect_hl ? hl_long[23:16] :
+-                          indirect_bc ? bc_long[23:16] :
+-                          indirect_de ? de_long[23:16] :
+-                          indexed24 ? index_addr_upper :
+-                          rmw_bank24 ? mem_addr_bank : mbase;
+-  assign addr_reg_in = abs_rr_loop ? {ind_rr_opcode ? ind_rr_next_bank : abs_rr_bank, abs_rr_plus2} :
++  // v050e12a: priority only on the one-bit controls, not on each
++  // of the eight data bits. A lower-priority request is masked even
++  // if an earlier request is also true. Group repeated source bytes.
++  wire [14:0] bank_req = {
++      block_pc_target, block_addr24, ind_rr_first, ind_rr_second,
++      (abs_rr_first || abs_rr_second), stack_addr24, ctrl_target,
++      (ctrl_indirect && state_reg == `sPCO), (adl_mode && addsel_reg[`AD_PC]),
++      abs_mem_addr, indirect_hl, indirect_bc, indirect_de, indexed24, rmw_bank24};
++  wire [14:0] bank_take;
++  assign bank_take[14] = bank_req[14];
++  genvar bank_i;
++  generate
++    for (bank_i=0; bank_i<14; bank_i=bank_i+1) begin : gen_bank_take
++      assign bank_take[bank_i] = bank_req[bank_i] && !(|bank_req[14:bank_i+1]);
++    end
++  endgenerate
++  wire [7:0] addr_upper =
++      ({8{bank_take[14]}} & block_pc_bank) |
++      ({8{bank_take[13]}} & block_step_bank) |
++      ({8{(bank_take[12] && ind_rr_index) || bank_take[1]}} & index_addr_upper) |
++      ({8{(bank_take[12] && !ind_rr_index) || bank_take[4]}} & hl_long[23:16]) |
++      ({8{bank_take[11] || bank_take[10]}} & rr_xfer_bank) |
++      ({8{bank_take[9]}} & stack_addr_bank) |
++      ({8{bank_take[8]}} & ctrl_target_bank) |
++      ({8{bank_take[7]}} & ctrl_indirect_bank) |
++      ({8{bank_take[6]}} & pc_reg[23:16]) |
++      ({8{bank_take[5]}} & jp_upper) |
++      ({8{bank_take[3]}} & bc_long[23:16]) |
++      ({8{bank_take[2]}} & de_long[23:16]) |
++      ({8{bank_take[0]}} & mem_addr_bank) |
++      ({8{!(|bank_req)}} & mbase);
++  assign addr_reg_in = abs_rr_loop ? {rr_xfer_bank, abs_rr_plus2} :
                         stack_plus2_addr ? {stack_addr_bank, stack_plus2} :
                         (stack_pop && stack_loop) ? {stack_addr_bank, adda_out} :
                         {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
+@@ -7966,20 +8057,10 @@
+   wire abs_rr_loop, abs_rr_opcode, stack_loop;
+   wire rd_nxt_raw;
+   assign rd_nxt = ((abs_rr_loop || stack_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
+-  wire width_dec = state_reg == `sDEC1 && (inst_reg == 8'h40 || inst_reg == 8'h49 || inst_reg == 8'h52 || inst_reg == 8'h5b);
+-  wire abs_mem24 = imm_long && (((page_reg == `MAIN_PG) &&
+-                   (inst_reg == 8'h32 || inst_reg == 8'h3a)) || abs_rr_opcode);
+-  wire ld_imm24 = data_long && imm_long && ((page_reg == `MAIN_PG && (inst_reg == 8'h01 || inst_reg == 8'h11 || inst_reg == 8'h21 || inst_reg == 8'h31)) ||
+-                      ((page_reg == `DD_PAGE || page_reg == `FD_PAGE) && inst_reg == 8'h21));
+-  wire native_ctrl = adl_mode && !prefix_valid && page_reg == `MAIN_PG;
+-  wire ctrl_call = native_ctrl &&
+-                   (inst_reg == 8'hcd || (inst_reg & 8'hc7) == 8'hc4);
+-  wire ctrl_rst = native_ctrl && (inst_reg & 8'hc7) == 8'hc7;
+-  wire jp_extra = state_reg == `sOF2B && !jp_third &&
+-                  ((page_reg == `MAIN_PG && imm_long &&
+-                    (inst_reg == 8'hc3 ||
+-                     (native_ctrl && (inst_reg & 8'hc7) == 8'hc2) ||
+-                     ctrl_call)) || ld_imm24 || abs_mem24);
++  // Shared, already predecoded instruction classes from DATAPATH.
++  wire ctrl_call, ctrl_rst, imm3_kind, width_opcode;
++  wire width_dec = state_reg == `sDEC1 && width_opcode;
++  wire jp_extra = state_reg == `sOF2B && !jp_third && imm3_kind;
+   wire [`STATE_IDX:0] state_nxt_raw;
+   wire [`PCCTL_IDX:0] pc_sel_raw;
+   wire [`TTYPE_IDX:0] tran_sel_raw;
+@@ -8064,7 +8145,9 @@
+   /* data path module                                                                      */
+   /*                                                                                       */
+   /*****************************************************************************************/
+-  datapath DATAPATH ( .stack_loop(stack_loop), .mem_addr_bank(mem_addr_out[23:16]), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
++  datapath DATAPATH ( .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst),
++                      .imm3_kind(imm3_kind), .width_opcode(width_opcode),
++                      .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_addr_bank(mem_addr_out[23:16]), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
+                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
+                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
+                       .inst_reg(inst_reg), .intr_reg(intr_reg), .page_reg(page_reg),
