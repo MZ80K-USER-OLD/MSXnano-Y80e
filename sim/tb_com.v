@@ -64,21 +64,24 @@ module tb_com;
  reg [23:0] mlt_before, mlt_expected;
  reg [7:0] mlt_flags;
  reg [1:0] mlt_pair;
+ reg mlt_long;
  reg [15:0] mlt_product;
  function [23:0] mlt_reg_value(input [1:0] sel);
    begin
      case(sel)
        2'd0: mlt_reg_value=dut.DATAPATH.bc_long;
        2'd1: mlt_reg_value=dut.DATAPATH.de_long;
-       default: mlt_reg_value=dut.DATAPATH.hl_long;
+       2'd2: mlt_reg_value=dut.DATAPATH.hl_long;
+       default: mlt_reg_value=mlt_long ? dut.DATAPATH.spl_reg : {8'h00,dut.DATAPATH.sp_reg};
      endcase
    end
  endfunction
  always @(posedge clkc) if(resetb && cpu_ce &&
        dut.state_reg==`sIF1B && dut.page_reg==`ED_PAGE &&
        !dut.wait_st && (dut.inst_reg==8'h4c || dut.inst_reg==8'h5c ||
-                       dut.inst_reg==8'h6c)) begin
+                       (dut.inst_reg==8'h6c || dut.inst_reg==8'h7c))) begin
    mlt_pair=dut.inst_reg[5:4];
+   mlt_long=data_long;
    mlt_before=mlt_reg_value(mlt_pair);
    mlt_product=mlt_before[15:8]*mlt_before[7:0];
    mlt_expected={mlt_before[23:16],mlt_product};
@@ -119,5 +122,69 @@ module tb_com;
       dut.DATAPATH.hl_long!==ex_de_before ||
       dut.DATAPATH.ff_reg_out!==ex_flags_before)
      $fatal(1,"24-bit EX DE,HL or flag preservation mismatch");
+ end
+ // v050e9: check the full-width address independently of the split bank
+ // equations, and check SPS isolation, byte order, and final SPL at commit.
+ reg [23:0] stack_expected_addr, stack_before_sp, stack_before_pair;
+ reg [23:0] stack_expected_sp, stack_expected_pair, stack_mem_ptr;
+ reg [15:0] stack_before_sps;
+ reg [2:0] stack_pair_sel;
+ reg [1:0] stack_kind;
+ reg stack_monitor=0;
+ integer stack_i;
+ function [23:0] stack_pair_value(input [2:0] sel);
+   begin
+     case(sel)
+       3'd0: stack_pair_value=dut.DATAPATH.bc_long;
+       3'd1: stack_pair_value=dut.DATAPATH.de_long;
+       3'd2: stack_pair_value=dut.DATAPATH.hl_long;
+       3'd3: stack_pair_value=dut.DATAPATH.ix_long;
+       3'd4: stack_pair_value=dut.DATAPATH.iy_long;
+       default: stack_pair_value={8'h00,dut.DATAPATH.af_reg_out};
+     endcase
+   end
+ endfunction
+ always @(posedge clkc) if(resetb && cpu_ce) begin
+   if(dut.DATAPATH.stack_addr24) begin
+     if(dut.DATAPATH.stack_push_addr)
+       stack_expected_addr=dut.DATAPATH.spl_reg-24'd1;
+     else if(dut.DATAPATH.stack_plus2_addr)
+       stack_expected_addr=dut.DATAPATH.spl_reg+24'd2;
+     else if(dut.DATAPATH.stack_plus1_addr)
+       stack_expected_addr=dut.DATAPATH.spl_reg+24'd1;
+     else stack_expected_addr=dut.DATAPATH.spl_reg;
+     if(dut.DATAPATH.addr_reg_in!==stack_expected_addr)
+       $fatal(1,"Stack address got=%h expected=%h",dut.DATAPATH.addr_reg_in,stack_expected_addr);
+   end
+   if((dut.state_reg==`sDEC1 || dut.state_reg==`sDEC2) &&
+      (dut.DATAPATH.stack_push || dut.DATAPATH.stack_pop || dut.DATAPATH.stack_ex)) begin
+     stack_monitor=1;
+     stack_before_sp=dut.DATAPATH.spl_reg;
+     stack_before_sps=dut.DATAPATH.sp_reg;
+     stack_pair_sel=dut.DATAPATH.abs_rr_dest;
+     stack_before_pair=stack_pair_value(stack_pair_sel);
+     stack_kind=dut.DATAPATH.stack_push ? 1 : dut.DATAPATH.stack_pop ? 2 : 3;
+     stack_expected_sp=stack_kind==1 ? stack_before_sp-24'd3 :
+                       stack_kind==2 ? stack_before_sp+24'd3 : stack_before_sp;
+     stack_mem_ptr=stack_kind==1 ? stack_expected_sp : stack_before_sp;
+     if(stack_kind!=1 && stack_mem_ptr<=24'd524285)
+       stack_expected_pair={stack_pair_sel==6 ? 8'h00 : mem[stack_mem_ptr+2],
+                            mem[stack_mem_ptr+1],mem[stack_mem_ptr]};
+   end
+   if(stack_monitor && dut.state_reg==`sIF1B) begin
+     #1;
+     if(dut.DATAPATH.spl_reg!==stack_expected_sp ||
+        dut.DATAPATH.sp_reg!==stack_before_sps)
+       $fatal(1,"SPS/SPL isolation or final pointer mismatch");
+     if(stack_mem_ptr<=24'd524285) begin
+       if(stack_kind!=1 && stack_pair_value(stack_pair_sel)!==stack_expected_pair)
+         $fatal(1,"POP/EX stack pair mismatch");
+       if(stack_kind!=2)
+         for(stack_i=0;stack_i<3;stack_i=stack_i+1)
+           if(mem[stack_mem_ptr+stack_i]!==stack_before_pair[8*stack_i +: 8])
+             $fatal(1,"PUSH/EX stack memory byte mismatch");
+     end
+     stack_monitor=0;
+   end
  end
 endmodule

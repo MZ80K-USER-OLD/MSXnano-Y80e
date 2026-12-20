@@ -12,18 +12,23 @@ Canonical upper-byte opcode/page guard: 10/4096 exactly, PASS
 0:09 ADD HL,BC decode, writes, flag enables PASS
 0:19 ADD HL,DE decode, writes, flag enables PASS
 0:29 ADD HL,HL decode, writes, flag enables PASS
+0:39 ADD HL,SP decode, writes, flag enables PASS
 4:09 ADD IX,BC decode, writes, flag enables PASS
 4:19 ADD IX,DE decode, writes, flag enables PASS
 4:29 ADD IX,IX decode, writes, flag enables PASS
+4:39 ADD IX,SP decode, writes, flag enables PASS
 5:09 ADD IY,BC decode, writes, flag enables PASS
 5:19 ADD IY,DE decode, writes, flag enables PASS
 5:29 ADD IY,IY decode, writes, flag enables PASS
+5:39 ADD IY,SP decode, writes, flag enables PASS
 8:42 SBC HL,BC decode, writes, flag enables PASS
 8:4A ADC HL,BC decode, writes, flag enables PASS
 8:52 SBC HL,DE decode, writes, flag enables PASS
 8:5A ADC HL,DE decode, writes, flag enables PASS
 8:62 SBC HL,HL decode, writes, flag enables PASS
 8:6A ADC HL,HL decode, writes, flag enables PASS
+8:72 SBC HL,SP decode, writes, flag enables PASS
+8:7A ADC HL,SP decode, writes, flag enables PASS
 0:22 HL absolute write legacy state/bus path PASS
 0:2A HL absolute read legacy state/bus path PASS
 4:22 IX absolute write legacy state/bus path PASS
@@ -36,10 +41,13 @@ Canonical upper-byte opcode/page guard: 10/4096 exactly, PASS
 8:5B DE absolute read legacy state/bus path PASS
 8:63 HL absolute write legacy state/bus path PASS
 8:6B HL absolute read legacy state/bus path PASS
+8:73 SP absolute write legacy state/bus path PASS
+8:7B SP absolute read legacy state/bus path PASS
 ED 4C MLT BC uses unchanged multiplier path PASS
 ED 5C MLT DE uses unchanged multiplier path PASS
 ED 6C MLT HL uses unchanged multiplier path PASS
-Page/opcode guard model: 15 arithmetic, 12 absolute (4096 combinations), PASS
+ED 7C MLT SP uses unchanged multiplier path PASS
+Page/opcode guard model: 20 arithmetic, 14 absolute (4096 combinations), PASS
 Upper-byte carry-select equations: 262144 cases PASS
 24-bit arithmetic/carry/zero/sign/overflow equation model: 201296 cases PASS
 Absolute 24-bit address +0/+1/+2 equations: 983040 cases PASS
@@ -82,6 +90,60 @@ ED:6F RRD/RLD address path PASS
 EX DE,HL lower/upper CE and EXX bank wiring PASS
 RMW opcode guard model: 80 forms among 4096, BIT excluded PASS
 RMW retention and DE/HL width model: 12800 displacement+20000 exchange cases PASS
+0:09 ADD HL,BC decode, writes, flag enables PASS
+0:19 ADD HL,DE decode, writes, flag enables PASS
+0:29 ADD HL,HL decode, writes, flag enables PASS
+0:39 ADD HL,SP decode, writes, flag enables PASS
+4:09 ADD IX,BC decode, writes, flag enables PASS
+4:19 ADD IX,DE decode, writes, flag enables PASS
+4:29 ADD IX,IX decode, writes, flag enables PASS
+4:39 ADD IX,SP decode, writes, flag enables PASS
+5:09 ADD IY,BC decode, writes, flag enables PASS
+5:19 ADD IY,DE decode, writes, flag enables PASS
+5:29 ADD IY,IY decode, writes, flag enables PASS
+5:39 ADD IY,SP decode, writes, flag enables PASS
+8:42 SBC HL,BC decode, writes, flag enables PASS
+8:4A ADC HL,BC decode, writes, flag enables PASS
+8:52 SBC HL,DE decode, writes, flag enables PASS
+8:5A ADC HL,DE decode, writes, flag enables PASS
+8:62 SBC HL,HL decode, writes, flag enables PASS
+8:6A ADC HL,HL decode, writes, flag enables PASS
+8:72 SBC HL,SP decode, writes, flag enables PASS
+8:7A ADC HL,SP decode, writes, flag enables PASS
+0:22 HL absolute write legacy state/bus path PASS
+0:2A HL absolute read legacy state/bus path PASS
+4:22 IX absolute write legacy state/bus path PASS
+4:2A IX absolute read legacy state/bus path PASS
+5:22 IY absolute write legacy state/bus path PASS
+5:2A IY absolute read legacy state/bus path PASS
+8:43 BC absolute write legacy state/bus path PASS
+8:4B BC absolute read legacy state/bus path PASS
+8:53 DE absolute write legacy state/bus path PASS
+8:5B DE absolute read legacy state/bus path PASS
+8:63 HL absolute write legacy state/bus path PASS
+8:6B HL absolute read legacy state/bus path PASS
+8:73 SP absolute write legacy state/bus path PASS
+8:7B SP absolute read legacy state/bus path PASS
+ED 4C MLT BC uses unchanged multiplier path PASS
+ED 5C MLT DE uses unchanged multiplier path PASS
+ED 6C MLT HL uses unchanged multiplier path PASS
+ED 7C MLT SP uses unchanged multiplier path PASS
+Page/opcode guard model: 20 arithmetic, 14 absolute (4096 combinations), PASS
+Upper-byte carry-select equations: 262144 cases PASS
+24-bit arithmetic/carry/zero/sign/overflow equation model: 201296 cases PASS
+Absolute 24-bit address +0/+1/+2 equations: 983040 cases PASS
+0:C5/C1 BC PUSH/POP lower-word controls PASS
+0:D5/D1 DE PUSH/POP lower-word controls PASS
+0:E5/E1 HL PUSH/POP lower-word controls PASS
+0:F5/F1 AF PUSH/POP lower-word controls PASS
+4:E5/E1 IX PUSH/POP lower-word controls PASS
+5:E5/E1 IY PUSH/POP lower-word controls PASS
+0:E3/F9 EX (SP),HL and LD SP,HL controls PASS
+4:E3/F9 EX (SP),IX and LD SP,IX controls PASS
+5:E3/F9 EX (SP),IY and LD SP,IY controls PASS
+LD SP,nn; INC/DEC SP; ADD/ADC/SBC with SP; absolute ED73/7B controls PASS
+Stack loop opcode guard: 15 forms among 4096 PASS
+1770 stack transaction/address/byte-order cases (including AF dummy, 64KB/16MB wrap, short forms) PASS
 PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
 ADL11.COM 145 instructions ['ADL11 START', 'ADL11 PASS']
 INCWIDTH.COM 3860 instructions ['INCWIDTH START', 'INCWIDTH PASS']
@@ -92,3 +154,5 @@ ADL18M.COM 63 instructions ['ADL18M START', 'ADL18M PASS']
 ADL13.COM 339 instructions ['ADL13 START', 'ADL13 PASS']
 ADL13B.COM 138 instructions ['ADL13B START', 'ADL13B PASS']
 ADL14.COM 118 instructions ['ADL14 START', 'ADL14 PASS']
+ADL15.COM 382 instructions ['ADL15 START', 'ADL15 PASS']
+ADL15X.COM 220 instructions ['ADL15X START', 'ADL15X PASS']

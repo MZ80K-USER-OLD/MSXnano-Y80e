@@ -5,34 +5,34 @@
 1. PnR Messages
 
   <Report Title>: PnR Report
-  <Design File>: D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
-  <Physical Constraints File>: D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
-  <Timing Constraints File>: D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
+  <Design File>: D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
+  <Physical Constraints File>: D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
+  <Timing Constraints File>: D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
   <Tool Version>: V1.9.12.04 (64-bit)
   <Part Number>: GW2AR-LV18QN88C8/I7
   <Device>: GW2AR-18
   <Device Version>: C
-  <Created Time>:Sun Dec 20 13:26:59 2026
+  <Created Time>:Sun Dec 20 14:20:56 2026
 
 
 2. PnR Details
 
   Running placement:
-    Placement Phase 0: CPU time = 0h 0m 4s, Elapsed time = 0h 0m 4s
-    Placement Phase 1: CPU time = 0h 0m 0.593s, Elapsed time = 0h 0m 0.593s
-    Placement Phase 2: CPU time = 0h 0m 13s, Elapsed time = 0h 0m 13s
-    Placement Phase 3: CPU time = 0h 0m 9s, Elapsed time = 0h 0m 9s
-    Total Placement: CPU time = 0h 0m 27s, Elapsed time = 0h 0m 27s
+    Placement Phase 0: CPU time = 0h 0m 5s, Elapsed time = 0h 0m 5s
+    Placement Phase 1: CPU time = 0h 0m 0.63s, Elapsed time = 0h 0m 0.63s
+    Placement Phase 2: CPU time = 0h 0m 15s, Elapsed time = 0h 0m 15s
+    Placement Phase 3: CPU time = 0h 0m 15s, Elapsed time = 0h 0m 15s
+    Total Placement: CPU time = 0h 0m 36s, Elapsed time = 0h 0m 36s
  Running routing:
     Routing Phase 0: CPU time = 0h 0m 0.008s, Elapsed time = 0h 0m 0.008s
-    Routing Phase 1: CPU time = 0h 0m 0.75s, Elapsed time = 0h 0m 0.75s
-    Routing Phase 2: CPU time = 0h 0m 12s, Elapsed time = 0h 0m 12s
+    Routing Phase 1: CPU time = 0h 0m 0.718s, Elapsed time = 0h 0m 0.719s
+    Routing Phase 2: CPU time = 0h 1m 39s, Elapsed time = 0h 1m 39s
     Routing Phase 3: CPU time = 0h 0m 0s, Elapsed time = 0h 0m 0s
-    Total Routing: CPU time = 0h 0m 13s, Elapsed time = 0h 0m 13s
+    Total Routing: CPU time = 0h 1m 39s, Elapsed time = 0h 1m 39s
  Generate output files:
     CPU time = 0h 0m 3s, Elapsed time = 0h 0m 3s
 
- Total Time and Memory Usage: CPU time = 0h 0m 43s, Elapsed time = 0h 0m 43s, Peak memory usage = 689MB
+ Total Time and Memory Usage: CPU time = 0h 2m 18s, Elapsed time = 0h 2m 18s, Peak memory usage = 691MB
 
 
 3. Resource Usage Summary
@@ -40,15 +40,15 @@
   --------------------------------------------------------------------------------
   Resources                   | Usage                               | Utilization
   --------------------------------------------------------------------------------
-  Logic                       | 13520/20736                         |  66%
-    --LUT,ALU,ROM16           | 13238(11777 LUT, 1461 ALU, 0 ROM16) | -
+  Logic                       | 13772/20736                         |  67%
+    --LUT,ALU,ROM16           | 13490(12029 LUT, 1461 ALU, 0 ROM16) | -
     --SSRAM(RAM16)            | 47                                  | -
-  Register                    | 6410/15915                          |  41%
+  Register                    | 6443/15915                          |  41%
     --Logic Register as Latch | 0/15552                             |  0%
-    --Logic Register as FF    | 6371/15552                          |  41%
+    --Logic Register as FF    | 6403/15552                          |  42%
     --I/O Register as Latch   | 0/363                               |  0%
-    --I/O Register as FF      | 39/363                              |  11%
-  CLS                         | 8868/10368                          |  86%
+    --I/O Register as FF      | 40/363                              |  12%
+  CLS                         | 8920/10368                          |  87%
   I/O Port                    | 43/66                               |  66%
   I/O Buf                     | 30                                  | -
     --Input Buf               | 6                                   | -
@@ -107,7 +107,7 @@
   O_sdram_clk_d  | PRIMARY        |  TR TL BL
   clk_27m        | PRIMARY        |  TR TL BR BL
   clk_54m        | PRIMARY        |  TL BR BL
-  vdp4/clk_audio | PRIMARY        |  BR BL
+  vdp4/clk_audio | PRIMARY        |  BR
   n90_7          | LW             |  -
   cpu1/cpu_ce    | LW             |  -
   cpu1/n141_7    | LW             |  -

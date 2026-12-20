@@ -41,9 +41,9 @@ def expect(title,st,p,o,wanted):
 
 arithmetic=[]
 for page,dst in [(0,'HL'),(4,'IX'),(5,'IY')]:
-    for src,op in [('BC',0x09),('DE',0x19),(dst,0x29)]:
+    for src,op in [('BC',0x09),('DE',0x19),(dst,0x29),('SP',0x39)]:
         arithmetic.append((page,op,dst,src,'ADD'))
-for src,op in [('BC',0x42),('DE',0x52),('HL',0x62)]:
+for src,op in [('BC',0x42),('DE',0x52),('HL',0x62),('SP',0x72)]:
     arithmetic.extend([(8,op,'HL',src,'SBC'),(8,op+8,'HL',src,'ADC')])
 for p,o,dst,src,kind in arithmetic:
     ds='DEC1' if p==0 else 'DEC2'
@@ -64,7 +64,7 @@ for p,o,dst,src,kind in arithmetic:
 absolute=[]
 for p,r in [(0,'HL'),(4,'IX'),(5,'IY')]:
     absolute.extend([(p,0x22,r,False),(p,0x2a,r,True)])
-for r,o in [('BC',0x43),('DE',0x53),('HL',0x63)]:
+for r,o in [('BC',0x43),('DE',0x53),('HL',0x63),('SP',0x73)]:
     absolute.extend([(8,o,r,False),(8,o+8,r,True)])
 for p,o,r,read in absolute:
     ds='DEC1' if p==0 else 'DEC2'
@@ -97,7 +97,7 @@ for p,o,r,read in absolute:
         expect('data output register control','WR1A',p,o,'`DO_LSB')
         expect('data output register control','WR2A',p,o,'`DO_MSB')
     print(f'{p:X}:{o:02X} {r} absolute {"read" if read else "write"} legacy state/bus path PASS')
-for o,r in [(0x4c,'BC'),(0x5c,'DE'),(0x6c,'HL')]:
+for o,r in [(0x4c,'BC'),(0x5c,'DE'),(0x6c,'HL'),(0x7c,'SP')]:
     expect('next state control','DEC2',8,o,'`sIF1B')
     expect('alu operation control','DEC2',8,o,'`ALUOP_MLT')
     expect('alu b input control','DEC2',8,o,'`ALUB_'+r)
@@ -109,9 +109,9 @@ abs_set={(p,o) for p,o,*_ in absolute}
 seen_math=set();seen_abs=set()
 for p in range(16):
     for o in range(256):
-        if (o>>4)&3!=3 and ((p in (0,4,5) and o>>6==0 and o&15==9) or (p==8 and o>>6==1 and o&7==2)):
+        if (p in (0,4,5) and o>>6==0 and o&15==9) or (p==8 and o>>6==1 and o&7==2):
             seen_math.add((p,o))
-        if (p in (0,4,5) and o in (0x22,0x2a)) or (p==8 and o>>6==1 and o&7==3 and (o>>4)&3!=3):
+        if (p in (0,4,5) and o in (0x22,0x2a)) or (p==8 and o>>6==1 and o&7==3):
             seen_abs.add((p,o))
 assert seen_math==math_set and seen_abs==abs_set
 for token in ('rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0',
@@ -124,7 +124,7 @@ for token in ('rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c
               'abs_rr_loop || (abs_rr_second && tmp_reg[0])',
               'wire [15:0] mult_out = alub_in[15:8] * alub_in[7:0];'):
     assert token in s,token
-print('Page/opcode guard model: 15 arithmetic, 12 absolute (4096 combinations), PASS')
+print('Page/opcode guard model: 20 arithmetic, 14 absolute (4096 combinations), PASS')
 
 # Exhaustively test upper ALU for all byte pairs, carry/borrow, add/sub.
 for sub in (0,1):
