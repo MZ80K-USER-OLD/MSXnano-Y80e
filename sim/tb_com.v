@@ -157,6 +157,7 @@ module tb_com;
        $fatal(1,"Stack address got=%h expected=%h",dut.DATAPATH.addr_reg_in,stack_expected_addr);
    end
    if((dut.state_reg==`sDEC1 || dut.state_reg==`sDEC2) &&
+      !dut.DATAPATH.ctrl_push && !dut.DATAPATH.ctrl_ret &&
       (dut.DATAPATH.stack_push || dut.DATAPATH.stack_pop || dut.DATAPATH.stack_ex)) begin
      stack_monitor=1;
      stack_before_sp=dut.DATAPATH.spl_reg;
@@ -208,5 +209,63 @@ module tb_com;
       dut.DATAPATH.sp_reg!==step_expected_sps)
      $fatal(1,"INC/DEC active SP changed incorrectly (SPL=%h SPS=%h expected %h %h)",
             dut.DATAPATH.spl_reg,dut.DATAPATH.sp_reg,step_expected_spl,step_expected_sps);
+ end
+ // v050e10: independently check taken control transfers at commit.
+ reg [23:0] ctl_frame_sp, ctl_return_pc, ctl_target_pc, ctl_expected_pc;
+ reg [15:0] ctl_sps;
+ reg ctl_push_active=0, ctl_ret_active=0;
+ integer ci;
+ always @(posedge clkc) if(resetb && cpu_ce) begin
+   if(dut.DATAPATH.ctrl_call && dut.jp_extra) begin
+     ctl_sps=dut.DATAPATH.sp_reg;
+     ctl_frame_sp=dut.DATAPATH.spl_reg;
+     #1;
+     if(dut.DATAPATH.sp_reg!==ctl_sps || dut.DATAPATH.spl_reg!==ctl_frame_sp)
+       $fatal(1,"CALL immediate fetch altered stack");
+   end
+   if(dut.DATAPATH.ctrl_push && dut.state_reg==`sWR1A &&
+      !dut.DATAPATH.stack_third) begin
+     ctl_push_active=1;
+     // WR1A starts after the first decrement, before the upper-byte write.
+     ctl_frame_sp=dut.DATAPATH.spl_reg-24'd2;
+     ctl_return_pc=dut.DATAPATH.pc_reg;
+     ctl_sps=dut.DATAPATH.sp_reg;
+     ctl_target_pc=dut.DATAPATH.ctrl_rst ?
+                   {16'h0000,2'b00,dut.DATAPATH.inst_reg[5:3],3'b000} :
+                   {dut.DATAPATH.jp_upper,dut.DATAPATH.din1_reg,dut.DATAPATH.din0_reg};
+   end
+   if(ctl_push_active && dut.state_reg==`sWR2B) begin
+     #1;
+     if(dut.DATAPATH.spl_reg!==ctl_frame_sp || dut.DATAPATH.sp_reg!==ctl_sps ||
+        dut.DATAPATH.pc_reg!==ctl_target_pc || addr!==ctl_target_pc)
+       $fatal(1,"CALL/RST commit stack/PC/target address mismatch");
+     if(ctl_frame_sp<=24'd524285)
+       for(ci=0;ci<3;ci=ci+1)
+         if(mem[ctl_frame_sp+ci]!==ctl_return_pc[ci*8+:8])
+           $fatal(1,"CALL/RST return-byte order mismatch");
+     ctl_push_active=0;
+   end
+   if(dut.DATAPATH.ctrl_ret && dut.state_reg==`sRD1A) begin
+     ctl_ret_active=1;
+     ctl_frame_sp=dut.DATAPATH.spl_reg;
+     ctl_sps=dut.DATAPATH.sp_reg;
+     ctl_target_pc={mem[ctl_frame_sp+2],mem[ctl_frame_sp+1],mem[ctl_frame_sp]};
+   end
+   if(ctl_ret_active && dut.state_reg==`sPCA) begin
+     #1;
+     if(dut.DATAPATH.spl_reg!==(ctl_frame_sp+24'd3) ||
+        dut.DATAPATH.sp_reg!==ctl_sps || dut.DATAPATH.pc_reg!==ctl_target_pc)
+       $fatal(1,"RET commit stack/PC mismatch");
+     ctl_ret_active=0;
+   end
+   if(dut.DATAPATH.ctrl_rel && dut.state_reg==`sPCA) begin
+     ctl_expected_pc=dut.DATAPATH.pc_reg;
+     if(dut.DATAPATH.ld_pc)
+       ctl_expected_pc=ctl_expected_pc+
+           {{16{dut.DATAPATH.din0_reg[7]}},dut.DATAPATH.din0_reg};
+     #1;
+     if(dut.DATAPATH.pc_reg!==ctl_expected_pc)
+       $fatal(1,"JR/DJNZ 24-bit PC mismatch");
+   end
  end
 endmodule

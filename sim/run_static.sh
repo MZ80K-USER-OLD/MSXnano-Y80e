@@ -6,6 +6,7 @@ python3 "$root/sim/check_decode.py"
 python3 "$root/sim/check_e8.py"
 python3 "$root/sim/check_e9.py"
 python3 "$root/sim/check_e9a.py"
+python3 "$root/sim/check_e10.py"
 c++ -O2 -std=c++17 "$root/sim/check_carry.cpp" -o "$tmp/check_carry"
 "$tmp/check_carry"
 c++ -O2 -std=c++17 "$root/sim/check_spl_boundary.cpp" -o "$tmp/check_spl_boundary"
@@ -16,7 +17,7 @@ import sys
 root=Path(sys.argv[1])
 sys.path.insert(0,str(root/'sim'))
 from reference_check import CPU
-for file in (root/'tests/ADL11.COM',root/'sim/INCWIDTH.COM',*(root/'tests'/f'{n}.COM' for n in ('ADL11A','ADL12','ADL11F','ADL18M','ADL13','ADL13B','ADL14','ADL15','ADL15X'))):
+for file in (root/'tests/ADL11.COM',root/'sim/INCWIDTH.COM',*(root/'tests'/f'{n}.COM' for n in ('ADL11A','ADL12','ADL11F','ADL18M','ADL13','ADL13B','ADL14','ADL15','ADL15X','ADL16J','ADL16R','ADL16C','ADL16F','ADL21R'))):
     c=CPU(file.read_bytes())
     print(file.name,c.run(),'instructions',c.messages)
 PY
