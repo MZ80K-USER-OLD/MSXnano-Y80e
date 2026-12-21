@@ -1,0 +1,20 @@
+[
+    {
+        "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/Y80e_N0_ALU/A_split/top.v",
+        "InstLine": 1,
+        "InstName": "top",
+        "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/Y80e_N0_ALU/A_split/top.v",
+        "ModuleLine": 1,
+        "ModuleName": "top",
+        "SubInsts": [
+            {
+                "InstFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/Y80e_N0_ALU/A_split/top.v",
+                "InstLine": 10,
+                "InstName": "dut",
+                "ModuleFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/Y80e_N0_ALU/A_split/alu24.v",
+                "ModuleLine": 1,
+                "ModuleName": "alu24"
+            }
+        ]
+    }
+]

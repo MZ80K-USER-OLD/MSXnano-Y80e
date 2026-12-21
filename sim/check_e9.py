@@ -74,7 +74,7 @@ print('LD SP,nn; INC/DEC SP; ADD/ADC/SBC with SP; absolute ED73/7B controls PASS
 # Check RTL hooks so the model does not accidentally test a stale patch.
 for token in [
     'wire [15:0] sp_active = data_long ? spl_reg[15:0] : sp_reg;',
-    '.sp_reg(sp_active)', '? sp_active  :',
+    '.sp_reg({spl_reg[23:16], sp_active})', '? sp_active  :',
     'if (ld_sp) begin', 'end else sp_reg <= data_bus;',
     'spl_reg[15:0] <= data_bus;',
     'spl_reg[23:16] <= spl_low_wrap_dec ? spl_dec_bank : spl_reg[23:16];',
@@ -101,7 +101,7 @@ for token in [
     '(abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw',
     '((abs_rr_loop || stack_loop) && state_reg == `sRD2B)',
     'stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :',
-    '({8{alub_reg[`AB_SP]}} & spl_reg[23:16])',
+    'if (alub_reg[`AB_SP])  alub_mux_7  = sp_reg;',
     "({8{rr_transfer_sel[5]}} & spl_reg[23:16])",
 ]:
     assert token in s,token

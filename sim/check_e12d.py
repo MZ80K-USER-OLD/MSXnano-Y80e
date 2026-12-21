@@ -10,7 +10,7 @@ AA='alu a input control'; AB='alu b input control'; OP='alu operation control'
 def require(title,state,p,o,value):
     got=decode(title,state,o,p)
     assert got=='`'+value,(title,state,p,hex(o),got,value)
-for token in ('{8{alua_reg[`AA_M1]}};',
+for token in ("if (alua_reg[`AA_M1])  alua_in_1  = 24'hffffff;",
               '{1\'b0, rr_math_a} +',
               "{1'b0, (rr_step_upper ^ {8{rr_math_sub}})}",
               "rr_math_c1 = rr_math_c0 + 9'd1",

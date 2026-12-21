@@ -1,0 +1,8 @@
+IO_LOC "clk" 4;
+IO_PORT "clk" IO_TYPE=LVCMOS33;
+IO_LOC "serial_in" 88;
+IO_PORT "serial_in" IO_TYPE=LVCMOS33;
+IO_LOC "load" 87;
+IO_PORT "load" IO_TYPE=LVCMOS33;
+IO_LOC "serial_out" 20;
+IO_PORT "serial_out" IO_TYPE=LVCMOS33;

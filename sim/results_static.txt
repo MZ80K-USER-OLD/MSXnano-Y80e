@@ -381,3 +381,7 @@ ADL17C.COM 120 instructions ['ADL17C START', 'ADL17C PASS']
 ADL18.COM 145 instructions ['ADL18 START', 'ADL18 PASS']
 ADL18P.COM 41 instructions ['ADL18P START', 'ADL18P PASS']
 ADL19.COM 544 instructions ['ADL19 START', 'ADL19 PASS']
+PASS 278528 actual mux-term OR selection model cases (incl non-one-hot)
+PASS 24 byte CE/data mappings of 8 native register pairs
+PASS exact register reset/write processes match e12d after slice renaming; other modules byte-identical
+PASS address MUX equations unchanged

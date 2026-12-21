@@ -1,0 +1,21 @@
+-d D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\Y80e_N0_ALU\C_primitive\impl\gwsynthesis\C_primitive.vg
+-p GW2AR-18C-QFN88-8
+-pn GW2AR-LV18QN88C8/I7
+-cst D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\Y80e_N0_ALU\C_primitive\bench.cst
+-cfg D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\Y80e_N0_ALU\C_primitive\impl\pnr\device.cfg
+-sdc D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\Y80e_N0_ALU\C_primitive\bench.sdc
+-bit
+-tr
+-ph
+-timing
+-ireg_not_in_iob
+-oreg_not_in_iob
+-ioreg_not_in_iob
+-cst_error
+-place_option 0
+-route_option 0
+-retiming_resource none
+-clock_route_order 0
+-correct_hold 1
+-route_maxfan 23
+-global_freq 100.000
