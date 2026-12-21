@@ -12,27 +12,27 @@
   <Part Number>: GW2AR-LV18QN88C8/I7
   <Device>: GW2AR-18
   <Device Version>: C
-  <Created Time>:Mon Dec 21 21:40:53 2026
+  <Created Time>:Mon Dec 21 23:04:58 2026
 
 
 2. PnR Details
 
   Running placement:
     Placement Phase 0: CPU time = 0h 0m 5s, Elapsed time = 0h 0m 5s
-    Placement Phase 1: CPU time = 0h 0m 0.625s, Elapsed time = 0h 0m 0.625s
-    Placement Phase 2: CPU time = 0h 0m 14s, Elapsed time = 0h 0m 14s
-    Placement Phase 3: CPU time = 0h 0m 10s, Elapsed time = 0h 0m 10s
-    Total Placement: CPU time = 0h 0m 29s, Elapsed time = 0h 0m 29s
+    Placement Phase 1: CPU time = 0h 0m 0.634s, Elapsed time = 0h 0m 0.634s
+    Placement Phase 2: CPU time = 0h 0m 15s, Elapsed time = 0h 0m 15s
+    Placement Phase 3: CPU time = 0h 0m 14s, Elapsed time = 0h 0m 14s
+    Total Placement: CPU time = 0h 0m 35s, Elapsed time = 0h 0m 35s
  Running routing:
-    Routing Phase 0: CPU time = 0h 0m 0.007s, Elapsed time = 0h 0m 0.008s
-    Routing Phase 1: CPU time = 0h 0m 0.741s, Elapsed time = 0h 0m 0.74s
-    Routing Phase 2: CPU time = 0h 0m 16s, Elapsed time = 0h 0m 16s
+    Routing Phase 0: CPU time = 0h 0m 0.008s, Elapsed time = 0h 0m 0.008s
+    Routing Phase 1: CPU time = 0h 0m 0.702s, Elapsed time = 0h 0m 0.702s
+    Routing Phase 2: CPU time = 0h 0m 19s, Elapsed time = 0h 0m 19s
     Routing Phase 3: CPU time = 0h 0m 0s, Elapsed time = 0h 0m 0s
-    Total Routing: CPU time = 0h 0m 17s, Elapsed time = 0h 0m 17s
+    Total Routing: CPU time = 0h 0m 20s, Elapsed time = 0h 0m 20s
  Generate output files:
     CPU time = 0h 0m 3s, Elapsed time = 0h 0m 3s
 
- Total Time and Memory Usage: CPU time = 0h 0m 49s, Elapsed time = 0h 0m 49s, Peak memory usage = 697MB
+ Total Time and Memory Usage: CPU time = 0h 0m 58s, Elapsed time = 0h 0m 58s, Peak memory usage = 726MB
 
 
 3. Resource Usage Summary
@@ -40,15 +40,15 @@
   --------------------------------------------------------------------------------
   Resources                   | Usage                               | Utilization
   --------------------------------------------------------------------------------
-  Logic                       | 14315/20736                         |  70%
-    --LUT,ALU,ROM16           | 14033(12562 LUT, 1471 ALU, 0 ROM16) | -
+  Logic                       | 14237/20736                         |  69%
+    --LUT,ALU,ROM16           | 13955(12520 LUT, 1435 ALU, 0 ROM16) | -
     --SSRAM(RAM16)            | 47                                  | -
   Register                    | 6465/15915                          |  41%
     --Logic Register as Latch | 0/15552                             |  0%
-    --Logic Register as FF    | 6426/15552                          |  42%
+    --Logic Register as FF    | 6425/15552                          |  42%
     --I/O Register as Latch   | 0/363                               |  0%
-    --I/O Register as FF      | 39/363                              |  11%
-  CLS                         | 9013/10368                          |  87%
+    --I/O Register as FF      | 40/363                              |  12%
+  CLS                         | 8999/10368                          |  87%
   I/O Port                    | 43/66                               |  66%
   I/O Buf                     | 30                                  | -
     --Input Buf               | 6                                   | -
@@ -104,18 +104,18 @@
   Signal         | Global Clock   | Location
   -------------------------------------------
   ex_clk_27m_d   | PRIMARY        |  BL
-  O_sdram_clk_d  | PRIMARY        |  TR TL BL
+  O_sdram_clk_d  | PRIMARY        |  TR TL BR BL
   clk_27m        | PRIMARY        |  TR TL BR BL
-  clk_54m        | PRIMARY        |  TR TL BR
+  clk_54m        | PRIMARY        |  TL BR BL
   vdp4/clk_audio | PRIMARY        |  BR
   n90_7          | LW             |  -
-  clk_enable_3m6_27| LW             |  -
   cpu1/cpu_ce    | LW             |  -
   cpu1/n141_7    | LW             |  -
   vdp4/hdmi_reset| LW             |  -
   vdp4/reset_w   | LW             |  -
   vdp4/hdmi_ntsc/true_hdmi_output.packet_picker/n4044_4| LW             |  -
   vdp4/hdmi_pal/true_hdmi_output.packet_picker/n4044_4| LW             |  -
+  filter1/clk_enable_2m7| LW             |  -
   O_sdram_clk_d  | HCLK           | BANK4_BANK5_HCLK0 BANK2_BANK3_HCLK0
   vdp4/clk_135   | HCLK           | BANK4_BANK5_HCLK1
   ===========================================

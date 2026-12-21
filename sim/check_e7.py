@@ -114,9 +114,9 @@ for p in range(16):
         if (p in (0,4,5) and o in (0x22,0x2a)) or (p==8 and o>>6==1 and o&7==3):
             seen_abs.add((p,o))
 assert seen_math==math_set and seen_abs==abs_set
-for token in ('rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0',
-              'rr_math_carry = rr_math_result[8] ^ rr_math_sub',
-              'rr_math_zero = !(|{rr_math_result[7:0], adder_out})',
+for token in ('rr_math_result = {carry24 ^ rr_math_sub, adder_full[23:16]}',
+              'rr_math_carry = carry24',
+              'rr_math_zero = !(|adder_full)',
               'abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third',
               'abs_rr_third && state_reg == `sRD2B',
               'abs_rr_third && state_reg == `sWR2A',

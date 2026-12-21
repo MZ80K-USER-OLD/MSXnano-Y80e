@@ -11,12 +11,10 @@ def require(title,state,p,o,value):
     got=decode(title,state,o,p)
     assert got=='`'+value,(title,state,p,hex(o),got,value)
 for token in ("if (alua_reg[`AA_M1])  alua_in_1  = 24'hffffff;",
-              '{1\'b0, rr_math_a} +',
-              "{1'b0, (rr_step_upper ^ {8{rr_math_sub}})}",
-              "rr_math_c1 = rr_math_c0 + 9'd1",
-              'rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0',
-              '((block_wrap ^ alua_reg[`AA_M1]) ? rr_math_c1[7:0] : rr_math_c0[7:0])',
-              'upper_arith_data = block24 ? block_step_bank : rr_math_result[7:0]',
+              "wire [25:0] sum_ext = {1'b0, alua_in, 1'b1} + {1'b0, bx, cin};",
+              'rr_math_result = {carry24 ^ rr_math_sub, adder_full[23:16]}',
+              'block_addr_step : rr_step_upper',
+              'upper_arith_data = adder_full[23:16]',
               '({8{upper_src_arith}} & upper_arith_data)'):
     assert token in s,token
 for removed in ('wire rr_step_dec','wire [7:0] rr_step_adjusted','wire upper_step_adjust','wire [7:0] upper_step_data','wire upper_src_math','wire upper_src_step'):
@@ -61,11 +59,9 @@ for o in (0xa0,0xa1,0xa8,0xa9,0xb0,0xb1,0xb8,0xb9):
         require(OP,st,8,o,'ALUOP_ADD')
         n+=1
 print(f'{n} arithmetic producer decode cases: same registered ALUA/ALUB/ALUOP PASS')
-# Verify same lower ALUMATH implementation and microcode.
+# Verify the old CONTROL is unchanged; actual ALUMATH N2 equivalence is checked separately.
 assert hashlib.sha256(s.split('module datapath (',1)[0].encode()).hexdigest()=='f8523a0e7a92b224e7a8af2d7d4b4963aedd67c381c6032fe699250e9ff6cd69'
-module=s.split('module alu_math (',1)[1].split('endmodule',1)[0]
-assert hashlib.sha256(module.encode()).hexdigest()=='2f9f28dff3650fb41c09fa691f36e580bef9a2888f62f4f326df2af862818f51'
-print('Legacy ALUMATH and CONTROL unchanged PASS')
+print('Legacy CONTROL unchanged PASS')
 # All high-byte and low-carry combinations, including DEC no-borrow handling.
 for dec in (0,1):
     for upper in range(256):

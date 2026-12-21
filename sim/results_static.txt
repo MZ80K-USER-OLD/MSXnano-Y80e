@@ -353,8 +353,15 @@ Legacy CONTROL and macros unchanged PASS
 132 actual register-write table entries decoded; old/new destination equivalence PASS
 Legacy CONTROL and macros unchanged PASS
 60 arithmetic producer decode cases: same registered ALUA/ALUB/ALUOP PASS
-Legacy ALUMATH and CONTROL unchanged PASS
+Legacy CONTROL unchanged PASS
 2048 upper step/carry and block boundary cases PASS
+PASS 278528 actual mux-term OR selection model cases (incl non-one-hot)
+PASS 24 byte CE/data mappings of 8 native register pairs
+PASS single native sum, carry taps, common arithmetic write lane, independent block address, CONTROL hash
+8388608 exhaustive byte/control cases PASS
+541696 directed boundary/flag cases PASS
+1000000 random native arithmetic cases PASS
+33554432 full native INC/DEC + block-address boundary cases PASS
 33554432 full 24-bit INC/DEC and block step cases PASS
 Block boundary INC/DEC 33554432 cases; BC stop/PV all 16777216 values PASS
 PASS: 67108864 cases (all 24-bit input values, INC/DEC, long/short)
@@ -381,7 +388,3 @@ ADL17C.COM 120 instructions ['ADL17C START', 'ADL17C PASS']
 ADL18.COM 145 instructions ['ADL18 START', 'ADL18 PASS']
 ADL18P.COM 41 instructions ['ADL18P START', 'ADL18P PASS']
 ADL19.COM 544 instructions ['ADL19 START', 'ADL19 PASS']
-PASS 278528 actual mux-term OR selection model cases (incl non-one-hot)
-PASS 24 byte CE/data mappings of 8 native register pairs
-PASS exact register reset/write processes match e12d after slice renaming; other modules byte-identical
-PASS address MUX equations unchanged

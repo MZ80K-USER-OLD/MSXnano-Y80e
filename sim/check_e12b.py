@@ -4,7 +4,7 @@ from itertools import product
 from pathlib import Path
 import hashlib
 s=(Path(__file__).resolve().parents[1]/'fpga/Y80e_ADL/y80e_core.v').read_text()
-for token in ['upper_arith_data = block24 ? block_step_bank : rr_math_result[7:0]', 'upper_src_lea = lea24;', 'upper_src_ex = stack_ex;', 'upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;', 'upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem);', 'upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;', 'upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;']:
+for token in ['upper_arith_data = adder_full[23:16]', 'upper_src_lea = lea24;', 'upper_src_ex = stack_ex;', 'upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;', 'upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem);', 'upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;', 'upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;']:
  assert token in s,token
 for src,data in [('arith','upper_arith_data'),('lea','index_addr_upper'),('ex','stack_ex_upper'),('mem','data_in')]:
  assert '({8{upper_src_'+src+'}} & '+data+')' in s
