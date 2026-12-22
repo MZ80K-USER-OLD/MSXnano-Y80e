@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<Module name="top" Register="121" Lut="35" T_Register="121(121)" T_Alu="24(0)" T_Lut="93(35)">
- <SubModule name="dut" Alu="24" Lut="58" T_Alu="24(24)" T_Lut="58(58)"/>
-</Module>

@@ -1,0 +1,275 @@
+--- a/fpga/Y80e_ADL/y80e_core.v
++++ b/fpga/Y80e_ADL/y80e_core.v
+@@ -5926,14 +5926,11 @@
+   wire [23:0] alua_full, alub_full;
+   wire [15:0] alua_in = alua_full[15:0];
+   wire [15:0] alub_in = alub_full[15:0];                           /* alu inputs                   */
+-  // N3: native writeback bus. PC/SP/AF, TMP and external byte I/O
+-  // retain the existing low-word interface until the address/stack stage.
+-  wire  [23:0] data_bus24;
+-  wire  [15:0] data_bus = data_bus24[15:0];
+-  wire  [23:0] de_reg_in;                                  /* native DE writeback input    */
++  wire  [15:0] data_bus;                                   /* alu output                   */
++  wire  [15:0] de_reg_in;                                  /* register inputs              */
+   wire  [15:0] af_reg_out, bc_reg_out;                     /* register outputs             */
+   wire  [15:0] de_reg_out, hl_reg_out;
+-  wire  [23:0] logic_out;                                  /* native PASS / byte logic     */
++  wire  [15:0] logic_out;                                  /* logic result                 */
+ 
+   reg          alt_af_reg, alt_bnk_reg;                    /* main/alt select              */
+   reg          alu_ovflo;                                  /* final ov                     */
+@@ -6125,6 +6122,7 @@
+                             (alua_reg[`AA_M1] ? 8'hff : 8'h01);
+   wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
+                             block_addr_step : rr_step_upper;
++  wire [7:0] upper_arith_data = adder_full[23:16];
+   wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
+                        (page_reg == `FD_PAGE)) &&
+                        (inst_reg[7:6] == 2'b00) && (inst_reg[3:0] == 4'h9)) ||
+@@ -6195,13 +6193,18 @@
+                           (((page_reg == `MAIN_PG) && inst_reg[5:4] != 2'b11) ||
+                            (((page_reg == `DD_PAGE) || (page_reg == `FD_PAGE)) &&
+                             (inst_reg[5:4] == 2'b10)));
+-  // N3: select upper-lane transfer sources in the common ALUOUT bus.
+-  // Keep instruction-class selection rather than a late write pulse.
+-  // With no special source the complete ALU result (math or PASS) is
+-  // used. Third-byte memory/stack transfers retain independent byte CE.
++  // v050e12b: select data by instruction class, not by the late
++  // write pulse. These classes are mutually exclusive for a given page
++  // and opcode. Data is don't-care when no upper register is written.
+   wire upper_src_lea = lea24;
+   wire upper_src_ex = stack_ex;
+   wire upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;
++  wire upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem);
++  wire [7:0] upper_write_data =
++      ({8{upper_src_arith}} & upper_arith_data) |
++      ({8{upper_src_lea}} & index_addr_upper) |
++      ({8{upper_src_ex}} & stack_ex_upper) |
++      ({8{upper_src_mem}} & data_in);
+   // v050e12c: reuse the original 16-bit register-write selection.
+   // A two-byte write selects the same register pair in the upper lane:
+   // no independent opcode/page -> destination decode for arithmetic,
+@@ -6238,10 +6241,14 @@
+   wire ld_a_hlu =  alt_bnk_reg && (upper_ex_dehl || upper_dest_ce[2]);
+   wire ld_ixu = !upper_ex_dehl && upper_dest_ce[3];
+   wire ld_iyu = !upper_ex_dehl && upper_dest_ce[4];
+-  // HL receives DE via the native ALULOG PASS path on EX DE,HL
+-  // (DEC1 selects ALUB_DE and ALUOP_PASS). DE has the one local
+-  // exchange mux for all three lanes. Keep the two exchange guards:
+-  // the upper lane must not be modified in Z80 mode.
++  wire [7:0] upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;
++  wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;
++  // N3b: assemble the native writeback interface only. Keep the N2
++  // low ALUOUT, upper-source mux and both local exchange muxes intact.
++  // No new arithmetic, selection, clock enable, register, or state.
++  wire [23:0] data_bus24 = {upper_write_data, data_bus};
++  wire [23:0] de_write_data24 = {upper_de_data, de_reg_in};
++  wire [23:0] hl_write_data24 = {upper_hl_data, data_bus};
+   // SPL is written only in the SP register block below.
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+@@ -6251,10 +6258,10 @@
+     end else if (cpu_ce) begin
+       if (ld_m_bcu) m_bc24_reg[23:16] <= data_bus24[23:16];
+       if (ld_a_bcu) a_bc24_reg[23:16] <= data_bus24[23:16];
+-      if (ld_m_deu) m_de24_reg[23:16] <= de_reg_in[23:16];
+-      if (ld_a_deu) a_de24_reg[23:16] <= de_reg_in[23:16];
+-      if (ld_m_hlu) m_hl24_reg[23:16] <= data_bus24[23:16];
+-      if (ld_a_hlu) a_hl24_reg[23:16] <= data_bus24[23:16];
++      if (ld_m_deu) m_de24_reg[23:16] <= de_write_data24[23:16];
++      if (ld_a_deu) a_de24_reg[23:16] <= de_write_data24[23:16];
++      if (ld_m_hlu) m_hl24_reg[23:16] <= hl_write_data24[23:16];
++      if (ld_a_hlu) a_hl24_reg[23:16] <= hl_write_data24[23:16];
+       if (ld_ixu) ix24_reg[23:16] <= data_bus24[23:16];
+       if (ld_iyu) iy24_reg[23:16] <= data_bus24[23:16];
+     end
+@@ -6459,9 +6466,7 @@
+   /*                                                                                       */
+   /*****************************************************************************************/
+   assign ff_reg_in    = (ld_flag)     ? new_flags : data_bus[7:0];
+-  assign de_reg_in = {
+-      (upper_ex_dehl ? hl_long[23:16] : data_bus24[23:16]),
+-      (ex_dehl_reg ? hl_reg_out : data_bus24[15:0])};
++  assign de_reg_in    = (ex_dehl_reg) ? hl_reg_out : data_bus;
+ 
+   assign ld_m_aa =   ld_regf && wr_addr[`WR_AA] && !alt_af_reg;
+   assign ld_m_ff = ((ld_regf && wr_addr[`WR_FF]) || ld_flag) && !alt_af_reg;
+@@ -6538,19 +6543,19 @@
+       if (ld_m_ff) m_ff_reg <= ff_reg_in;
+       if (ld_m_bb) m_bc24_reg[15:8] <= data_bus24[15:8];
+       if (ld_m_cc) m_bc24_reg[7:0] <= data_bus24[7:0];
+-      if (ld_m_dd) m_de24_reg[15:8] <= de_reg_in[15:8];
+-      if (ld_m_ee) m_de24_reg[7:0] <= de_reg_in[7:0];
+-      if (ld_m_hh) m_hl24_reg[15:8] <= data_bus24[15:8];
+-      if (ld_m_ll) m_hl24_reg[7:0] <= data_bus24[7:0];
++      if (ld_m_dd) m_de24_reg[15:8] <= de_write_data24[15:8];
++      if (ld_m_ee) m_de24_reg[7:0] <= de_write_data24[7:0];
++      if (ld_m_hh) m_hl24_reg[15:8] <= hl_write_data24[15:8];
++      if (ld_m_ll) m_hl24_reg[7:0] <= hl_write_data24[7:0];
+       if (mb_read && alt_af_reg) a_aa_reg <= mbase;
+       else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
+       if (ld_a_ff) a_ff_reg <= ff_reg_in;
+       if (ld_a_bb) a_bc24_reg[15:8] <= data_bus24[15:8];
+       if (ld_a_cc) a_bc24_reg[7:0] <= data_bus24[7:0];
+-      if (ld_a_dd) a_de24_reg[15:8] <= de_reg_in[15:8];
+-      if (ld_a_ee) a_de24_reg[7:0] <= de_reg_in[7:0];
+-      if (ld_a_hh) a_hl24_reg[15:8] <= data_bus24[15:8];
+-      if (ld_a_ll) a_hl24_reg[7:0] <= data_bus24[7:0];
++      if (ld_a_dd) a_de24_reg[15:8] <= de_write_data24[15:8];
++      if (ld_a_ee) a_de24_reg[7:0] <= de_write_data24[7:0];
++      if (ld_a_hh) a_hl24_reg[15:8] <= hl_write_data24[15:8];
++      if (ld_a_ll) a_hl24_reg[7:0] <= hl_write_data24[7:0];
+       if (ld_ixh)  ix24_reg[15:8] <= data_bus24[15:8];
+       if (ld_ixl)  ix24_reg[7:0]  <= data_bus24[7:0];
+       if (ld_iyh)  iy24_reg[15:8] <= data_bus24[15:8];
+@@ -6880,7 +6885,7 @@
+   /*                                                                                       */
+   /*****************************************************************************************/
+   alu_log  ALULOG  ( .logic_c(logic_c), .logic_hc(logic_hc), .logic_out(logic_out),
+-                     .alua_in(alua_full), .alub_in(alub_full), .aluop_reg(aluop_reg[`AOP_IDX:0]),
++                     .alua_in(alua_in), .alub_in(alub_in), .aluop_reg(aluop_reg[`AOP_IDX:0]),
+                      .carry_bit(carry_bit) );
+ 
+   assign adder_out = adder_full[15:0];
+@@ -6893,13 +6898,10 @@
+   alu_shft ALUSHFT ( .shft_c(shft_c), .shft_out(shft_out), .alub_in(alub_in[7:0]),
+                      .aluop_reg(aluop_reg[`AOP_IDX:0]), .carry_bit(carry_bit) );
+   wire [15:0] mult_out = alub_in[15:8] * alub_in[7:0];
+-  aluout   ALUOUT  ( .cry_nxt(cry_nxt), .data_bus(data_bus24), .hcar_nxt(hcar_nxt),
+-                     .upper_src_lea(upper_src_lea), .upper_src_ex(upper_src_ex),
+-                     .upper_src_mem(upper_src_mem), .lea_upper(index_addr_upper),
+-                     .ex_upper(stack_ex_upper), .mem_upper(data_in),
++  aluout   ALUOUT  ( .cry_nxt(cry_nxt), .data_bus(data_bus), .hcar_nxt(hcar_nxt),
+                      .one_nxt(one_nxt), .par_nxt(par_nxt), .sign_nxt(sign_nxt),
+                      .zero_nxt(zero_nxt), .adder_c(adder_c), .adder_hc(adder_hc),
+-                     .adder_out(adder_full), .hi_byte(hi_byte), .logic_c(logic_c),
++                     .adder_out(adder_out), .hi_byte(hi_byte), .logic_c(logic_c),
+                      .logic_hc(logic_hc), .logic_out(logic_out), .shft_c(shft_c),
+                      .shft_out(shft_out), .mult_out(mult_out), .unit_sel(aluop_reg[7:6]), .word_op(word_op) );
+ 
+@@ -7142,12 +7144,12 @@
+ module alu_log  (logic_c, logic_hc, logic_out, alua_in, alub_in, aluop_reg, carry_bit);
+ 
+   input         carry_bit;     /* cpu carry flag                                           */
+-  input  [23:0] alua_in;       /* alu a input                                              */
+-  input  [23:0] alub_in;       /* alu b input                                              */
++  input  [15:0] alua_in;       /* alu a input                                              */
++  input  [15:0] alub_in;       /* alu b input                                              */
+   input  [`AOP_IDX:0] aluop_reg;   /* alu operation control                                */
+   output        logic_c;       /* alu logic carry result                                   */
+   output        logic_hc;      /* alu logic half-carry result                              */
+-  output [23:0] logic_out;     /* alu logic result                                         */
++  output [15:0] logic_out;     /* alu logic result                                         */
+ 
+   /*****************************************************************************************/
+   /*                                                                                       */
+@@ -7156,7 +7158,7 @@
+   /*****************************************************************************************/
+   reg         logic_c;                                     /* logic carry output           */
+   reg         logic_hc;                                    /* logic half-carry output      */
+-  reg  [23:0] logic_out;                                   /* logic output                 */
++  reg  [15:0] logic_out;                                   /* logic output                 */
+ 
+   /*****************************************************************************************/
+   /*                                                                                       */
+@@ -7181,16 +7183,16 @@
+ 
+   always @ (aluop_reg or alua_in or alub_in) begin
+     casex (aluop_reg)
+-      `AOP_BAND:  logic_out = {16'h0000, alua_in[7:0] & alub_in[7:0]};
+-      `AOP_BOR:   logic_out = {16'h0000, alua_in[7:0] | alub_in[7:0]};
+-      `AOP_BXOR:  logic_out = {16'h0000, alua_in[7:0] ^ alub_in[7:0]};
+-      `AOP_RLD1:  logic_out = {16'h0000, alub_in[3:0],  alua_in[3:0]};
+-      `AOP_RLD2:  logic_out = {16'h0000, alua_in[7:4],  alub_in[7:4]};
+-      `AOP_RRD1:  logic_out = {16'h0000, alua_in[3:0],  alub_in[7:4]};
+-      `AOP_RRD2:  logic_out = {16'h0000, alua_in[7:4],  alub_in[3:0]};
++      `AOP_BAND:  logic_out = {8'h00, alua_in[7:0] & alub_in[7:0]};
++      `AOP_BOR:   logic_out = {8'h00, alua_in[7:0] | alub_in[7:0]};
++      `AOP_BXOR:  logic_out = {8'h00, alua_in[7:0] ^ alub_in[7:0]};
++      `AOP_RLD1:  logic_out = {8'h00, alub_in[3:0],  alua_in[3:0]};
++      `AOP_RLD2:  logic_out = {8'h00, alua_in[7:4],  alub_in[7:4]};
++      `AOP_RRD1:  logic_out = {8'h00, alua_in[3:0],  alub_in[7:4]};
++      `AOP_RRD2:  logic_out = {8'h00, alua_in[7:4],  alub_in[3:0]};
+       `AOP_APAS:  logic_out = alua_in;
+       `AOP_PASS:  logic_out = alub_in;
+-      default:    logic_out = 24'h000000;
++      default:    logic_out = 16'h0000;
+       endcase
+     end
+ 
+@@ -7573,11 +7575,8 @@
+ module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt, adder_c,
+                adder_hc, adder_out, hi_byte, logic_c, logic_hc, logic_out, shft_c, shft_out,
+                mult_out,
+-               unit_sel, word_op, upper_src_lea, upper_src_ex, upper_src_mem,
+-               lea_upper, ex_upper, mem_upper);
+-
+-  input         upper_src_lea, upper_src_ex, upper_src_mem;
+-  input   [7:0] lea_upper, ex_upper, mem_upper;
++               unit_sel, word_op);
++
+   input         adder_c;       /* math carry result                                        */
+   input         adder_hc;      /* math half-carry result                                   */
+   input         hi_byte;       /* shift left byte control                                  */
+@@ -7587,8 +7586,8 @@
+   input         word_op;       /* word operation                                           */
+   input   [1:0] unit_sel;      /* alu function unit select                                 */
+   input   [7:0] shft_out;      /* shift unit result                                        */
+-  input  [23:0] adder_out;     /* math unit result                                         */
+-  input  [23:0] logic_out;     /* logic unit result                                        */
++  input  [15:0] adder_out;     /* math unit result                                         */
++  input  [15:0] logic_out;     /* logic unit result                                        */
+   input  [15:0] mult_out;      /* multiplier unit result                                   */
+   output        cry_nxt;       /* carry flag next                                          */
+   output        hcar_nxt;      /* half-carry flag next                                     */
+@@ -7596,7 +7595,7 @@
+   output        par_nxt;       /* parity flag next                                         */
+   output        sign_nxt;      /* sign flag next                                           */
+   output        zero_nxt;      /* zero flag next                                           */
+-  output [23:0] data_bus;      /* datapath data bus                                        */
++  output [15:0] data_bus;      /* datapath data bus                                        */
+ 
+   /*****************************************************************************************/
+   /*                                                                                       */
+@@ -7604,10 +7603,10 @@
+   /*                                                                                       */
+   /*****************************************************************************************/
+   wire        one_nxt, par_nxt, sign_nxt, zero_nxt;
+-  wire [23:0] data_bus;
++  wire [15:0] data_bus;
+ 
+   reg         cry_nxt, hcar_nxt;
+-  reg  [23:0] alu_result;
++  reg  [15:0] alu_result;
+ 
+   /*****************************************************************************************/
+   /*                                                                                       */
+@@ -7617,8 +7616,8 @@
+   always @ (unit_sel or adder_out or logic_out or shft_out or mult_out) begin
+     casex (unit_sel)
+       2'b01:   alu_result = adder_out;
+-      2'b10:   alu_result = {16'h0000, shft_out};
+-      2'b11:   alu_result = {8'h00, mult_out};
++      2'b10:   alu_result = {8'h00, shft_out};
++      2'b11:   alu_result = mult_out;
+       default: alu_result = logic_out;
+       endcase
+     end
+@@ -7654,16 +7653,7 @@
+   /* alu output left shift                                                                 */
+   /*                                                                                       */
+   /*****************************************************************************************/
+-  // The low word keeps the original byte-replication and flag semantics.
+-  // Select upper-lane transfer sources on the same native writeback bus.
+-  // Only the original byte CEs decide which lanes actually commit.
+-  wire upper_src_alu = !(upper_src_lea || upper_src_ex || upper_src_mem);
+-  assign data_bus[23:16] =
+-      ({8{upper_src_alu}} & alu_result[23:16]) |
+-      ({8{upper_src_lea}} & lea_upper) |
+-      ({8{upper_src_ex}} & ex_upper) |
+-      ({8{upper_src_mem}} & mem_upper);
+-  assign data_bus[15:0] = (hi_byte) ? {alu_result[7:0], alu_result[7:0]} : alu_result[15:0];
++  assign data_bus = (hi_byte) ? {alu_result[7:0], alu_result[7:0]} : alu_result[15:0];
+ 
+   endmodule
+ 

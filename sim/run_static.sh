@@ -15,6 +15,7 @@ python3 "$root/sim/check_e12c.py"
 python3 "$root/sim/check_e12d.py"
 python3 "$root/sim/check_native_n1.py"
 python3 "$root/sim/check_native_n2.py"
+python3 "$root/sim/check_native_n3b.py"
 c++ -O2 -std=c++17 "$root/sim/check_native_n2.cpp" -o "$tmp/check_native_n2"
 "$tmp/check_native_n2"
 c++ -O2 -std=c++17 "$root/sim/check_shared_arithmetic.cpp" -o "$tmp/check_shared_arithmetic"
@@ -31,7 +32,7 @@ import sys
 root=Path(sys.argv[1])
 sys.path.insert(0,str(root/'sim'))
 from reference_check import CPU
-for file in (root/'tests/ADL11.COM',root/'sim/INCWIDTH.COM',*(root/'tests'/f'{n}.COM' for n in ('ADL11A','ADL12','ADL11F','ADL18M','ADL13','ADL13B','ADL14','ADL15','ADL15X','ADL16J','ADL16R','ADL16C','ADL16F','ADL21R','ADL17','ADL17C','ADL18','ADL18P','ADL19'))):
+for file in (root/'tests/ADL11.COM',root/'sim/INCWIDTH.COM',*(root/'tests'/f'{n}.COM' for n in ('ADL09','ADL09S','ADL11A','ADL12','ADL11F','ADL18M','ADL13','ADL13B','ADL14','ADL15','ADL15X','ADL16J','ADL16R','ADL16C','ADL16F','ADL21R','ADL17','ADL17C','ADL18','ADL18P','ADL19'))):
     c=CPU(file.read_bytes())
     print(file.name,c.run(),'instructions',c.messages)
 PY

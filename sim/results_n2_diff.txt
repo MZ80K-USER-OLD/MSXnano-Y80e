@@ -1,0 +1,3 @@
+PASS 24 byte-lane wire aliases, exact full N2 source recovered
+PASS ALULOG, ALUOUT, ALUMATH, control, memory/address logic, all byte CE and reset processes unchanged
+No added logic operation, mux, FF, state, or cycle in RTL. Gowin mapping/routing and hardware not yet tested.

@@ -455,4 +455,18 @@ module tb_com;
         $fatal(1,"Shared ADD/ADC/SBC upper result mismatch");
    end
  end
+ // N3b: no new combinational selection in the writeback interface.
+ always @(posedge clkc) if(resetb && cpu_ce) begin
+   if (dut.DATAPATH.data_bus24 !== {dut.DATAPATH.upper_write_data,dut.DATAPATH.data_bus} ||
+       dut.DATAPATH.de_write_data24 !== {dut.DATAPATH.upper_de_data,dut.DATAPATH.de_reg_in} ||
+       dut.DATAPATH.hl_write_data24 !== {dut.DATAPATH.upper_hl_data,dut.DATAPATH.data_bus})
+     $fatal(1,"N3b alias mismatch");
+ end
+ always @(posedge clkc) if (resetb && cpu_ce && $test$plusargs("ixtrace")) begin
+   if (dut.DATAPATH.indexed24 && !dut.page_reg[0])
+     $display("IX launch IX=%h disp=%h EA=%h",
+              dut.DATAPATH.ix_long, dut.DATAPATH.addb_in[7:0], dut.DATAPATH.addr_reg_in);
+   if (dut.DATAPATH.rmw_bank24 && dut.page_reg == `DDCB_PG)
+     $display("IX CB RMW read_addr=%h write_addr=%h", addr, dut.DATAPATH.addr_reg_in);
+ end
 endmodule

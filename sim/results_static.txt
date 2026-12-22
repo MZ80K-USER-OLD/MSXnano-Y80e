@@ -358,6 +358,9 @@ Legacy CONTROL unchanged PASS
 PASS 278528 actual mux-term OR selection model cases (incl non-one-hot)
 PASS 24 byte CE/data mappings of 8 native register pairs
 PASS single native sum, carry taps, common arithmetic write lane, independent block address, CONTROL hash
+PASS 24 byte-lane wire aliases, exact full N2 source recovered
+PASS ALULOG, ALUOUT, ALUMATH, control, memory/address logic, all byte CE and reset processes unchanged
+No added logic operation, mux, FF, state, or cycle in RTL. Gowin mapping/routing and hardware not yet tested.
 8388608 exhaustive byte/control cases PASS
 541696 directed boundary/flag cases PASS
 1000000 random native arithmetic cases PASS
@@ -369,6 +372,8 @@ e9a direct boundary vs e9 carry16: 33554432 long step cases PASS
 e9a separate SPS/SPL model: 33554432 short step cases PASS
 ADL11.COM 145 instructions ['ADL11 START', 'ADL11 PASS']
 INCWIDTH.COM 3860 instructions ['INCWIDTH START', 'INCWIDTH PASS']
+ADL09.COM 494 instructions ['ADL09 START', 'ADL09 PASS']
+ADL09S.COM 170 instructions ['ADL09S START', 'ADL09S PASS']
 ADL11A.COM 141 instructions ['ADL11A START', 'ADL11A PASS']
 ADL12.COM 355 instructions ['ADL12 START', 'ADL12 PASS']
 ADL11F.COM 147 instructions ['ADL11F START', 'ADL11F PASS']

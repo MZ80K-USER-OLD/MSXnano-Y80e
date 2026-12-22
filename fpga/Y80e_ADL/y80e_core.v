@@ -6243,6 +6243,12 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire ld_iyu = !upper_ex_dehl && upper_dest_ce[4];
   wire [7:0] upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;
   wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;
+  // N3b: assemble the native writeback interface only. Keep the N2
+  // low ALUOUT, upper-source mux and both local exchange muxes intact.
+  // No new arithmetic, selection, clock enable, register, or state.
+  wire [23:0] data_bus24 = {upper_write_data, data_bus};
+  wire [23:0] de_write_data24 = {upper_de_data, de_reg_in};
+  wire [23:0] hl_write_data24 = {upper_hl_data, data_bus};
   // SPL is written only in the SP register block below.
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
@@ -6250,14 +6256,14 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       a_bc24_reg[23:16] <= 8'h00; a_de24_reg[23:16] <= 8'h00; a_hl24_reg[23:16] <= 8'h00;
       ix24_reg[23:16] <= 8'h00; iy24_reg[23:16] <= 8'h00;
     end else if (cpu_ce) begin
-      if (ld_m_bcu) m_bc24_reg[23:16] <= upper_write_data;
-      if (ld_a_bcu) a_bc24_reg[23:16] <= upper_write_data;
-      if (ld_m_deu) m_de24_reg[23:16] <= upper_de_data;
-      if (ld_a_deu) a_de24_reg[23:16] <= upper_de_data;
-      if (ld_m_hlu) m_hl24_reg[23:16] <= upper_hl_data;
-      if (ld_a_hlu) a_hl24_reg[23:16] <= upper_hl_data;
-      if (ld_ixu) ix24_reg[23:16] <= upper_write_data;
-      if (ld_iyu) iy24_reg[23:16] <= upper_write_data;
+      if (ld_m_bcu) m_bc24_reg[23:16] <= data_bus24[23:16];
+      if (ld_a_bcu) a_bc24_reg[23:16] <= data_bus24[23:16];
+      if (ld_m_deu) m_de24_reg[23:16] <= de_write_data24[23:16];
+      if (ld_a_deu) a_de24_reg[23:16] <= de_write_data24[23:16];
+      if (ld_m_hlu) m_hl24_reg[23:16] <= hl_write_data24[23:16];
+      if (ld_a_hlu) a_hl24_reg[23:16] <= hl_write_data24[23:16];
+      if (ld_ixu) ix24_reg[23:16] <= data_bus24[23:16];
+      if (ld_iyu) iy24_reg[23:16] <= data_bus24[23:16];
     end
   end
 
@@ -6535,25 +6541,25 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       if (mb_read && !alt_af_reg) m_aa_reg <= mbase;
       else if (ld_m_aa) m_aa_reg <= data_bus[15:8];
       if (ld_m_ff) m_ff_reg <= ff_reg_in;
-      if (ld_m_bb) m_bc24_reg[15:8] <= data_bus[15:8];
-      if (ld_m_cc) m_bc24_reg[7:0] <= data_bus[7:0];
-      if (ld_m_dd) m_de24_reg[15:8] <= de_reg_in[15:8];
-      if (ld_m_ee) m_de24_reg[7:0] <= de_reg_in[7:0];
-      if (ld_m_hh) m_hl24_reg[15:8] <= data_bus[15:8];
-      if (ld_m_ll) m_hl24_reg[7:0] <= data_bus[7:0];
+      if (ld_m_bb) m_bc24_reg[15:8] <= data_bus24[15:8];
+      if (ld_m_cc) m_bc24_reg[7:0] <= data_bus24[7:0];
+      if (ld_m_dd) m_de24_reg[15:8] <= de_write_data24[15:8];
+      if (ld_m_ee) m_de24_reg[7:0] <= de_write_data24[7:0];
+      if (ld_m_hh) m_hl24_reg[15:8] <= hl_write_data24[15:8];
+      if (ld_m_ll) m_hl24_reg[7:0] <= hl_write_data24[7:0];
       if (mb_read && alt_af_reg) a_aa_reg <= mbase;
       else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
       if (ld_a_ff) a_ff_reg <= ff_reg_in;
-      if (ld_a_bb) a_bc24_reg[15:8] <= data_bus[15:8];
-      if (ld_a_cc) a_bc24_reg[7:0] <= data_bus[7:0];
-      if (ld_a_dd) a_de24_reg[15:8] <= de_reg_in[15:8];
-      if (ld_a_ee) a_de24_reg[7:0] <= de_reg_in[7:0];
-      if (ld_a_hh) a_hl24_reg[15:8] <= data_bus[15:8];
-      if (ld_a_ll) a_hl24_reg[7:0] <= data_bus[7:0];
-      if (ld_ixh)  ix24_reg[15:8] <= data_bus[15:8];
-      if (ld_ixl)  ix24_reg[7:0]  <= data_bus[7:0];
-      if (ld_iyh)  iy24_reg[15:8] <= data_bus[15:8];
-      if (ld_iyl)  iy24_reg[7:0]  <= data_bus[7:0];
+      if (ld_a_bb) a_bc24_reg[15:8] <= data_bus24[15:8];
+      if (ld_a_cc) a_bc24_reg[7:0] <= data_bus24[7:0];
+      if (ld_a_dd) a_de24_reg[15:8] <= de_write_data24[15:8];
+      if (ld_a_ee) a_de24_reg[7:0] <= de_write_data24[7:0];
+      if (ld_a_hh) a_hl24_reg[15:8] <= hl_write_data24[15:8];
+      if (ld_a_ll) a_hl24_reg[7:0] <= hl_write_data24[7:0];
+      if (ld_ixh)  ix24_reg[15:8] <= data_bus24[15:8];
+      if (ld_ixl)  ix24_reg[7:0]  <= data_bus24[7:0];
+      if (ld_iyh)  iy24_reg[15:8] <= data_bus24[15:8];
+      if (ld_iyl)  iy24_reg[7:0]  <= data_bus24[7:0];
       end
     end
 

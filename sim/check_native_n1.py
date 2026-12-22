@@ -60,12 +60,13 @@ print('PASS',cases,'actual mux-term OR selection model cases (incl non-one-hot)'
 spec={}
 for bank in ('m','a'):
  for pair,upper,hi,lo in (('bc','bcu','bb','cc'),('de','deu','dd','ee'),('hl','hlu','hh','ll')):
-  for byte,sl,ce,data in ((upper,'23:16',f'ld_{bank}_{upper}', 'upper_write_data' if pair=='bc' else 'upper_'+pair[0:2]+'_data' if pair=='de' else 'upper_hl_data'),(hi,'15:8',f'ld_{bank}_{hi}',('de_reg_in' if pair=='de' else 'data_bus')+'[15:8]'),(lo,'7:0',f'ld_{bank}_{lo}',('de_reg_in' if pair=='de' else 'data_bus')+'[7:0]')):
+  bus={'de':'de_write_data24','hl':'hl_write_data24'}.get(pair,'data_bus24')
+  for byte,sl,ce,data in ((upper,'23:16',f'ld_{bank}_{upper}',bus+'[23:16]'),(hi,'15:8',f'ld_{bank}_{hi}',bus+'[15:8]'),(lo,'7:0',f'ld_{bank}_{lo}',bus+'[7:0]')):
    name=f'{bank}_{pair}24_reg[{sl}]'
    assert f'wire [7:0] {bank}_{byte}_reg = {name};' in s
    spec[name]=(ce,data)
 for i in ('ix','iy'):
- for sl,suffix,data in (('23:16','u','upper_write_data'),('15:8','h','data_bus[15:8]'),('7:0','l','data_bus[7:0]')):
+ for sl,suffix,data in (('23:16','u','data_bus24[23:16]'),('15:8','h','data_bus24[15:8]'),('7:0','l','data_bus24[7:0]')):
   spec[f'{i}24_reg[{sl}]']=(f'ld_{i}{suffix}',data)
 for name,(ce,data) in spec.items():
  assert re.search(r'if\s*\('+ce+r'\)\s*'+re.escape(name)+r'\s*<=\s*'+re.escape(data)+';',s),(name,ce,data)
@@ -78,42 +79,6 @@ for name,(ce,data) in spec.items():
 assert len(spec)==24
 print('PASS 24 byte CE/data mappings of 8 native register pairs')
 
-# Extra reproducible exact-source checks against the original e12d, when supplied.
+# N3b exact full-source regression is in check_native_n3b.py.
 if len(sys.argv)>1:
- old=Path(sys.argv[1]).read_text()
- assert hashlib.sha256(old.encode()).hexdigest()=="752b8711ac4c0a14908b2eeace398360c60c4ed5b451a9be82d91224908f3d9a"
- def modules(t):
-  return {m[1]:m[0] for m in re.finditer(r'^module\s+(\w+)\b.*?^\s*endmodule\b',t,re.M|re.S)}
- om=modules(old); nm=modules(s)
- assert set(om)==set(nm)
- assert {k for k in om if om[k]!=nm[k]}=={'datapath','aluamux','alubmux'}
- def remap_writes(t):
-  for bank in ('m','a'):
-   for pair,upper,hi,lo in (('bc','bcu','bb','cc'),('de','deu','dd','ee'),('hl','hlu','hh','ll')):
-    for byte,sl in ((upper,'23:16'),(hi,'15:8'),(lo,'7:0')):
-     t=re.sub(r'\b'+bank+'_'+byte+r'_reg(?=\s*<=)',bank+'_'+pair+'24_reg['+sl+']',t)
-  for i in ('ix','iy'):
-   t=re.sub(r'\b'+i+r'u_reg(?=\s*<=)',i+'24_reg[23:16]',t)
-   t=re.sub(r'\b'+i+r'_reg(?=\s*<=)',i+'24_reg[15:0]',t)
-   t=re.sub(r'\b'+i+r'_reg(?=\[(?:15:8|7:0)\]\s*<=)',i+'24_reg',t)
-  return t
- # Compare the two complete sequential processes (including reset and CPU CE).
- for begin,end in [('  always @(posedge clkc or negedge resetb) begin\n    if (!resetb) begin\n','  /*****************************************************************************************/'),('  always @ (posedge clkc or negedge clearb) begin\n    if (!clearb) begin\n','  /*****************************************************************************************/')]:
-  # Locate the actual register block by its next reset assignment, not another process.
-  hook='      m_bcu_reg <=' if 'resetb' in begin else '      m_aa_reg <='
-  ostart=old.rfind(begin,0,old.index(hook))
-  hook2='      m_bc24_reg[23:16] <=' if 'resetb' in begin else hook
-  nstart=s.rfind(begin,0,s.index(hook2))
-  assert ostart>=0 and nstart>=0
-  oend=old.index(end,ostart); nend=s.index(end,nstart)
-  assert remap_writes(old[ostart:oend])==s[nstart:nend]
- print('PASS exact register reset/write processes match e12d after slice renaming; other modules byte-identical')
- # All address mux assignments remain bit-for-bit identical after removing explicit low slices.
- for name in ('aluamux','alubmux'):
-  def addr(t):
-   return re.sub(r'\s+','', '\n'.join(re.findall(r'^\s*assign (?:adda|addb)_(?:in|mux)\b.*?;',t,re.M|re.S) + re.findall(r'^\s*assign (?:adda|addb)_(?:in|mux)_\d+\s*=.*?;',t,re.M|re.S)))
-  orig=addr(om[name])
-  updated=addr(nm[name]).replace('[15:0]','')
-  # No original address RHS contains a [15:0] slice.
-  assert orig==updated,(name,orig,updated)
- print('PASS address MUX equations unchanged')
+ raise SystemExit("N3b: use check_native_n3b.py with the N2 baseline")

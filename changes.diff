@@ -1,261 +1,80 @@
-diff --git a/fpga/Y80e_ADL/y80e_core.v b/fpga/Y80e_ADL/y80e_core.v
 --- a/fpga/Y80e_ADL/y80e_core.v
 +++ b/fpga/Y80e_ADL/y80e_core.v
-@@ -5864,7 +5864,9 @@
-   /*                                                                                       */
-   /*****************************************************************************************/
-   wire         adder_c;                                    /* math carry                   */
--  wire         carry16;                                    /* raw 16-bit ALU carry         */
-+  wire         carry16;                                    /* raw 16-bit ALU carry/borrow  */
-+  wire         carry24;                                    /* raw 24-bit ALU carry/borrow  */
-+  wire [23:0]  adder_full;                                 /* native 24-bit math result    */
-   wire pc_inc_carry = carry16 && (alua_reg == `ALUA_ONE) &&
-                       (alub_reg == `ALUB_PC) && (aluop_reg == `ALUOP_ADD);
-   wire         adder_hc;                                   /* math half-carry              */
-@@ -6108,35 +6110,27 @@
-                        (inst_reg[7:6] == 2'b00) && (inst_reg[2:0] == 3'b011);
-   wire upper_imm_wr = ld_ctrl && !wait_st &&
-                       (state_reg == `sOF2B) && jp_third && ld_imm24;
--  // v050e12d: extend the existing 16-bit arithmetic into one upper lane.
--  // INC/DEC already use ADD with A=+1/-1, so sign-extend A_M1 to FF.
--  // ADD/ADC/SBC already select HL/IX/IY on the same registered A mux.
--  // In ALUMATH's subtraction path carry16 is a borrow, not a no-borrow.
-+  // N2: the native ALUMATH result supplies both low and upper lanes.
-+  // Keep the old raw-carry observation available to regression probes.
-   wire rr_math_sub = (aluop_reg == `ALUOP_SBC);
-   wire [7:0] rr_math_a = alua_full[23:16];
--  // Carry-select: calculate both upper-byte candidates without waiting
--  // for the 16-bit carry chain. The late carry only selects the result.
--  wire [8:0] rr_math_c0 = {1'b0, rr_math_a} +
--                         {1'b0, (rr_step_upper ^ {8{rr_math_sub}})};
--  wire [8:0] rr_math_c1 = rr_math_c0 + 9'd1;
--  wire [8:0] rr_math_result = (carry16 ^ rr_math_sub) ? rr_math_c1 : rr_math_c0;
--  // In block ADD cycles use the same precomputed upper candidates,
--  // but retain the early boundary-derived carry. For A=-1, a low
--  // word of zero borrows (carry 0); otherwise carry 1 cancels FF.
--  // PASS cycles still present the original B byte on the address bus.
--  // No dependency on the late carry16 for block address generation.
--  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD) ?
--      ((block_wrap ^ alua_reg[`AA_M1]) ? rr_math_c1[7:0] : rr_math_c0[7:0]) :
--      rr_step_upper;
--  wire [7:0] upper_arith_data = block24 ? block_step_bank : rr_math_result[7:0];
-+  wire [8:0] rr_math_result = {carry24 ^ rr_math_sub, adder_full[23:16]};
-+  // The block ADDRESS path is separate from register arithmetic.
-+  // Its prior early boundary shortcut avoids a late 24-bit ALU -> address
-+  // mux path. All block ADD producers select A=+1/-1 and B=BC/DE/HL.
-+  wire [7:0] block_addr_step = rr_step_upper +
-+                            (alua_reg[`AA_M1] ? 8'hff : 8'h01);
-+  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
-+                            block_addr_step : rr_step_upper;
-+  wire [7:0] upper_arith_data = adder_full[23:16];
-   wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
-                        (page_reg == `FD_PAGE)) &&
-                        (inst_reg[7:6] == 2'b00) && (inst_reg[3:0] == 4'h9)) ||
-                      ((page_reg == `ED_PAGE) && (inst_reg[7:6] == 2'b01) &&
-                        (inst_reg[2:0] == 3'b010)));
-   wire rr_math_wr = data_long && (state_reg == `sIF1B) && !wait_st && rr_math_kind;
--  wire rr_math_carry = rr_math_result[8] ^ rr_math_sub;
--  wire rr_math_zero = !(|{rr_math_result[7:0], adder_out});
-+  wire rr_math_carry = carry24;
-+  wire rr_math_zero = !(|adder_full);
-   wire rr_math_overflow = ((rr_math_a[7] ^ rr_step_upper[7]) == rr_math_sub) &&
-                            (rr_math_a[7] ^ rr_math_result[7]);
+@@ -6243,6 +6243,12 @@
+   wire ld_iyu = !upper_ex_dehl && upper_dest_ce[4];
+   wire [7:0] upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;
+   wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;
++  // N3b: assemble the native writeback interface only. Keep the N2
++  // low ALUOUT, upper-source mux and both local exchange muxes intact.
++  // No new arithmetic, selection, clock enable, register, or state.
++  wire [23:0] data_bus24 = {upper_write_data, data_bus};
++  wire [23:0] de_write_data24 = {upper_de_data, de_reg_in};
++  wire [23:0] hl_write_data24 = {upper_hl_data, data_bus};
+   // SPL is written only in the SP register block below.
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+@@ -6250,14 +6256,14 @@
+       a_bc24_reg[23:16] <= 8'h00; a_de24_reg[23:16] <= 8'h00; a_hl24_reg[23:16] <= 8'h00;
+       ix24_reg[23:16] <= 8'h00; iy24_reg[23:16] <= 8'h00;
+     end else if (cpu_ce) begin
+-      if (ld_m_bcu) m_bc24_reg[23:16] <= upper_write_data;
+-      if (ld_a_bcu) a_bc24_reg[23:16] <= upper_write_data;
+-      if (ld_m_deu) m_de24_reg[23:16] <= upper_de_data;
+-      if (ld_a_deu) a_de24_reg[23:16] <= upper_de_data;
+-      if (ld_m_hlu) m_hl24_reg[23:16] <= upper_hl_data;
+-      if (ld_a_hlu) a_hl24_reg[23:16] <= upper_hl_data;
+-      if (ld_ixu) ix24_reg[23:16] <= upper_write_data;
+-      if (ld_iyu) iy24_reg[23:16] <= upper_write_data;
++      if (ld_m_bcu) m_bc24_reg[23:16] <= data_bus24[23:16];
++      if (ld_a_bcu) a_bc24_reg[23:16] <= data_bus24[23:16];
++      if (ld_m_deu) m_de24_reg[23:16] <= de_write_data24[23:16];
++      if (ld_a_deu) a_de24_reg[23:16] <= de_write_data24[23:16];
++      if (ld_m_hlu) m_hl24_reg[23:16] <= hl_write_data24[23:16];
++      if (ld_a_hlu) a_hl24_reg[23:16] <= hl_write_data24[23:16];
++      if (ld_ixu) ix24_reg[23:16] <= data_bus24[23:16];
++      if (ld_iyu) iy24_reg[23:16] <= data_bus24[23:16];
+     end
+   end
  
-@@ -6888,8 +6882,10 @@
-                      .alua_in(alua_in), .alub_in(alub_in), .aluop_reg(aluop_reg[`AOP_IDX:0]),
-                      .carry_bit(carry_bit) );
- 
--  alu_math ALUMATH ( .carry16(carry16), .adder_c(adder_c), .adder_hc(adder_hc), .adder_out(adder_out),
--                     .adder_ov(adder_ov), .alua_in(alua_in), .alub_in(alub_in),
-+  assign adder_out = adder_full[15:0];
-+  alu_math ALUMATH ( .carry16(carry16), .carry24(carry24), .adder_c(adder_c),
-+                     .adder_hc(adder_hc), .adder_out(adder_full), .adder_ov(adder_ov),
-+                     .alua_in(alua_full), .alub_in(alub_full),
-                      .aluop_reg(aluop_reg[`AOP_IDX:0]), .carry_bit(carry_bit),
-                      .carry_daa(carry_daa), .daa_op(daa_op), .word_op(word_op) );
- 
-@@ -7208,134 +7204,58 @@
- /** alu math module                                                   Rev 0.0  07/29/2011 **/
- /**                                                                                       **/
- /*******************************************************************************************/
--module alu_math (carry16, adder_c, adder_hc, adder_out, adder_ov, alua_in, alub_in, aluop_reg,
-+module alu_math (carry16, carry24, adder_c, adder_hc, adder_out, adder_ov, alua_in, alub_in, aluop_reg,
-                  carry_bit, carry_daa, daa_op, word_op);
- 
--  input         carry_bit;     /* carry flag                                               */
--  input         carry_daa;     /* carry for daa                                            */
--  input         daa_op;        /* daa operation                                            */
--  input         word_op;       /* word operation                                           */
--  input  [15:0] alua_in;       /* alu a input                                              */
--  input  [15:0] alub_in;       /* alu b input                                              */
--  input  [`AOP_IDX:0] aluop_reg;   /* alu operation control subset                         */
--  output        carry16;       /* raw 16-bit carry */
--  output        adder_c;       /* alu math carry result                                    */
--  output        adder_hc;      /* alu math half-carry result                               */
--  output        adder_ov;      /* alu math overflow result                                 */
--  output [15:0] adder_out;     /* alu math result                                          */
--
--  /*****************************************************************************************/
--  /*                                                                                       */
--  /* signal declarations                                                                   */
--  /*                                                                                       */
--  /*****************************************************************************************/
--  wire         adder_c;                                    /* alu math carry out           */
--  wire         adder_hc;                                   /* alu math half-carry out      */
--  wire  [15:8] bsign_ext;                                  /* alu b sign extend            */
--  wire  [15:0] adder_out;                                  /* alu math out                 */
--
--  reg          alu_cin;                                    /* alu math carry in            */
--  reg          adder_ov;                                   /* alu math overflow out        */
--  reg    [4:0] alu0_out;                                   /* alu math nibble 0            */
--  reg    [4:0] alu1_out;                                   /* alu math nibble 1            */
--  reg    [4:0] alu2_out;                                   /* alu math nibble 2            */
--  reg    [4:0] alu3_out;                                   /* alu math nibble 3            */
--
--  /*****************************************************************************************/
--  /*                                                                                       */
--  /* alu math carry input, sign extend                                                     */
--  /*                                                                                       */
--  /*****************************************************************************************/
--  always @ (aluop_reg or carry_bit) begin
--    casex (aluop_reg) //synopsys parallel_case
--      `AOP_ADC,
--      `AOP_BADC,
--      `AOP_SBC,
--      `AOP_BSBC: alu_cin = carry_bit;
--      default:   alu_cin = 1'b0;
--      endcase
--    end
--
--  assign bsign_ext = {alub_in[7],  alub_in[7],  alub_in[7],  alub_in[7],
--                      alub_in[7],  alub_in[7],  alub_in[7],  alub_in[7]};
--
--  /*****************************************************************************************/
--  /*                                                                                       */
--  /* alu math function unit                                                                */
--  /*                                                                                       */
--  /*****************************************************************************************/
--  always @ (aluop_reg or alua_in or alub_in or alu_cin) begin
--    casex (aluop_reg) //synopsys parallel_case
--      `AOP_SUB,
--      `AOP_BSUB,
--      `AOP_SBC,
--      `AOP_BSBC: alu0_out = alua_in[3:0] - alub_in[3:0] - alu_cin;
--      default:   alu0_out = alua_in[3:0] + alub_in[3:0] + alu_cin;
--      endcase
--    end
--
--  always @ (aluop_reg or alua_in or alub_in or alu0_out) begin
--    casex (aluop_reg) //synopsys parallel_case
--      `AOP_SUB,
--      `AOP_BSUB,
--      `AOP_SBC,
--      `AOP_BSBC: alu1_out = alua_in[7:4] - alub_in[7:4] - alu0_out[4];
--      default:   alu1_out = alua_in[7:4] + alub_in[7:4] + alu0_out[4];
--      endcase
--    end
--
--  always @ (aluop_reg or alua_in or alub_in or alu1_out or bsign_ext) begin
--    casex (aluop_reg) //synopsys parallel_case
--      `AOP_ADS:   alu2_out = alua_in[11:8] + bsign_ext[11:8] + alu1_out[4];
--      `AOP_SUB,
--      `AOP_BSUB,
--      `AOP_SBC,
--      `AOP_BSBC:  alu2_out = alua_in[11:8] - alub_in[11:8] - alu1_out[4];
--      default:    alu2_out = alua_in[11:8] + alub_in[11:8] + alu1_out[4];
--      endcase
--    end
--
--  always @ (aluop_reg or alua_in or alub_in or alu2_out or bsign_ext) begin
--    casex (aluop_reg) //synopsys parallel_case
--      `AOP_ADS:   alu3_out = alua_in[15:12] + bsign_ext[15:12] + alu2_out[4];
--      `AOP_SUB,
--      `AOP_BSUB,
--      `AOP_SBC,
--      `AOP_BSBC:  alu3_out = alua_in[15:12] - alub_in[15:12] - alu2_out[4];
--      default:    alu3_out = alua_in[15:12] + alub_in[15:12] + alu2_out[4];
--      endcase
--    end
--
--  assign adder_out = {alu3_out[3:0], alu2_out[3:0], alu1_out[3:0], alu0_out[3:0]};
--
--  /*****************************************************************************************/
--  /*                                                                                       */
--  /* alu math flag generation                                                              */
--  /*                                                                                       */
--  /*****************************************************************************************/
--  assign carry16 = alu3_out[4];
--  assign adder_c  = (word_op) ? alu3_out[4] :
--                    (daa_op)  ? carry_daa   : alu1_out[4];
--  assign adder_hc = (word_op) ? alu2_out[4] : alu0_out[4];
--
--  always @ (aluop_reg or alua_in or alub_in or alu3_out or alu1_out or bsign_ext) begin
--    casex (aluop_reg) //synopsys parallel_case
--      `AOP_ADC,
--      `AOP_ADD:  adder_ov = (!alu3_out[3] &&  alua_in[15] &&  alub_in[15]) || 
--                            ( alu3_out[3] && !alua_in[15] && !alub_in[15]); 
--      `AOP_BADC,
--      `AOP_BADD,
--      `AOP_BDEC: adder_ov = (!alu1_out[3] &&  alua_in[7]  &&  alub_in[7]) || 
--                            ( alu1_out[3] && !alua_in[7]  && !alub_in[7]); 
--      `AOP_SBC,
--      `AOP_SUB:  adder_ov = (!alu3_out[3] &&  alua_in[15] && !alub_in[15]) || 
--                            ( alu3_out[3] && !alua_in[15] &&  alub_in[15]); 
--      `AOP_BSBC,
--      `AOP_BSUB: adder_ov = (!alu1_out[3] &&  alua_in[7]  && !alub_in[7]) || 
--                            ( alu1_out[3] && !alua_in[7]  &&  alub_in[7]); 
--      default:   adder_ov = 1'b0;
--      endcase
--    end
-+  input         carry_bit, carry_daa, daa_op, word_op;
-+  input  [23:0] alua_in, alub_in;
-+  input  [`AOP_IDX:0] aluop_reg;
-+  output        carry16, carry24, adder_c, adder_hc, adder_ov;
-+  output [23:0] adder_out;
-+
-+  // N2: one inferred native carry chain, as in N0 ALU-B.
-+  // B is complemented for subtraction; invert carry-in and carry-out
-+  // to preserve Z80's borrow convention (including SBC).
-+  wire sub = (aluop_reg == `AOP_SUB) || (aluop_reg == `AOP_BSUB) ||
-+             (aluop_reg == `AOP_SBC) || (aluop_reg == `AOP_BSBC);
-+  wire use_c = (aluop_reg == `AOP_ADC) || (aluop_reg == `AOP_BADC) ||
-+               (aluop_reg == `AOP_SBC) || (aluop_reg == `AOP_BSBC);
-+  wire cin = (use_c && carry_bit) ^ sub;
-+  wire [23:0] b_ext = (aluop_reg == `AOP_ADS) ?
-+                    {{16{alub_in[7]}}, alub_in[7:0]} : alub_in;
-+  wire [23:0] bx = b_ext ^ {24{sub}};
-+  // The low dummy bit injects cin using ONE '+' rather than cascading
-+  // separate 24-bit additions. sum[25] is the final carry.
-+  wire [25:0] sum_ext = {1'b0, alua_in, 1'b1} + {1'b0, bx, cin};
-+  assign adder_out = sum_ext[24:1];
-+
-+  // Carry into bit k = result[k] XOR A[k] XOR B_effective[k].
-+  // These are logic taps on sum bits, not external chain-break ports.
-+  // Preserve low word/byte and nibble flag semantics of N1.
-+  wire c4  = adder_out[4]  ^ alua_in[4]  ^ bx[4]  ^ sub;
-+  wire c8  = adder_out[8]  ^ alua_in[8]  ^ bx[8]  ^ sub;
-+  wire c12 = adder_out[12] ^ alua_in[12] ^ bx[12] ^ sub;
-+  assign carry16 = adder_out[16] ^ alua_in[16] ^ bx[16] ^ sub;
-+  assign carry24 = sum_ext[25] ^ sub;
-+  assign adder_c = word_op ? carry16 : daa_op ? carry_daa : c8;
-+  assign adder_hc = word_op ? c12 : c4;
-+
-+  // Same opcode-dependent overflow behaviour and original operand signs
-+  // as the old ALUMATH. Native 24-bit S/Z/PV/C are selected in datapath.
-+  reg adder_ov;
-+  always @* begin
-+    case (aluop_reg)
-+      `AOP_ADC, `AOP_ADD:
-+          adder_ov = !(alua_in[15] ^ alub_in[15]) && (alua_in[15] ^ adder_out[15]);
-+      `AOP_BADC, `AOP_BADD, `AOP_BDEC:
-+          adder_ov = !(alua_in[7] ^ alub_in[7]) && (alua_in[7] ^ adder_out[7]);
-+      `AOP_SBC, `AOP_SUB:
-+          adder_ov = (alua_in[15] ^ alub_in[15]) && (alua_in[15] ^ adder_out[15]);
-+      `AOP_BSBC, `AOP_BSUB:
-+          adder_ov = (alua_in[7] ^ alub_in[7]) && (alua_in[7] ^ adder_out[7]);
-+      default: adder_ov = 1'b0;
-+    endcase
-+  end
- 
-   endmodule
+@@ -6535,25 +6541,25 @@
+       if (mb_read && !alt_af_reg) m_aa_reg <= mbase;
+       else if (ld_m_aa) m_aa_reg <= data_bus[15:8];
+       if (ld_m_ff) m_ff_reg <= ff_reg_in;
+-      if (ld_m_bb) m_bc24_reg[15:8] <= data_bus[15:8];
+-      if (ld_m_cc) m_bc24_reg[7:0] <= data_bus[7:0];
+-      if (ld_m_dd) m_de24_reg[15:8] <= de_reg_in[15:8];
+-      if (ld_m_ee) m_de24_reg[7:0] <= de_reg_in[7:0];
+-      if (ld_m_hh) m_hl24_reg[15:8] <= data_bus[15:8];
+-      if (ld_m_ll) m_hl24_reg[7:0] <= data_bus[7:0];
++      if (ld_m_bb) m_bc24_reg[15:8] <= data_bus24[15:8];
++      if (ld_m_cc) m_bc24_reg[7:0] <= data_bus24[7:0];
++      if (ld_m_dd) m_de24_reg[15:8] <= de_write_data24[15:8];
++      if (ld_m_ee) m_de24_reg[7:0] <= de_write_data24[7:0];
++      if (ld_m_hh) m_hl24_reg[15:8] <= hl_write_data24[15:8];
++      if (ld_m_ll) m_hl24_reg[7:0] <= hl_write_data24[7:0];
+       if (mb_read && alt_af_reg) a_aa_reg <= mbase;
+       else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
+       if (ld_a_ff) a_ff_reg <= ff_reg_in;
+-      if (ld_a_bb) a_bc24_reg[15:8] <= data_bus[15:8];
+-      if (ld_a_cc) a_bc24_reg[7:0] <= data_bus[7:0];
+-      if (ld_a_dd) a_de24_reg[15:8] <= de_reg_in[15:8];
+-      if (ld_a_ee) a_de24_reg[7:0] <= de_reg_in[7:0];
+-      if (ld_a_hh) a_hl24_reg[15:8] <= data_bus[15:8];
+-      if (ld_a_ll) a_hl24_reg[7:0] <= data_bus[7:0];
+-      if (ld_ixh)  ix24_reg[15:8] <= data_bus[15:8];
+-      if (ld_ixl)  ix24_reg[7:0]  <= data_bus[7:0];
+-      if (ld_iyh)  iy24_reg[15:8] <= data_bus[15:8];
+-      if (ld_iyl)  iy24_reg[7:0]  <= data_bus[7:0];
++      if (ld_a_bb) a_bc24_reg[15:8] <= data_bus24[15:8];
++      if (ld_a_cc) a_bc24_reg[7:0] <= data_bus24[7:0];
++      if (ld_a_dd) a_de24_reg[15:8] <= de_write_data24[15:8];
++      if (ld_a_ee) a_de24_reg[7:0] <= de_write_data24[7:0];
++      if (ld_a_hh) a_hl24_reg[15:8] <= hl_write_data24[15:8];
++      if (ld_a_ll) a_hl24_reg[7:0] <= hl_write_data24[7:0];
++      if (ld_ixh)  ix24_reg[15:8] <= data_bus24[15:8];
++      if (ld_ixl)  ix24_reg[7:0]  <= data_bus24[7:0];
++      if (ld_iyh)  iy24_reg[15:8] <= data_bus24[15:8];
++      if (ld_iyl)  iy24_reg[7:0]  <= data_bus24[7:0];
+       end
+     end
  
