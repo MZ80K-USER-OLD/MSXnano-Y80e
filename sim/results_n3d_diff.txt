@@ -1,0 +1,3 @@
+PASS native_N3c changes.diff exact applied source
+PASS native_N3b from_n3b.diff exact applied source
+PASS test COM/BAT/ASM are identical to N3b

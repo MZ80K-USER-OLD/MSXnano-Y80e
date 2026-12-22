@@ -174,7 +174,7 @@
             "Type": "verilog"
         },
         {
-            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/memory.v",
+            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/src/memory_adl.v",
             "Type": "verilog"
         },
         {
@@ -302,15 +302,19 @@
             "Type": "verilog"
         },
         {
-            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e/y80e_core.v",
+            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_core.v",
             "Type": "verilog"
         },
         {
-            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e/y80e_msx_wrapper.v",
+            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/adl_address_decoder.v",
             "Type": "verilog"
         },
         {
-            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top_normal.v",
+            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/Y80e_ADL/y80e_msx_wrapper.v",
+            "Type": "verilog"
+        },
+        {
+            "Path": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/top_normal_adl.v",
             "Type": "verilog"
         },
         {
@@ -503,7 +507,7 @@
         "src"
     ],
     "LoopLimit": 2000,
-    "ResultFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/impl/temp/rtl_parser.result",
+    "ResultFile": "D:/users/HeroineFactory/Documents/GIT/MSXnano_y80e/fpga/MSXNano_Y80e_ADL/impl/temp/rtl_parser.result",
     "Top": "top",
     "VerilogStd": "sysv",
     "VhdlStd": "vhdl_93"

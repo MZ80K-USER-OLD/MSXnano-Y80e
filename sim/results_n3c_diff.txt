@@ -1,0 +1,2 @@
+PASS N3b changes.diff: git apply --check and byte-identical applied N3c core
+PASS all test COM/BAT/ASM unchanged (recursive content comparison)

@@ -5923,10 +5923,14 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire  [15:0] adder_out;                                  /* math result                  */
   wire  [15:0] addr_alu8, addr_alu, addr_hl, addr_pc, addr_sp; /* address mux terms            */
   wire  [23:0] addr_reg_in;                                /* address register input       */
+  // N3d: declare before ALUOUT port binding (Gowin EX3638/EX1998).
+  wire   [7:0] index_addr_upper;
   wire [23:0] alua_full, alub_full;
   wire [15:0] alua_in = alua_full[15:0];
   wire [15:0] alub_in = alub_full[15:0];                           /* alu inputs                   */
-  wire  [15:0] data_bus;                                   /* alu output                   */
+  // N3c: ALUOUT drives the native bus; legacy consumers use the low word.
+  wire  [23:0] data_bus24;
+  wire  [15:0] data_bus = data_bus24[15:0];                /* alu output                   */
   wire  [15:0] de_reg_in;                                  /* register inputs              */
   wire  [15:0] af_reg_out, bc_reg_out;                     /* register outputs             */
   wire  [15:0] de_reg_out, hl_reg_out;
@@ -6200,11 +6204,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire upper_src_ex = stack_ex;
   wire upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;
   wire upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem);
-  wire [7:0] upper_write_data =
-      ({8{upper_src_arith}} & upper_arith_data) |
-      ({8{upper_src_lea}} & index_addr_upper) |
-      ({8{upper_src_ex}} & stack_ex_upper) |
-      ({8{upper_src_mem}} & data_in);
+  // ALUOUT performs the same upper-lane selection; retain this read alias.
+  wire [7:0] upper_write_data = data_bus24[23:16];
   // v050e12c: reuse the original 16-bit register-write selection.
   // A two-byte write selects the same register pair in the upper lane:
   // no independent opcode/page -> destination decode for arithmetic,
@@ -6243,10 +6244,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire ld_iyu = !upper_ex_dehl && upper_dest_ce[4];
   wire [7:0] upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;
   wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;
-  // N3b: assemble the native writeback interface only. Keep the N2
-  // low ALUOUT, upper-source mux and both local exchange muxes intact.
-  // No new arithmetic, selection, clock enable, register, or state.
-  wire [23:0] data_bus24 = {upper_write_data, data_bus};
+  // N3c: use the common ALUOUT bus and retain both local exchange muxes.
+  // No new clock enable, register, state, or address-selection logic.
   wire [23:0] de_write_data24 = {upper_de_data, de_reg_in};
   wire [23:0] hl_write_data24 = {upper_hl_data, data_bus};
   // SPL is written only in the SP register block below.
@@ -6898,10 +6897,14 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   alu_shft ALUSHFT ( .shft_c(shft_c), .shft_out(shft_out), .alub_in(alub_in[7:0]),
                      .aluop_reg(aluop_reg[`AOP_IDX:0]), .carry_bit(carry_bit) );
   wire [15:0] mult_out = alub_in[15:8] * alub_in[7:0];
-  aluout   ALUOUT  ( .cry_nxt(cry_nxt), .data_bus(data_bus), .hcar_nxt(hcar_nxt),
+  aluout   ALUOUT  ( .cry_nxt(cry_nxt), .data_bus(data_bus24), .hcar_nxt(hcar_nxt),
                      .one_nxt(one_nxt), .par_nxt(par_nxt), .sign_nxt(sign_nxt),
                      .zero_nxt(zero_nxt), .adder_c(adder_c), .adder_hc(adder_hc),
-                     .adder_out(adder_out), .hi_byte(hi_byte), .logic_c(logic_c),
+                     .adder_out(adder_full),
+                     .upper_src_arith(upper_src_arith), .upper_src_lea(upper_src_lea),
+                     .upper_src_ex(upper_src_ex), .upper_src_mem(upper_src_mem),
+                     .lea_upper(index_addr_upper), .ex_upper(stack_ex_upper), .mem_upper(data_in),
+                     .hi_byte(hi_byte), .logic_c(logic_c),
                      .logic_hc(logic_hc), .logic_out(logic_out), .shft_c(shft_c),
                      .shft_out(shft_out), .mult_out(mult_out), .unit_sel(aluop_reg[7:6]), .word_op(word_op) );
 
@@ -7031,8 +7034,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire [7:0] index_upper = alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16];
   wire [7:0] index_adjusted = index_upper +
                               (addb_in[7] ? 8'hff : 8'h01);
-  wire [7:0] index_addr_upper = (addr_disp_sum[16] ^ addb_in[7]) ?
-                                index_adjusted : index_upper;
+  assign index_addr_upper = (addr_disp_sum[16] ^ addb_in[7]) ?
+                            index_adjusted : index_upper;
   // First two bytes use the existing ADR2 and RD1B/WR1B address ALU.
   // The third launches at RD2B/WR2B while preserving the original PC path.
   // Only long data operations carry across 64 KiB.
@@ -7575,7 +7578,11 @@ module alubmux (addb_in, alub_in, alub_reg, af_reg_out, bc_reg_out, de_reg_out, 
 module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt, adder_c,
                adder_hc, adder_out, hi_byte, logic_c, logic_hc, logic_out, shft_c, shft_out,
                mult_out,
-               unit_sel, word_op);
+               unit_sel, word_op, upper_src_arith, upper_src_lea, upper_src_ex, upper_src_mem,
+               lea_upper, ex_upper, mem_upper);
+
+  input         upper_src_arith, upper_src_lea, upper_src_ex, upper_src_mem;
+  input   [7:0] lea_upper, ex_upper, mem_upper;
 
   input         adder_c;       /* math carry result                                        */
   input         adder_hc;      /* math half-carry result                                   */
@@ -7586,7 +7593,7 @@ module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt
   input         word_op;       /* word operation                                           */
   input   [1:0] unit_sel;      /* alu function unit select                                 */
   input   [7:0] shft_out;      /* shift unit result                                        */
-  input  [15:0] adder_out;     /* math unit result                                         */
+  input  [23:0] adder_out;     /* native math unit result                                  */
   input  [15:0] logic_out;     /* logic unit result                                        */
   input  [15:0] mult_out;      /* multiplier unit result                                   */
   output        cry_nxt;       /* carry flag next                                          */
@@ -7595,7 +7602,7 @@ module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt
   output        par_nxt;       /* parity flag next                                         */
   output        sign_nxt;      /* sign flag next                                           */
   output        zero_nxt;      /* zero flag next                                           */
-  output [15:0] data_bus;      /* datapath data bus                                        */
+  output [23:0] data_bus;      /* native datapath data bus                                 */
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -7603,7 +7610,7 @@ module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt
   /*                                                                                       */
   /*****************************************************************************************/
   wire        one_nxt, par_nxt, sign_nxt, zero_nxt;
-  wire [15:0] data_bus;
+  wire [23:0] data_bus;
 
   reg         cry_nxt, hcar_nxt;
   reg  [15:0] alu_result;
@@ -7615,7 +7622,7 @@ module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt
   /*****************************************************************************************/
   always @ (unit_sel or adder_out or logic_out or shft_out or mult_out) begin
     casex (unit_sel)
-      2'b01:   alu_result = adder_out;
+      2'b01:   alu_result = adder_out[15:0];
       2'b10:   alu_result = {8'h00, shft_out};
       2'b11:   alu_result = mult_out;
       default: alu_result = logic_out;
@@ -7653,7 +7660,17 @@ module aluout (cry_nxt, data_bus, hcar_nxt, one_nxt, par_nxt, sign_nxt, zero_nxt
   /* alu output left shift                                                                 */
   /*                                                                                       */
   /*****************************************************************************************/
-  assign data_bus = (hi_byte) ? {alu_result[7:0], alu_result[7:0]} : alu_result[15:0];
+  assign data_bus[15:0] = (hi_byte) ? {alu_result[7:0], alu_result[7:0]} : alu_result[15:0];
+
+  // N3c: upper byte is independent of unit_sel and hi_byte. Preserve
+  // the N3b raw arithmetic and third-byte LEA/EX/memory source equations.
+  // Do not substitute alu_result[23:16] or widen the byte-logic unit:
+  // the low-word ALU function can differ during an upper-byte transfer.
+  assign data_bus[23:16] =
+      ({8{upper_src_arith}} & adder_out[23:16]) |
+      ({8{upper_src_lea}} & lea_upper) |
+      ({8{upper_src_ex}} & ex_upper) |
+      ({8{upper_src_mem}} & mem_upper);
 
   endmodule
 
