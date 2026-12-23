@@ -32,7 +32,8 @@ module tb_control_n4a;
     .nflg_ctl(a_nflg_ctl),
     .cflg_en(a_cflg_en),
     .tflg_ctl(a_tflg_ctl),
-    .opcode_pair(pair)
+    .opcode_pair(pair),
+    .opcode_prefix({(inst==8'hfd),(inst==8'hed),(inst==8'hdd),(inst==8'hcb)})
   );
   control_n3d_ref reference (
     .inst_reg(inst),

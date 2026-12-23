@@ -1,0 +1,4 @@
+PASS git apply --check and apply to N4a, exact N4b source match
+PASS tests directory byte-for-byte identical to N4a
+846d48b96f17605dbc95a66926bb41b3e6b62b08872739b0c527a7a2102f03dc  native_N4a/fpga/Y80e_ADL/y80e_core.v
+968491578490242c0faad14af0888078bd42a7a67c96842e835b53ee914dfeb9  native_N4b/fpga/Y80e_ADL/y80e_core.v

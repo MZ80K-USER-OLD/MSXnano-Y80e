@@ -1,0 +1,9 @@
+Named index_adjusted ALU cells: 7
+Low-word final carry: addr_disp_sum_0[16] local primitive input uses: 7
+PASS: no index_addr_upper warnings; seven named ALU cells and live displacement carry
+Focused gate only; hardware and full timing tests are still required.
+Undeclared symbol 'state_nxt', assumed default net type 'wire'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":8047)
+Undeclared symbol 'tran_sel', assumed default net type 'wire'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":8053)
+WARN  (EX3638) : 'state_nxt' is already implicitly declared on line 8047("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":8059)
+WARN  (EX3638) : 'tran_sel' is already implicitly declared on line 8053("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":8061)
+FAIL targeted synthesis warning

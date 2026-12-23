@@ -464,6 +464,12 @@ module tb_com;
        (4'b0001 << dut.DATAPATH.inst_reg[3:2]),
        (4'b0001 << dut.DATAPATH.inst_reg[1:0])})
      $fatal(1,"N4a opcode predecode mismatch");
+   if (dut.DATAPATH.opcode_prefix !== {
+       (dut.DATAPATH.inst_reg == 8'hfd),
+       (dut.DATAPATH.inst_reg == 8'hed),
+       (dut.DATAPATH.inst_reg == 8'hdd),
+       (dut.DATAPATH.inst_reg == 8'hcb)})
+     $fatal(1,"N4b prefix predecode mismatch");
  end
  // N3c: compare upper output to the N3b external mux, not merely the alias.
  always @(posedge clkc) if(resetb && cpu_ce) begin

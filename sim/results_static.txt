@@ -1,3 +1,9 @@
+wait sample: 49 labels
+next state control: 530 labels
+transaction type control: 282 labels
+PASS 861 case labels, 351 unique; 1199616 exhaustive match comparisons
+PASS DEC1 page select, DEC2 index-CB page select and ld_page guard; 4096 page/opcode vectors
+PASS N4a exact source recovered, unchanged ADL width latch, prefix lifetime and CE/WAIT conditions
 PASS 1199 converted labels, 346 unique, 1417216 exhaustive page/opcode match comparisons
 PASS shared ADL step/math/pair qualifications across all 256 opcodes
 PASS exact N3d full source recovered including state ordering, original flags and prefix sequencing

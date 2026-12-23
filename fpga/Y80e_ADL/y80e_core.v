@@ -561,10 +561,11 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
                 page_sel, pc_sel, pflg_ctl, rd_frst, rd_nxt, reti_nxt, rreg_en, sflg_en, state_nxt,
                 tflg_ctl, tran_sel, wr_addr, wr_frst, zflg_en, carry_bit, dmar_reg, inst_reg,
                 intr_reg, page_reg, par_bit, sign_bit, state_reg, tflg_reg, vector_int,
-                xhlt_reg, zero_bit, int_req, opcode_pair);
+                xhlt_reg, zero_bit, int_req, opcode_pair, opcode_prefix);
 
   // N4a: 4 registered one-hot 2-bit opcode fields.
   input  [15:0] opcode_pair;
+  input   [3:0] opcode_prefix; // N4b raw CB/DD/ED/FD one-hot
   input         carry_bit;     /* carry flag                                               */
   input         dmar_reg;      /* latched dma request                                      */
   input         intr_reg;      /* latched interrupt request                                */
@@ -820,65 +821,65 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
   /* wait sample                                                                           */
   /*                                                                                       */
   /*****************************************************************************************/
-  always @ (inst_reg or page_reg or state_reg or carry_bit or par_bit or
+  always @ (opcode_prefix or opcode_pair or inst_reg or page_reg or state_reg or carry_bit or par_bit or
             sign_bit or zero_bit) begin
     casex (state_reg) //synopsys parallel_case
       `DEC1: begin
-        casex (inst_reg) //synopsys parallel_case
-          8'b00000010,
-          8'b00001010,
-          8'b00010010,
-          8'b00011010,
-          8'b00110100,
-          8'b00110101,
-          8'b011100xx,
-          8'b0111010x,
-          8'b01110111,
-          8'b010xx110,
-          8'b0110x110,
-          8'b01111110,
-          8'b10000110,
-          8'b10001110,
-          8'b10010110,
-          8'b10011110,
-          8'b10100110,
-          8'b10101110,
-          8'b10110110,
-          8'b10111110,
-          8'b11001001,
-          8'b11100011,
-          8'b11xx0001,
-          8'b11xx0101,
-          8'b11xxx111,
-          8'b01110110,
-          8'b11101001:      ld_wait = 1'b0;
-          8'b11000000:      ld_wait =   zero_bit;
-          8'b11001000:      ld_wait =  !zero_bit;
-          8'b11010000:      ld_wait =  carry_bit;
-          8'b11011000:      ld_wait = !carry_bit;
-          8'b11100000:      ld_wait =    par_bit;
-          8'b11101000:      ld_wait =   !par_bit;
-          8'b11110000:      ld_wait =   sign_bit;
-          8'b11111000:      ld_wait =  !sign_bit;
+        casex ({inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          28'bxxxxxxxxxxx1xxx1xxx1x1xxxxxx,
+          28'bxxxxxxxxxxx1xxx1x1xxx1xxxxxx,
+          28'bxxxxxxxxxxx1xx1xxxx1x1xxxxxx,
+          28'bxxxxxxxxxxx1xx1xx1xxx1xxxxxx,
+          28'bxxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          28'bxxxxxxxxxxx11xxxxx1xxx1xxxxx,
+          28'bxxxxxxxxxx1x1xxxxxx1xxxxxxxx,
+          28'bxxxxxx0xxx1x1xxxxx1xxxxxxxxx,
+          28'bxxxxxxxxxx1x1xxxxx1x1xxxxxxx,
+          28'bxx0xx1xxxx1xxxxxxxxxx1xxxxxx,
+          28'bxxxxx1xxxx1xx1xxxxxxx1xxxxxx,
+          28'bxxxxxxxxxx1x1xxx1xxxx1xxxxxx,
+          28'bxxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          28'bxxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          28'bxxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          28'bxxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          28'bxxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          28'bxxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          28'bxxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          28'bxxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          28'bxxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          28'bxxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          28'bxxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          28'bxxxxxxxx1xxxxxxxxx1xxx1xxxxx,
+          28'bxxxxx1xx1xxxxxxxxxxx1xxxxxxx,
+          28'bxxxxxxxxxx1x1xxxxx1xx1xxxxxx,
+          28'bxxxxxxxx1xxxx1xxx1xxxx1xxxxx:      ld_wait = 1'b0;
+          28'bxxxxxxxx1xxxxxx1xxx1xxx1xxxx:      ld_wait =   zero_bit;
+          28'bxxxxxxxx1xxxxxx1x1xxxxx1xxxx:      ld_wait =  !zero_bit;
+          28'bxxxxxxxx1xxxxx1xxxx1xxx1xxxx:      ld_wait =  carry_bit;
+          28'bxxxxxxxx1xxxxx1xx1xxxxx1xxxx:      ld_wait = !carry_bit;
+          28'bxxxxxxxx1xxxx1xxxxx1xxx1xxxx:      ld_wait =    par_bit;
+          28'bxxxxxxxx1xxxx1xxx1xxxxx1xxxx:      ld_wait =   !par_bit;
+          28'bxxxxxxxx1xxx1xxxxxx1xxx1xxxx:      ld_wait =   sign_bit;
+          28'bxxxxxxxx1xxx1xxxx1xxxxx1xxxx:      ld_wait =  !sign_bit;
           default:          ld_wait = 1'b1;
           endcase
         end
       `DEC2: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b0010xxxxx110,
-          12'b010x11100001,
-          12'b010x11100011,
-          12'b010x11100101,
-          12'b1xxx00xxx11x, //ld (hl),rr; ld (hl),ii; ld rr,(hl); ld ii,(hl)
-          12'b1xxx0100x101,
-          12'b1xxx0110x111,
-          12'b1xxx01xxx00x,
-          12'b1xxx01110110, //slp
-          12'b1xxx100xx01x, //indm,indmr,inim,inimr, otdm,otdmr,otim,otimr
-          12'b1xxx101xx0xx,
-          12'b1xxx10xxx100, //ind2,ind2r,ini2,ini2r, outd2,otd2r,outi2,oti2r
-          12'b1xxx1100x01x, //indrx,inirx, otdrx,otirx
-          12'b010x11101001: ld_wait = 1'b0;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0010xxxxx1xxxxxxxxxxxxxxx1xxxxxx,
+          32'b010xxxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b010xxxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b010xxxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxx11xxxx1xxxxxxxxxxxxxxxx, //ld (hl),rr; ld (hl),ii; ld rr,(hl); ld ii,(hl)
+          32'b1xxxxxxxx1xxxx1xxxx1xxxxxx1xxxxx,
+          32'b1xxxxxxxx1xxxx1xx1xxxxxx1xxxxxxx,
+          32'b1xxxxxxxx00xxx1xxxxxxxxxxxxxxxxx,
+          32'b1xxxxxxxxxxxxx1x1xxxxx1xx1xxxxxx, //slp
+          32'b1xxxxx0xx01xx1xxxxxxxxxxxxxxxxxx, //indm,indmr,inim,inimr, otdm,otdmr,otim,otimr
+          32'b1xxxxx1xx0xxx1xxxxxxxxxxxxxxxxxx,
+          32'b1xxxxxxxx1xxx1xxxxxxxxxxxxx1xxxx, //ind2,ind2r,ini2,ini2r, outd2,otd2r,outi2,oti2r
+          32'b1xxxxxxxx01x1xxxxxx1xxxxxxxxxxxx, //indrx,inirx, otdrx,otirx
+          32'b010xxxxxxxxx1xxxx1xxx1xxxx1xxxxx: ld_wait = 1'b0;
           default:          ld_wait = 1'b1;
           endcase
         end
@@ -908,21 +909,21 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       endcase
     end
 
-  always @ (inst_reg or page_reg or state_reg) begin
+  always @ (opcode_prefix or page_reg or state_reg) begin
     casex (state_reg)
       `DEC1: begin
-        case (inst_reg)
-          8'b11001011:      page_sel = `CB_PAGE;
-          8'b11011101:      page_sel = `DD_PAGE;
-          8'b11101101:      page_sel = `ED_PAGE;
-          8'b11111101:      page_sel = `FD_PAGE;
+        case (opcode_prefix)
+          4'b0001:          page_sel = `CB_PAGE;
+          4'b0010:          page_sel = `DD_PAGE;
+          4'b0100:          page_sel = `ED_PAGE;
+          4'b1000:          page_sel = `FD_PAGE;
           default:          page_sel = `MAIN_PG;
           endcase
         end
       `DEC2: begin
-        casex ({page_reg, inst_reg})
-          12'bx10011001011: page_sel = `DDCB_PG;
-          12'bx10111001011: page_sel = `FDCB_PG;
+        casex ({page_reg, opcode_prefix})
+          8'bx100xxx1:     page_sel = `DDCB_PG;
+          8'bx101xxx1:     page_sel = `FDCB_PG;
           default:          page_sel = `MAIN_PG;
           endcase
         end
@@ -932,12 +933,12 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       endcase
     end
 
-  always @ (inst_reg or page_reg or state_reg) begin
+  always @ (opcode_prefix or page_reg or state_reg) begin
     casex (state_reg) //synopsys parallel_case
       `DEC1:                ld_page = 1'b1;
       `DEC2: begin
-        casex ({page_reg, inst_reg})
-          12'bx10x11001011: ld_page = 1'b1;
+        casex ({page_reg, opcode_prefix})
+          8'bx10xxxx1:      ld_page = 1'b1;
           default:          ld_page = 1'b0;
           endcase
         end
@@ -952,290 +953,290 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
   /*  next state control                                                                   */
   /*                                                                                       */
   /*****************************************************************************************/
-  always @ (inst_reg or page_reg or state_reg or carry_bit or dmar_reg or intr_reg or
-            par_bit or sign_bit or tflg_reg or vector_int or xhlt_reg or zero_bit) begin
+  always @ (opcode_prefix or opcode_pair or inst_reg or page_reg or state_reg or carry_bit or dmar_reg or intr_reg or
+            par_bit or sign_bit or tflg_reg or vector_int or xhlt_reg or zero_bit or int_req) begin
     casex (state_reg) //synopsys parallel_case
       `DEC1: begin
-        casex (inst_reg) //synopsys parallel_case
-          8'b00000010,
-          8'b00001010,
-          8'b00010010,
-          8'b00011010,
-          8'b00110100,
-          8'b00110101,
-          8'b011100xx,
-          8'b0111010x,
-          8'b01110111,
-          8'b010xx110,
-          8'b0110x110,
-          8'b01111110,
-          8'b10000110,
-          8'b10001110,
-          8'b10010110,
-          8'b10011110,
-          8'b10100110,
-          8'b10101110,
-          8'b10110110,
-          8'b10111110,
-          8'b11001001,
-          8'b11100011,
-          8'b11xx0001,
-          8'b11xx0101,
-          8'b11xxx111:      state_nxt = `sADR2;
-          8'b11000000:      state_nxt = ( !zero_bit) ? `sADR2 : `sIF1B;
-          8'b11001000:      state_nxt = (  zero_bit) ? `sADR2 : `sIF1B;
-          8'b11010000:      state_nxt = (!carry_bit) ? `sADR2 : `sIF1B;
-          8'b11011000:      state_nxt = ( carry_bit) ? `sADR2 : `sIF1B;
-          8'b11100000:      state_nxt = (  !par_bit) ? `sADR2 : `sIF1B;
-          8'b11101000:      state_nxt = (   par_bit) ? `sADR2 : `sIF1B;
-          8'b11110000:      state_nxt = ( !sign_bit) ? `sADR2 : `sIF1B;
-          8'b11111000:      state_nxt = (  sign_bit) ? `sADR2 : `sIF1B;
-          8'b11001011,
-          8'b11011101,
-          8'b11101101,
-          8'b11111101:      state_nxt = `sIF2B;
-          8'b00010000,
-          8'b00011000,
-          8'b00100010,
-          8'b00101010,
-          8'b00110010,
-          8'b00111010,
-          8'b001xx000,
-          8'b00xx0001,
-          8'b00xxx110,
-          8'b11000011,
-          8'b11000110,
-          8'b11001101,
-          8'b11001110,
-          8'b11010011,
-          8'b11010110,
-          8'b11011011,
-          8'b11011110,
-          8'b11100110,
-          8'b11101110,
-          8'b11110110,
-          8'b11111110,
-          8'b11xxx010,
-          8'b11xxx100:      state_nxt = `sOF1B;
-          8'b01110110,
-          8'b11101001:      state_nxt = `sPCO;
+        casex ({inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          28'bxxxxxxxxxxx1xxx1xxx1x1xxxxxx,
+          28'bxxxxxxxxxxx1xxx1x1xxx1xxxxxx,
+          28'bxxxxxxxxxxx1xx1xxxx1x1xxxxxx,
+          28'bxxxxxxxxxxx1xx1xx1xxx1xxxxxx,
+          28'bxxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          28'bxxxxxxxxxxx11xxxxx1xxx1xxxxx,
+          28'bxxxxxxxxxx1x1xxxxxx1xxxxxxxx,
+          28'bxxxxxx0xxx1x1xxxxx1xxxxxxxxx,
+          28'bxxxxxxxxxx1x1xxxxx1x1xxxxxxx,
+          28'bxx0xx1xxxx1xxxxxxxxxx1xxxxxx,
+          28'bxxxxx1xxxx1xx1xxxxxxx1xxxxxx,
+          28'bxxxxxxxxxx1x1xxx1xxxx1xxxxxx,
+          28'bxxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          28'bxxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          28'bxxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          28'bxxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          28'bxxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          28'bxxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          28'bxxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          28'bxxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          28'bxxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          28'bxxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          28'bxxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          28'bxxxxxxxx1xxxxxxxxx1xxx1xxxxx,
+          28'bxxxxx1xx1xxxxxxxxxxx1xxxxxxx:      state_nxt = `sADR2;
+          28'bxxxxxxxx1xxxxxx1xxx1xxx1xxxx:      state_nxt = ( !zero_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxxxxx1x1xxxxx1xxxx:      state_nxt = (  zero_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxxxx1xxxx1xxx1xxxx:      state_nxt = (!carry_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxxxx1xx1xxxxx1xxxx:      state_nxt = ( carry_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxxx1xxxxx1xxx1xxxx:      state_nxt = (  !par_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxxx1xxx1xxxxx1xxxx:      state_nxt = (   par_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxx1xxxxxx1xxx1xxxx:      state_nxt = ( !sign_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxx1xxx1xxxx1xxxxx1xxxx:      state_nxt = (  sign_bit) ? `sADR2 : `sIF1B;
+          28'bxxxxxxxxxxxxxxxxxxxxxxxxxxx1,
+          28'bxxxxxxxxxxxxxxxxxxxxxxxxxx1x,
+          28'bxxxxxxxxxxxxxxxxxxxxxxxxx1xx,
+          28'bxxxxxxxxxxxxxxxxxxxxxxxx1xxx:      state_nxt = `sIF2B;
+          28'bxxxxxxxxxxx1xx1xxxx1xxx1xxxx,
+          28'bxxxxxxxxxxx1xx1xx1xxxxx1xxxx,
+          28'bxxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          28'bxxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          28'bxxxxxxxxxxx11xxxxxx1x1xxxxxx,
+          28'bxxxxxxxxxxx11xxxx1xxx1xxxxxx,
+          28'bxx1xx0xxxxx1xxxxxxxxxxx1xxxx,
+          28'bxxxxxxxxxxx1xxxxxxx1xx1xxxxx,
+          28'bxxxxx1xxxxx1xxxxxxxxx1xxxxxx,
+          28'bxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          28'bxxxxxxxx1xxxxxx1xx1xx1xxxxxx,
+          28'bxxxxxxxx1xxxxxx11xxxxx1xxxxx,
+          28'bxxxxxxxx1xxxxxx11xxxx1xxxxxx,
+          28'bxxxxxxxx1xxxxx1xxxx11xxxxxxx,
+          28'bxxxxxxxx1xxxxx1xxx1xx1xxxxxx,
+          28'bxxxxxxxx1xxxxx1xx1xx1xxxxxxx,
+          28'bxxxxxxxx1xxxxx1x1xxxx1xxxxxx,
+          28'bxxxxxxxx1xxxx1xxxx1xx1xxxxxx,
+          28'bxxxxxxxx1xxxx1xx1xxxx1xxxxxx,
+          28'bxxxxxxxx1xxx1xxxxx1xx1xxxxxx,
+          28'bxxxxxxxx1xxx1xxx1xxxx1xxxxxx,
+          28'bxxxxx0xx1xxxxxxxxxxxx1xxxxxx,
+          28'bxxxxx1xx1xxxxxxxxxxxxxx1xxxx:      state_nxt = `sOF1B;
+          28'bxxxxxxxxxx1x1xxxxx1xx1xxxxxx,
+          28'bxxxxxxxx1xxxx1xxx1xxxx1xxxxx:      state_nxt = `sPCO;
           default:          state_nxt = `sIF1B;
           endcase
         end
       `IF2B:                state_nxt = `sDEC2;
       `DEC2: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b0010xxxxx110, // CB (HL): memory operand (disjoint from register cases)
-          12'b010011100001,
-          12'b010011100011,
-          12'b010011100101,
-          12'b010111100001,
-          12'b010111100011,
-          12'b010111100101,
-          12'b1xxx00110100,
-          12'b1xxx00110110,
-          12'b1xxx00110111,
-          12'b1xxx00111110,
-          12'b1xxx00111111,
-          12'b1xxx00xx0111,
-          12'b1xxx00xx1111,
-          12'b1xxx01000101,
-          12'b1xxx01001101,
-          12'b1xxx01100111,
-          12'b1xxx01101111,
-          12'b1xxx01xxx000,
-          12'b1xxx01xxx001,
-          12'b1xxx10000010,
-          12'b1xxx10000011,
-          12'b1xxx10000100,
-          12'b1xxx10001010,
-          12'b1xxx10001011,
-          12'b1xxx10001100,
-          12'b1xxx10010010,
-          12'b1xxx10010011,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011011,
-          12'b1xxx10011100,
-          12'b1xxx10100000,
-          12'b1xxx10100001,
-          12'b1xxx10100010,
-          12'b1xxx10100011,
-          12'b1xxx10100100,
-          12'b1xxx10101000,
-          12'b1xxx10101001,
-          12'b1xxx10101010,
-          12'b1xxx10101011,
-          12'b1xxx10101100,
-          12'b1xxx10110000,
-          12'b1xxx10110001,
-          12'b1xxx10110010,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111001,
-          12'b1xxx10111010,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000010,
-          12'b1xxx11000011,
-          12'b1xxx11001010,
-          12'b1xxx11001011: state_nxt = `sADR2;
-          12'b0010xxxxx0xx,
-          12'b0010xxxxx10x,
-          12'b0010xxxxx111, // CB register operand: exclude 110 (HL)
-          12'b010000100011,
-          12'b010000100100,
-          12'b010000100101,
-          12'b010000101011,
-          12'b010000101100,
-          12'b010000101101,
-          12'b010000xx1001,
-          12'b01000110x0xx,12'b01000110x10x,12'b01000110x111,
-          12'b0100010xx10x,12'b01000110x10x,12'b01000111110x,
-          12'b010010000100,
-          12'b010010000101,
-          12'b010010001100,
-          12'b010010001101,
-          12'b010010010100,
-          12'b010010010101,
-          12'b010010011100,
-          12'b010010011101,
-          12'b010010100100,
-          12'b010010100101,
-          12'b010010101100,
-          12'b010010101101,
-          12'b010010110100,
-          12'b010010110101,
-          12'b010010111100,
-          12'b010010111101,
-          12'b010011111001,
-          12'b010100100011,
-          12'b010100100100,
-          12'b010100100101,
-          12'b010100101011,
-          12'b010100101100,
-          12'b010100101101,
-          12'b010100xx1001,
-          12'b01010110x0xx,12'b01010110x10x,12'b01010110x111,
-          12'b0101010xx10x,12'b01010110x10x,12'b01010111110x,
-          12'b010110000100,
-          12'b010110000101,
-          12'b010110001100,
-          12'b010110001101,
-          12'b010110010100,
-          12'b010110010101,
-          12'b010110011100,
-          12'b010110011101,
-          12'b010110100100,
-          12'b010110100101,
-          12'b010110101100,
-          12'b010110101101,
-          12'b010110110100,
-          12'b010110110101,
-          12'b010110111100,
-          12'b010110111101,
-          12'b010111111001,
-          12'b1xxx00xxx100,
-          12'b1xxx01000100,
-          12'b1xxx01000110,
-          12'b1xxx01000111,
-          12'b1xxx01001111,
-          12'b1xxx01010110,
-          12'b1xxx01010111,
-          12'b1xxx01011110,
-          12'b1xxx01011111,
-          12'b1xxx01xx1100,
-          12'b1xxx01xx0010,
-          12'b1xxx01101101, // LD MB,A (or NOP in Z80 mode)
-          12'b1xxx01101110, // LD A,MB (or NOP in Z80 mode)
-          12'b100001111101, // STMIX
-          12'b100001111110, // RSMIX
-          12'b1xxx01xx1010: state_nxt = `sIF1B;
-          12'b010011101001,
-          12'b010111101001,
-          12'b1xxx01110110: state_nxt = `sPCO;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0010xxxxx1xxxxxxxxxxxxxxx1xxxxxx, // CB (HL): memory operand (disjoint from register cases)
+          32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xx1xxx1xxxxxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: state_nxt = `sADR2;
+          32'b0010xxxxx0xxxxxxxxxxxxxxxxxxxxxx,
+          32'b0010xxxxx10xxxxxxxxxxxxxxxxxxxxx,
+          32'b0010xxxxx1xxxxxxxxxxxxxx1xxxxxxx, // CB register operand: exclude 110 (HL)
+          32'b0100xxxxxxxxxxx1x1xxxxx11xxxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxx1xxxx1xxxx,
+          32'b0100xxxxxxxxxxx1x1xxxx1xxx1xxxxx,
+          32'b0100xxxxxxxxxxx1x1xxx1xx1xxxxxxx,
+          32'b0100xxxxxxxxxxx1x1xx1xxxxxx1xxxx,
+          32'b0100xxxxxxxxxxx1x1xx1xxxxx1xxxxx,
+          32'b0100xxxxxxxxxxx1xxxxx1xxxx1xxxxx,
+          32'b0100xxxxx0xxxx1xx1xxxxxxxxxxxxxx,32'b0100xxxxx10xxx1xx1xxxxxxxxxxxxxx,32'b0100xxxxx1xxxx1xx1xxxxxx1xxxxxxx,
+          32'b0100xx0xx10xxx1xxxxxxxxxxxxxxxxx,32'b0100xxxxx10xxx1xx1xxxxxxxxxxxxxx,32'b0100xxxxxx0xxx1x1xxx1xxxxxxxxxxx,
+          32'b0100xxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b0100xxxxxxxxx1xxxxx1xx1xxx1xxxxx,
+          32'b0100xxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b0100xxxxxxxxx1xxxxx11xxxxx1xxxxx,
+          32'b0100xxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b0100xxxxxxxxx1xxxx1xxx1xxx1xxxxx,
+          32'b0100xxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b0100xxxxxxxxx1xxxx1x1xxxxx1xxxxx,
+          32'b0100xxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b0100xxxxxxxxx1xxx1xxxx1xxx1xxxxx,
+          32'b0100xxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b0100xxxxxxxxx1xxx1xx1xxxxx1xxxxx,
+          32'b0100xxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b0100xxxxxxxxx1xx1xxxxx1xxx1xxxxx,
+          32'b0100xxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b0100xxxxxxxxx1xx1xxx1xxxxx1xxxxx,
+          32'b0100xxxxxxxx1xxx1xxxx1xxxx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx11xxxxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxx1xxxx1xxxx,
+          32'b0101xxxxxxxxxxx1x1xxxx1xxx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxx1xx1xxxxxxx,
+          32'b0101xxxxxxxxxxx1x1xx1xxxxxx1xxxx,
+          32'b0101xxxxxxxxxxx1x1xx1xxxxx1xxxxx,
+          32'b0101xxxxxxxxxxx1xxxxx1xxxx1xxxxx,
+          32'b0101xxxxx0xxxx1xx1xxxxxxxxxxxxxx,32'b0101xxxxx10xxx1xx1xxxxxxxxxxxxxx,32'b0101xxxxx1xxxx1xx1xxxxxx1xxxxxxx,
+          32'b0101xx0xx10xxx1xxxxxxxxxxxxxxxxx,32'b0101xxxxx10xxx1xx1xxxxxxxxxxxxxx,32'b0101xxxxxx0xxx1x1xxx1xxxxxxxxxxx,
+          32'b0101xxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b0101xxxxxxxxx1xxxxx1xx1xxx1xxxxx,
+          32'b0101xxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b0101xxxxxxxxx1xxxxx11xxxxx1xxxxx,
+          32'b0101xxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b0101xxxxxxxxx1xxxx1xxx1xxx1xxxxx,
+          32'b0101xxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b0101xxxxxxxxx1xxxx1x1xxxxx1xxxxx,
+          32'b0101xxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b0101xxxxxxxxx1xxx1xxxx1xxx1xxxxx,
+          32'b0101xxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b0101xxxxxxxxx1xxx1xx1xxxxx1xxxxx,
+          32'b0101xxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b0101xxxxxxxxx1xx1xxxxx1xxx1xxxxx,
+          32'b0101xxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b0101xxxxxxxxx1xx1xxx1xxxxx1xxxxx,
+          32'b0101xxxxxxxx1xxx1xxxx1xxxx1xxxxx,
+          32'b1xxxxxxxx1xxxxx1xxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxx1xxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1xxx1xxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxx1x1xxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1xxx1x1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xx1xxxxx1xxxxx, // LD MB,A (or NOP in Z80 mode)
+          32'b1xxxxxxxxxxxxx1xx1xx1xxxx1xxxxxx, // LD A,MB (or NOP in Z80 mode)
+          32'b1000xxxxxxxxxx1x1xxx1xxxxx1xxxxx, // STMIX
+          32'b1000xxxxxxxxxx1x1xxx1xxxx1xxxxxx, // RSMIX
+          32'b1xxxxxxxxxxxxx1xxxxxx1xxx1xxxxxx: state_nxt = `sIF1B;
+          32'b0100xxxxxxxx1xxxx1xxx1xxxx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1x1xxxxx1xx1xxxxxx: state_nxt = `sPCO;
           default:          state_nxt = `sOF1B;
         endcase
       end
       `OF1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b0000000xx110,12'b00000010x110,12'b000000111110,
-          12'b000011000110,
-          12'b000011001110,
-          12'b000011010110,
-          12'b000011011110,
-          12'b000011100110,
-          12'b000011101110,
-          12'b000011110110,
-          12'b000011111110,
-          12'b010000100110,
-          12'b010000101110,
-          12'b010100100110,
-          12'b010100101110,
-          12'b1xxx00110010,
-          12'b1xxx00110011,
-          12'b1xxx00xx0010,
-          12'b1xxx00xx0011,
-          12'b1xxx01010100,
-          12'b1xxx01010101,
-          12'b1xxx01100100: state_nxt = `sIF1A;
-          12'b000000100000: state_nxt = ( !zero_bit) ? `sPCA : `sIF1A;
-          12'b000000101000: state_nxt = (  zero_bit) ? `sPCA : `sIF1A;
-          12'b000000110000: state_nxt = (!carry_bit) ? `sPCA : `sIF1A;
-          12'b000000111000: state_nxt = ( carry_bit) ? `sPCA : `sIF1A;
-          12'b011xxxxxxxxx: state_nxt = `sIF3A; //DD/FD + CB
-          12'b000000100010,
-          12'b000000101010,
-          12'b000000110010,
-          12'b000000111010,
-          12'b000000xx0001,
-          12'b000011000011,
-          12'b000011001101,
-          12'b000011xxx010,
-          12'b000011xxx100,
-          12'b010000100001,
-          12'b010000100010,
-          12'b010000101010,
-          12'b010000110110,
-          12'b010100100001,
-          12'b010100100010,
-          12'b010100101010,
-          12'b010100110110,
-          12'b1xxx01xx0011,
-          12'b1xxx01xx1011: state_nxt = `sOF2A;
-          12'b000000010000,
-          12'b000000011000: state_nxt = `sPCA;
-          12'b000000110110: state_nxt = `sWR2A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xx0xx1xxxxx1xxxxxxxxx1xxxxxx,32'b0000xxxxx1xxxxx1x1xxxxxxx1xxxxxx,32'b0000xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0000xxxxxxxx1xxxxxx1xx1xx1xxxxxx,
+          32'b0000xxxxxxxx1xxxxxx11xxxx1xxxxxx,
+          32'b0000xxxxxxxx1xxxxx1xxx1xx1xxxxxx,
+          32'b0000xxxxxxxx1xxxxx1x1xxxx1xxxxxx,
+          32'b0000xxxxxxxx1xxxx1xxxx1xx1xxxxxx,
+          32'b0000xxxxxxxx1xxxx1xx1xxxx1xxxxxx,
+          32'b0000xxxxxxxx1xxx1xxxxx1xx1xxxxxx,
+          32'b0000xxxxxxxx1xxx1xxx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxxxx1x1xx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxxxx1x1xx1xxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxx1xxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xxxx1xxxx: state_nxt = `sIF1A;
+          32'b0000xxxxxxxxxxx1x1xxxxx1xxx1xxxx: state_nxt = ( !zero_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxxxxx1x1xxx1xxxxx1xxxx: state_nxt = (  zero_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxxxxx11xxxxxx1xxx1xxxx: state_nxt = (!carry_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxxxxx11xxxx1xxxxx1xxxx: state_nxt = ( carry_bit) ? `sPCA : `sIF1A;
+          32'b011xxxxxxxxxxxxxxxxxxxxxxxxxxxxx: state_nxt = `sIF3A; //DD/FD + CB
+          32'b0000xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0000xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx11xxxxxx1x1xxxxxx,
+          32'b0000xxxxxxxxxxx11xxxx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx1xxxxxxx1xx1xxxxx,
+          32'b0000xxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b0000xxxxxxxx1xxxxxx11xxxxx1xxxxx,
+          32'b0000xxxxx0xx1xxxxxxxxxxxx1xxxxxx,
+          32'b0000xxxxx1xx1xxxxxxxxxxxxxx1xxxx,
+          32'b0100xxxxxxxxxxx1x1xxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0101xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxx1xx1xxxxxxx: state_nxt = `sOF2A;
+          32'b0000xxxxxxxxxxx1xx1xxxx1xxx1xxxx,
+          32'b0000xxxxxxxxxxx1xx1xx1xxxxx1xxxx: state_nxt = `sPCA;
+          32'b0000xxxxxxxxxxx11xxxxx1xx1xxxxxx: state_nxt = `sWR2A;
           default:          state_nxt = `sADR1;
         endcase
       end
       `OF2A:                state_nxt = `sOF2B;
       `OF2B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000000xx0001,
-          12'b010000100001,
-          12'b010100100001: state_nxt = `sIF1A;
-          12'b000011000010: state_nxt = ( !zero_bit) ? `sPCA : `sIF1A;
-          12'b000011001010: state_nxt = (  zero_bit) ? `sPCA : `sIF1A;
-          12'b000011010010: state_nxt = (!carry_bit) ? `sPCA : `sIF1A;
-          12'b000011011010: state_nxt = ( carry_bit) ? `sPCA : `sIF1A;
-          12'b000011100010: state_nxt = (  !par_bit) ? `sPCA : `sIF1A;
-          12'b000011101010: state_nxt = (   par_bit) ? `sPCA : `sIF1A;
-          12'b000011110010: state_nxt = ( !sign_bit) ? `sPCA : `sIF1A;
-          12'b000011111010: state_nxt = (  sign_bit) ? `sPCA : `sIF1A;
-          12'b000011000100: state_nxt = ( !zero_bit) ? `sWR1A : `sIF1A;
-          12'b000011001100: state_nxt = (  zero_bit) ? `sWR1A : `sIF1A;
-          12'b000011010100: state_nxt = (!carry_bit) ? `sWR1A : `sIF1A;
-          12'b000011011100: state_nxt = ( carry_bit) ? `sWR1A : `sIF1A;
-          12'b000011100100: state_nxt = (  !par_bit) ? `sWR1A : `sIF1A;
-          12'b000011101100: state_nxt = (   par_bit) ? `sWR1A : `sIF1A;
-          12'b000011110100: state_nxt = ( !sign_bit) ? `sWR1A : `sIF1A;
-          12'b000011111100: state_nxt = (  sign_bit) ? `sWR1A : `sIF1A;
-          12'b000011000011: state_nxt = `sPCA;
-          12'b000011001101: state_nxt = `sWR1A;
-          12'b010000110110,
-          12'b010100110110: state_nxt = `sWR2A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxxxxx1xxxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx1xx1xxxxx: state_nxt = `sIF1A;
+          32'b0000xxxxxxxx1xxxxxx1xxx1x1xxxxxx: state_nxt = ( !zero_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxxxxx1x1xxx1xxxxxx: state_nxt = (  zero_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxxxx1xxxx1x1xxxxxx: state_nxt = (!carry_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxxxx1xx1xxx1xxxxxx: state_nxt = ( carry_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxxx1xxxxx1x1xxxxxx: state_nxt = (  !par_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxxx1xxx1xxx1xxxxxx: state_nxt = (   par_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxx1xxxxxx1x1xxxxxx: state_nxt = ( !sign_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxx1xxxx1xxx1xxxxxx: state_nxt = (  sign_bit) ? `sPCA : `sIF1A;
+          32'b0000xxxxxxxx1xxxxxx1xx1xxxx1xxxx: state_nxt = ( !zero_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxxxxx11xxxxxx1xxxx: state_nxt = (  zero_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxxxx1xxx1xxxx1xxxx: state_nxt = (!carry_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxxxx1x1xxxxxx1xxxx: state_nxt = ( carry_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxxx1xxxx1xxxx1xxxx: state_nxt = (  !par_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxxx1xx1xxxxxx1xxxx: state_nxt = (   par_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxx1xxxxx1xxxx1xxxx: state_nxt = ( !sign_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxx1xxx1xxxxxx1xxxx: state_nxt = (  sign_bit) ? `sWR1A : `sIF1A;
+          32'b0000xxxxxxxx1xxxxxx1xxx11xxxxxxx: state_nxt = `sPCA;
+          32'b0000xxxxxxxx1xxxxxx11xxxxx1xxxxx: state_nxt = `sWR1A;
+          32'b0100xxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1xx1xxxxxx: state_nxt = `sWR2A;
           default:          state_nxt = `sADR1;
         endcase
       end
@@ -1243,301 +1244,301 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       `IF3B:                state_nxt = `sRD2A;
       `ADR1:                state_nxt = `sADR2;
       `ADR2: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000000101010,
-          12'b000011001001,
-          12'b000011100011,
-          12'b000011xxx000,
-          12'b000011xx0001,
-          12'b0001xxxxxxxx,
-          12'b010000101010,
-          12'b010000110001,
-          12'b010000110111,
-          12'b010000xx0111,
-          12'b010011100001,
-          12'b010011100011,
-          12'b010100101010,
-          12'b010100110001,
-          12'b010100110111,
-          12'b010100xx0111,
-          12'b010111100001,
-          12'b010111100011,
-          12'b1xxx00110110,
-          12'b1xxx00110111,
-          12'b1xxx00xx0111,
-          12'b1xxx01000101,
-          12'b1xxx01001101,
-          12'b1xxx01xx1011,
-          12'b1xxx10000010,
-          12'b1xxx10000011,
-          12'b1xxx10000100,
-          12'b1xxx10001010,
-          12'b1xxx10001011,
-          12'b1xxx10001100,
-          12'b1xxx10010010,
-          12'b1xxx10010011,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011011,
-          12'b1xxx10011100,
-          12'b1xxx10100000,
-          12'b1xxx10100001,
-          12'b1xxx10100010,
-          12'b1xxx10100011,
-          12'b1xxx10100100,
-          12'b1xxx10101000,
-          12'b1xxx10101001,
-          12'b1xxx10101010,
-          12'b1xxx10101011,
-          12'b1xxx10101100,
-          12'b1xxx10110000,
-          12'b1xxx10110001,
-          12'b1xxx10110010,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111001,
-          12'b1xxx10111010,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000010,
-          12'b1xxx11000011,
-          12'b1xxx11001010,
-          12'b1xxx11001011: state_nxt = `sRD1A;
-          12'b000000100010,
-          12'b000011xxx111,
-          12'b000011xx0101,
-          12'b010000100010,
-          12'b010000111110,
-          12'b010000111111,
-          12'b010000xx1111,
-          12'b010011100101,
-          12'b010100100010,
-          12'b010100111110,
-          12'b010100111111,
-          12'b010100xx1111,
-          12'b010111100101,
-          12'b1xxx00111110,
-          12'b1xxx00111111,
-          12'b1xxx00xx1111,
-          12'b1xxx01100101,
-          12'b1xxx01100110,
-          12'b1xxx01xx0011: state_nxt = `sWR1A;
-          12'b000000000010,
-          12'b000000010010,
-          12'b000000110010,
-          12'b000001110xxx,
-          12'b000011010011,
-          12'b010001110xxx,
-          12'b010101110xxx,
-          12'b1xxx00xxx001,
-          12'b1xxx01xxx001: state_nxt = `sWR2A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0000xxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          32'b0000xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0000xxxxx0xx1xxxxxxxxxxxxxx1xxxx,
+          32'b0000xxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          32'b0001xxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0101xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: state_nxt = `sRD1A;
+          32'b0000xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0000xxxxx1xx1xxxxxxxxxxx1xxxxxxx,
+          32'b0000xxxxxxxx1xxxxxxxxx1xxx1xxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxxxx11xxxxxxx: state_nxt = `sWR1A;
+          32'b0000xxxxxxxxxxx1xxx1xxx1x1xxxxxx,
+          32'b0000xxxxxxxxxxx1xx1xxxx1x1xxxxxx,
+          32'b0000xxxxxxxxxxx11xxxxxx1x1xxxxxx,
+          32'b0000xxxx0xxxxx1x1xxxxxxxxxxxxxxx,
+          32'b0000xxxxxxxx1xxxxx1xxxx11xxxxxxx,
+          32'b0100xxxx0xxxxx1x1xxxxxxxxxxxxxxx,
+          32'b0101xxxx0xxxxx1x1xxxxxxxxxxxxxxx,
+          32'b1xxxxxxxx0xxxxx1xxxxxxxxxx1xxxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxx1xxxxx: state_nxt = `sWR2A;
           default:          state_nxt = `sRD2A;
         endcase
       end
       `RD1A:                state_nxt = `sRD1B;
       `RD1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10100001,
-          12'b1xxx10101001,
-          12'b1xxx10110001,
-          12'b1xxx10111001: state_nxt = `sBLK1;
-          12'b1xxx10000010,
-          12'b1xxx10000011,
-          12'b1xxx10000100,
-          12'b1xxx10001010,
-          12'b1xxx10001011,
-          12'b1xxx10001100,
-          12'b1xxx10010010,
-          12'b1xxx10010011,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011011,
-          12'b1xxx10011100,
-          12'b1xxx10100000,
-          12'b1xxx10100010,
-          12'b1xxx10100011,
-          12'b1xxx10100100,
-          12'b1xxx10101000,
-          12'b1xxx10101010,
-          12'b1xxx10101011,
-          12'b1xxx10101100,
-          12'b1xxx10110000,
-          12'b1xxx10110010,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111010,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000010,
-          12'b1xxx11000011,
-          12'b1xxx11001010,
-          12'b1xxx11001011: state_nxt = `sWR1A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx: state_nxt = `sBLK1;
+          32'b1xxxxxxxxxxxx1xxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: state_nxt = `sWR1A;
           default:          state_nxt = `sRD2A;
         endcase
       end
       `RD2A:                state_nxt = `sRD2B;
       `RD2B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10100001,
-          12'b1xxx10101001,
-          12'b1xxx10110001,
-          12'b1xxx10111001: state_nxt = `sBLK1;
-          12'b000000001010,
-          12'b000000011010,
-          12'b000000101010,
-          12'b000000111010,
-          12'b000001xxxxxx,
-          12'b000001xxx110,
-          12'b000010000110,
-          12'b000010000xxx,
-          12'b000010001110,
-          12'b000010001xxx,
-          12'b000010010110,
-          12'b000010011110,
-          12'b000010100110,
-          12'b000010100xxx,
-          12'b000010101110,
-          12'b000010110110,
-          12'b000010110xxx,
-          12'b000010111110,
-          12'b000010111xxx,
-          12'b000011011011,
-          12'b000011xx0001,
-          12'b001001xxx110,
-          12'b001001xxxxxx,
-          12'b010000101010,
-          12'b010000110001,
-          12'b010000110111,
-          12'b010000xx0111,
-          12'b010001xxx110,
-          12'b010010000110,
-          12'b010010001110,
-          12'b010010010110,
-          12'b010010011110,
-          12'b010010100110,
-          12'b010010101110,
-          12'b010010110110,
-          12'b010010111110,
-          12'b010011100001,
-          12'b010100101010,
-          12'b010100110001,
-          12'b010100110111,
-          12'b010100xx0111,
-          12'b010101xxx110,
-          12'b010110000110,
-          12'b010110001110,
-          12'b010110010110,
-          12'b010110011110,
-          12'b010110100110,
-          12'b010110101110,
-          12'b010110110110,
-          12'b010110111110,
-          12'b010111100001,
-          12'b011001xxx110,
-          12'b011101xxx110,
-          12'b1xxx00110100,
-          12'b1xxx00110110,
-          12'b1xxx00110111,
-          12'b1xxx00xx0111,
-          12'b1xxx00xxx000,
-          12'b1xxx00xxx100,
-          12'b1xxx01110100,
-          12'b1xxx01xxx000,
-          12'b1xxx01xx1011: state_nxt = `sIF1A;
-          12'b000011001001,
-          12'b000011xxx000,
-          12'b1xxx01000101,
-          12'b1xxx01001101: state_nxt = `sPCA;
-          12'b000011100011,
-          12'b0001xxxxxxxx,
-          12'b010011100011,
-          12'b010111100011: state_nxt = `sWR1A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx: state_nxt = `sBLK1;
+          32'b0000xxxxxxxxxxx1xxx1x1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx1xx1xx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx11xxxx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxx1xxxxxxxxxxxxxxxxx,
+          32'b0000xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0000xxxx0xxxx1xxxxx1xxxxxxxxxxxx,
+          32'b0000xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0000xxxx1xxxx1xxxxx1xxxxxxxxxxxx,
+          32'b0000xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0000xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0000xxxx0xxxx1xxx1xxxxxxxxxxxxxx,
+          32'b0000xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0000xxxx0xxxx1xx1xxxxxxxxxxxxxxx,
+          32'b0000xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0000xxxx1xxxx1xx1xxxxxxxxxxxxxxx,
+          32'b0000xxxxxxxx1xxxxx1xx1xx1xxxxxxx,
+          32'b0000xxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          32'b0010xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0010xxxxxxxxxx1xxxxxxxxxxxxxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0100xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0101xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0110xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0111xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b1xxxxxxxx0xxxxx1xxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxx1xxxxx1xxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1x1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxx1xx1xxxxxxx: state_nxt = `sIF1A;
+          32'b0000xxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          32'b0000xxxxx0xx1xxxxxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx: state_nxt = `sPCA;
+          32'b0000xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0001xxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx11xxxxxxx: state_nxt = `sWR1A;
           default:          state_nxt = `sWR2A;
         endcase
       end
       `WR1A:                state_nxt = `sWR1B;
       `WR1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10000010,
-          12'b1xxx10000011,
-          12'b1xxx10000100,
-          12'b1xxx10001010,
-          12'b1xxx10001011,
-          12'b1xxx10001100,
-          12'b1xxx10100000,
-          12'b1xxx10100010,
-          12'b1xxx10100011,
-          12'b1xxx10100100,
-          12'b1xxx10101000,
-          12'b1xxx10101010,
-          12'b1xxx10101011,
-          12'b1xxx10101100: state_nxt = `sIF1A;
-          12'b1xxx10010010,
-          12'b1xxx10010011,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011011,
-          12'b1xxx10011100,
-          12'b1xxx10110000,
-          12'b1xxx10110010,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111010,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000010,
-          12'b1xxx11000011,
-          12'b1xxx11001010,
-          12'b1xxx11001011: state_nxt = (tflg_reg || intr_reg || dmar_reg) ? `sPCA : `sRD2A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xx1xxxxxx1xxxx: state_nxt = `sIF1A;
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: state_nxt = (tflg_reg || intr_reg || dmar_reg) ? `sPCA : `sRD2A;
           default:          state_nxt = `sWR2A;
         endcase
       end
       `WR2A:                state_nxt = `sWR2B;
       `WR2B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10010010,
-          12'b1xxx10010011,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011011,
-          12'b1xxx10011100,
-          12'b1xxx10100000,
-          12'b1xxx10100010,
-          12'b1xxx10100011,
-          12'b1xxx10101000,
-          12'b1xxx10101010,
-          12'b1xxx10101011,
-          12'b1xxx10110000,
-          12'b1xxx10110010,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111010,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000010,
-          12'b1xxx11000011,
-          12'b1xxx11001010,
-          12'b1xxx11001011: state_nxt = (tflg_reg || intr_reg || dmar_reg) ? `sPCA : `sRD2A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: state_nxt = (tflg_reg || intr_reg || dmar_reg) ? `sPCA : `sRD2A;
           default:          state_nxt = `sIF1A;
         endcase
       end
       `BLK1:                state_nxt = `sBLK2;
       `BLK2: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10110001,
-          12'b1xxx10111001: state_nxt = (tflg_reg || intr_reg || dmar_reg) ? `sPCA : `sRD2A;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx: state_nxt = (tflg_reg || intr_reg || dmar_reg) ? `sPCA : `sRD2A;
           default:          state_nxt = `sIF1A;
         endcase
       end
       `PCA:                 state_nxt = `sPCO;
       `PCO: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000001110110,
-          12'b1xxx01110110: state_nxt = `sHLTA;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxxxx1x1xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1x1xxxxx1xx1xxxxxx: state_nxt = `sHLTA;
           default:          state_nxt = `sIF1A;
           endcase
         end
@@ -1559,340 +1560,340 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
   /*  transaction type control                                                             */
   /*                                                                                       */
   /*****************************************************************************************/
-  always @ (inst_reg or page_reg or state_reg or carry_bit or dmar_reg or intr_reg or
-            par_bit or sign_bit or tflg_reg or vector_int or xhlt_reg or zero_bit) begin
+  always @ (opcode_prefix or opcode_pair or inst_reg or page_reg or state_reg or carry_bit or dmar_reg or intr_reg or
+            par_bit or sign_bit or tflg_reg or vector_int or xhlt_reg or zero_bit or int_req) begin
     casex (state_reg) //synopsys parallel_case
       `IF2B:                tran_sel = `TRAN_IF;
       `OF1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000000010000,
-          12'b000000011000,
-          12'b000011010011,
-          12'b000011011011,
-          12'b010000110001,
-          12'b010000110100,
-          12'b010000110101,
-          12'b010000110111,
-          12'b010000111110,
-          12'b010000111111,
-          12'b010000xx0111,
-          12'b010000xx1111,
-          12'b010001110xxx,
-          12'b010001xxx110,
-          12'b010010000110,
-          12'b010010001110,
-          12'b010010010110,
-          12'b010010011110,
-          12'b010010100110,
-          12'b010010101110,
-          12'b010010110110,
-          12'b010010111110,
-          12'b010100110001,
-          12'b010100110100,
-          12'b010100110101,
-          12'b010100110111,
-          12'b010100111110,
-          12'b010100111111,
-          12'b010100xx0111,
-          12'b010100xx1111,
-          12'b010101110xxx,
-          12'b010101xxx110,
-          12'b010110000110,
-          12'b010110001110,
-          12'b010110010110,
-          12'b010110011110,
-          12'b010110100110,
-          12'b010110101110,
-          12'b010110110110,
-          12'b010110111110,
-          12'b1xxx00110010,
-          12'b1xxx00110011,
-          12'b1xxx00xx0010,
-          12'b1xxx00xx0011,
-          12'b1xxx01010100,
-          12'b1xxx01010101,
-          12'b1xxx01100101,
-          12'b1xxx01100110: tran_sel = `TRAN_IDL;
-          12'b000000100000: tran_sel = (  zero_bit) ? `TRAN_IF : `TRAN_IDL;
-          12'b000000101000: tran_sel = ( !zero_bit) ? `TRAN_IF : `TRAN_IDL;
-          12'b000000110000: tran_sel = ( carry_bit) ? `TRAN_IF : `TRAN_IDL;
-          12'b000000111000: tran_sel = (!carry_bit) ? `TRAN_IF : `TRAN_IDL;
-          12'b000000110110: tran_sel = `TRAN_MEM;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxxxxx1xx1xxxx1xxx1xxxx,
+          32'b0000xxxxxxxxxxx1xx1xx1xxxxx1xxxx,
+          32'b0000xxxxxxxx1xxxxx1xxxx11xxxxxxx,
+          32'b0000xxxxxxxx1xxxxx1xx1xx1xxxxxxx,
+          32'b0100xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1xxx1xxxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0100xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b0100xxxx0xxxxx1x1xxxxxxxxxxxxxxx,
+          32'b0100xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1xxx1xxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0101xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b0101xxxx0xxxxx1x1xxxxxxxxxxxxxxx,
+          32'b0101xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxx1xxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xx1xxxxxx: tran_sel = `TRAN_IDL;
+          32'b0000xxxxxxxxxxx1x1xxxxx1xxx1xxxx: tran_sel = (  zero_bit) ? `TRAN_IF : `TRAN_IDL;
+          32'b0000xxxxxxxxxxx1x1xxx1xxxxx1xxxx: tran_sel = ( !zero_bit) ? `TRAN_IF : `TRAN_IDL;
+          32'b0000xxxxxxxxxxx11xxxxxx1xxx1xxxx: tran_sel = ( carry_bit) ? `TRAN_IF : `TRAN_IDL;
+          32'b0000xxxxxxxxxxx11xxxx1xxxxx1xxxx: tran_sel = (!carry_bit) ? `TRAN_IF : `TRAN_IDL;
+          32'b0000xxxxxxxxxxx11xxxxx1xx1xxxxxx: tran_sel = `TRAN_MEM;
           default:          tran_sel = `TRAN_IF;
           endcase
         end
       `OF2B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000000xx0001,
-          12'b010000100001,
-          12'b010100100001: tran_sel = `TRAN_IF;
-          12'b010000110110,
-          12'b010100110110: tran_sel = `TRAN_MEM;
-          12'b000011001101: tran_sel = `TRAN_STK;
-          12'b000011000010: tran_sel = ( !zero_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011001010: tran_sel = (  zero_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011010010: tran_sel = (!carry_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011011010: tran_sel = ( carry_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011100010: tran_sel = (  !par_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011101010: tran_sel = (   par_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011110010: tran_sel = ( !sign_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011111010: tran_sel = (  sign_bit) ? `TRAN_IDL : `TRAN_IF;
-          12'b000011000100: tran_sel = ( !zero_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011001100: tran_sel = (  zero_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011010100: tran_sel = (!carry_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011011100: tran_sel = ( carry_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011100100: tran_sel = (  !par_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011101100: tran_sel = (   par_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011110100: tran_sel = ( !sign_bit) ? `TRAN_STK : `TRAN_IF;
-          12'b000011111100: tran_sel = (  sign_bit) ? `TRAN_STK : `TRAN_IF;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxxxxx1xxxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx1xx1xxxxx: tran_sel = `TRAN_IF;
+          32'b0100xxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1xx1xxxxxx: tran_sel = `TRAN_MEM;
+          32'b0000xxxxxxxx1xxxxxx11xxxxx1xxxxx: tran_sel = `TRAN_STK;
+          32'b0000xxxxxxxx1xxxxxx1xxx1x1xxxxxx: tran_sel = ( !zero_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxxx1x1xxx1xxxxxx: tran_sel = (  zero_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxx1xxxx1x1xxxxxx: tran_sel = (!carry_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxx1xx1xxx1xxxxxx: tran_sel = ( carry_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxx1xxxxx1x1xxxxxx: tran_sel = (  !par_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxx1xxx1xxx1xxxxxx: tran_sel = (   par_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxx1xxxxxx1x1xxxxxx: tran_sel = ( !sign_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxx1xxxx1xxx1xxxxxx: tran_sel = (  sign_bit) ? `TRAN_IDL : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxxx1xx1xxxx1xxxx: tran_sel = ( !zero_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxxx11xxxxxx1xxxx: tran_sel = (  zero_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxx1xxx1xxxx1xxxx: tran_sel = (!carry_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxxx1x1xxxxxx1xxxx: tran_sel = ( carry_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxx1xxxx1xxxx1xxxx: tran_sel = (  !par_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxxx1xx1xxxxxx1xxxx: tran_sel = (   par_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxx1xxxxx1xxxx1xxxx: tran_sel = ( !sign_bit) ? `TRAN_STK : `TRAN_IF;
+          32'b0000xxxxxxxx1xxx1xxx1xxxxxx1xxxx: tran_sel = (  sign_bit) ? `TRAN_STK : `TRAN_IF;
           default:          tran_sel = `TRAN_IDL;
         endcase
       end
       `IF3B:                tran_sel = `TRAN_MEM;
       `ADR2: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000011010011,
-          12'b000011011011,
-          12'b1xxx00xxx000,
-          12'b1xxx00xxx001,
-          12'b1xxx01110100,
-          12'b1xxx01xxx000,
-          12'b1xxx01xxx001,
-          12'b1xxx10000010,
-          12'b1xxx10000100,
-          12'b1xxx10001010,
-          12'b1xxx10001100,
-          12'b1xxx10010010,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011100,
-          12'b1xxx10100010,
-          12'b1xxx10101010,
-          12'b1xxx10110010,
-          12'b1xxx10111010,
-          12'b1xxx11000010,
-          12'b1xxx11001010: tran_sel = `TRAN_IO;
-          12'b000011001001,
-          12'b000011xxx000,
-          12'b000011xxx111,
-          12'b000011xx0001,
-          12'b000011xx0101,
-          12'b010011100001,
-          12'b010011100101,
-          12'b010111100001,
-          12'b010111100101,
-          12'b1xxx01000101,
-          12'b1xxx01001101,
-          12'b1xxx01100101,
-          12'b1xxx01100110: tran_sel = `TRAN_STK;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxx1xxxxx1xxxx11xxxxxxx,
+          32'b0000xxxxxxxx1xxxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxx0xxxxx1xxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxx0xxxxx1xxxxxxxxxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1x1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1xx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx11xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx: tran_sel = `TRAN_IO;
+          32'b0000xxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          32'b0000xxxxx0xx1xxxxxxxxxxxxxx1xxxx,
+          32'b0000xxxxx1xx1xxxxxxxxxxx1xxxxxxx,
+          32'b0000xxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          32'b0000xxxxxxxx1xxxxxxxxx1xxx1xxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xx1xxxxxx: tran_sel = `TRAN_STK;
           default:          tran_sel = `TRAN_MEM;
         endcase
       end
       `RD1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10100001,
-          12'b1xxx10101001,
-          12'b1xxx10110001,
-          12'b1xxx10111001: tran_sel = `TRAN_IDL;
-          12'b1xxx10000011,
-          12'b1xxx10001011,
-          12'b1xxx10010011,
-          12'b1xxx10011011,
-          12'b1xxx10100011,
-          12'b1xxx10100100,
-          12'b1xxx10101011,
-          12'b1xxx10101100,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000011,
-          12'b1xxx11001011: tran_sel = `TRAN_IO;
-          12'b000011001001,
-          12'b000011xxx000,
-          12'b000011xx0001,
-          12'b010011100001,
-          12'b010111100001,
-          12'b1xxx01000101,
-          12'b1xxx01001101: tran_sel = `TRAN_STK;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx: tran_sel = `TRAN_IDL;
+          32'b1xxxxxxxxxxxx1xxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: tran_sel = `TRAN_IO;
+          32'b0000xxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          32'b0000xxxxx0xx1xxxxxxxxxxxxxx1xxxx,
+          32'b0000xxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx: tran_sel = `TRAN_STK;
           default:          tran_sel = `TRAN_MEM;
         endcase
       end
       `RD2B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000011001001,
-          12'b000011xxx000,
-          12'b1xxx01000101,
-          12'b1xxx01001101,
-          12'b1xxx10100001,
-          12'b1xxx10101001,
-          12'b1xxx10110001,
-          12'b1xxx10111001: tran_sel = `TRAN_IDL;
-          12'b000000001010,
-          12'b000000011010,
-          12'b000000101010,
-          12'b000000111010,
-          12'b000001xxx110,
-          12'b000010000110,
-          12'b000010001110,
-          12'b000010010110,
-          12'b000010011110,
-          12'b000010100110,
-          12'b000010101110,
-          12'b000010110110,
-          12'b000010111110,
-          12'b000011011011,
-          12'b000011xx0001,
-          12'b001001xxx110,
-          12'b010000101010,
-          12'b010000110001,
-          12'b010000110111,
-          12'b010000xx0111,
-          12'b010001xxx110,
-          12'b010010000110,
-          12'b010010001110,
-          12'b010010010110,
-          12'b010010011110,
-          12'b010010100110,
-          12'b010010101110,
-          12'b010010110110,
-          12'b010010111110,
-          12'b010011100001,
-          12'b010100101010,
-          12'b010100110001,
-          12'b010100110111,
-          12'b010100xx0111,
-          12'b010101xxx110,
-          12'b010110000110,
-          12'b010110001110,
-          12'b010110010110,
-          12'b010110011110,
-          12'b010110100110,
-          12'b010110101110,
-          12'b010110110110,
-          12'b010110111110,
-          12'b010111100001,
-          12'b011001xxx110,
-          12'b011101xxx110,
-          12'b1xxx00110100,
-          12'b1xxx00110110,
-          12'b1xxx00110111,
-          12'b1xxx00xx0111,
-          12'b1xxx00xxx000,
-          12'b1xxx01xxx000,
-          12'b1xxx01xx1011: tran_sel = `TRAN_IF;
-          12'b1xxx10000011,
-          12'b1xxx10001011,
-          12'b1xxx10010011,
-          12'b1xxx10011011,
-          12'b1xxx10100011,
-          12'b1xxx10100100,
-          12'b1xxx10101011,
-          12'b1xxx10101100,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000011,
-          12'b1xxx11001011: tran_sel = `TRAN_IO;
-          12'b000011100011,
-          12'b0001xxxxxxxx,
-          12'b010011100011,
-          12'b010111100011: tran_sel = `TRAN_STK;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxx1xxxxxx1x1xxxx1xxxxx,
+          32'b0000xxxxx0xx1xxxxxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xxxx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx: tran_sel = `TRAN_IDL;
+          32'b0000xxxxxxxxxxx1xxx1x1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx1xx1xx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0000xxxxxxxxxxx11xxxx1xxx1xxxxxx,
+          32'b0000xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0000xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0000xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0000xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0000xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0000xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0000xxxxxxxx1xxxxx1xx1xx1xxxxxxx,
+          32'b0000xxxxxxxx1xxxxxxxxxx1xx1xxxxx,
+          32'b0010xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0100xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0100xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0100xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx1x1xxx1xxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxxxxx1xx1xxxxx,
+          32'b0101xxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b0101xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxxx1xx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxxx11xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxx1xxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxxx1x1xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xxx1xxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xxx1xx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxx1xx1xxxxx1xx1xxxxxx,
+          32'b0101xxxxxxxxx1xx1xxx1xxxx1xxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
+          32'b0110xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b0111xxxxx1xxxx1xxxxxxxxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxxxx1x1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxxxx1x1xxxxxxx,
+          32'b1xxxxxxxx0xxxxx1xxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxx0xxxx1xxxxxxxxxxxx1xxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxx1xx1xxxxxxx: tran_sel = `TRAN_IF;
+          32'b1xxxxxxxxxxxx1xxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxxx1x1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxx1xxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxx1xx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: tran_sel = `TRAN_IO;
+          32'b0000xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0001xxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx11xxxxxxx: tran_sel = `TRAN_STK;
           default:          tran_sel = `TRAN_MEM;
         endcase
       end
       `WR1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10010010,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011100,
-          12'b1xxx10110010,
-          12'b1xxx10111010,
-          12'b1xxx11000010,
-          12'b1xxx11001010: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_IO;
-          12'b1xxx10010011,
-          12'b1xxx10011011,
-          12'b1xxx10110000,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000011,
-          12'b1xxx11001011: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_MEM;
-          12'b000000100010,
-          12'b010000100010,
-          12'b010000111110,
-          12'b010000111111,
-          12'b010000xx1111,
-          12'b010100100010,
-          12'b010100111110,
-          12'b010100111111,
-          12'b010100xx1111,
-          12'b1xxx00111110,
-          12'b1xxx00111111,
-          12'b1xxx00xx1111,
-          12'b1xxx01xx0011: tran_sel = `TRAN_MEM;
-          12'b000011001101,
-          12'b000011100011,
-          12'b000011xxx100,
-          12'b000011xxx111,
-          12'b000011xx0101,
-          12'b0001xxxxxxxx,
-          12'b010011100011,
-          12'b010011100101,
-          12'b010111100011,
-          12'b010111100101,
-          12'b1xxx01100101,
-          12'b1xxx01100110: tran_sel = `TRAN_STK;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_IO;
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_MEM;
+          32'b0000xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0100xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0100xxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b0100xxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b0101xxxxxxxxxxx1x1xxxxx1x1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b0101xxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b0101xxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxx1xxxx1xxxxxx,
+          32'b1xxxxxxxxxxxxxx11xxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxxx1xxxx1xxx1xxxxxxx,
+          32'b1xxxxxxxxxxxxx1xxxxxxxx11xxxxxxx: tran_sel = `TRAN_MEM;
+          32'b0000xxxxxxxx1xxxxxx11xxxxx1xxxxx,
+          32'b0000xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0000xxxxx1xx1xxxxxxxxxxxxxx1xxxx,
+          32'b0000xxxxx1xx1xxxxxxxxxxx1xxxxxxx,
+          32'b0000xxxxxxxx1xxxxxxxxx1xxx1xxxxx,
+          32'b0001xxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0100xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxxx11xxxxxxx,
+          32'b0101xxxxxxxx1xxxx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xx1xxxx1xx1xxxxxx: tran_sel = `TRAN_STK;
           default:          tran_sel = `TRAN_IF;
         endcase
       end
       `WR2B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10010010,
-          12'b1xxx10010100,
-          12'b1xxx10011010,
-          12'b1xxx10011100,
-          12'b1xxx10110010,
-          12'b1xxx11000010,
-          12'b1xxx11001010,
-          12'b1xxx10111010: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_IO;
-          12'b1xxx10010011,
-          12'b1xxx10011011,
-          12'b1xxx10110000,
-          12'b1xxx10110011,
-          12'b1xxx10110100,
-          12'b1xxx10111000,
-          12'b1xxx10111011,
-          12'b1xxx10111100,
-          12'b1xxx11000011,
-          12'b1xxx11001011: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_MEM;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xxxx1xxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1x1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx1x1xxxxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1x1xxx1xxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxx1xxxxxx: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_IO;
+          32'b1xxxxxxxxxxxx1xxxx1xxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xxxx1xx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxxx11xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxxx1xxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxxx1xxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xx1xxxxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+          32'b1xxxxxxxxxxx1xxxxxx1xxx11xxxxxxx,
+          32'b1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_MEM;
           default:          tran_sel = `TRAN_IF;
         endcase
       end
       `BLK2: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx10110001,
-          12'b1xxx10111001: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_MEM;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxx1xx1xxxxxx1xx1xxxxx,
+          32'b1xxxxxxxxxxxx1xx1xxxx1xxxx1xxxxx: tran_sel = (tflg_reg || intr_reg || dmar_reg) ? `TRAN_IDL : `TRAN_MEM;
           default:          tran_sel = `TRAN_IF;
         endcase
       end
       `PCO: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b000001110110,
-          12'b1xxx01110110: tran_sel = `TRAN_IDL;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b0000xxxxxxxxxx1x1xxxxx1xx1xxxxxx,
+          32'b1xxxxxxxxxxxxx1x1xxxxx1xx1xxxxxx: tran_sel = `TRAN_IDL;
           default:          tran_sel = `TRAN_IF;
           endcase
         end
       `IF1B: begin
-        casex ({page_reg, inst_reg}) //synopsys parallel_case
-          12'b1xxx01000101,
-          12'b1xxx01001101,
-          12'b000011110011,
-          12'b0001xxxxxxxx: tran_sel = `TRAN_IF;
+        casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b1xxxxxxxxxxxxx1xxxx1xx1xxx1xxxxx,
+          32'b1xxxxxxxxxxxxx1xxxx11xxxxx1xxxxx,
+          32'b0000xxxxxxxx1xxx1xxxxxx11xxxxxxx,
+          32'b0001xxxxxxxxxxxxxxxxxxxxxxxxxxxx: tran_sel = `TRAN_IF;
           default:          tran_sel = (dmar_reg) ? `TRAN_IDL :
                                        (intr_reg) ? `TRAN_IAK : `TRAN_IF;
           endcase
@@ -5781,7 +5782,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
                  hflg_ctl, ief_ctl, imd_ctl, int_req, ivec_rd, ld_ctrl, ld_inst, ld_page,
                  nflg_ctl, nmi_req, page_sel, pc_sel, pflg_ctl, resetb, sflg_en, tflg_ctl,
-                 wait_st, wr_addr, zflg_en, rreg_en, opcode_pair);
+                 wait_st, wr_addr, zflg_en, rreg_en, opcode_pair, opcode_prefix);
 
   input cpu_ce;
   input [7:0] mem_addr_bank;   /* latched external memory address upper byte */
@@ -5833,6 +5834,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   output  [3:0] page_reg;      /* instruction decode "page"                                */
   output  [7:0] inst_reg;      /* instruction register                                     */
   output reg [15:0] opcode_pair; // N4a: registered raw opcode pair decode
+  output reg  [3:0] opcode_prefix; // N4b raw prefix recognition
   output  [7:0] dout_io_reg;   /* i/o write data bus                                       */
   output  [7:0] dout_mem_reg;  /* memory write data bus                                    */
   output reg adl_mode;
@@ -6687,6 +6689,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
     if (!resetb) begin
       inst_reg <= 8'h00;
       opcode_pair <= 16'h1111; // opcode 00: one-hot bit 0 of every group
+      opcode_prefix <= 4'b0000; // opcode 00 is no Z80 prefix
       op_call <= 1'b0;
       op_ret <= 1'b0;
       op_rst <= 1'b0;
@@ -6711,6 +6714,10 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_width <= 1'b0;
     end else if (cpu_ce && ld_inst) begin
       inst_reg <= data_in;
+      // N4b: raw prefix type, sampled with inst_reg, also on CB/ED/DD/FD pages.
+      // Only CONTROL's page/state context interprets the byte as a prefix.
+      opcode_prefix <= {(data_in == 8'hfd), (data_in == 8'hed),
+                        (data_in == 8'hdd), (data_in == 8'hcb)};
       // Capture on the SAME edge/CE as inst_reg. Never latch page or ADL.
       opcode_pair <= {
         (data_in[7:6] == 2'b11), (data_in[7:6] == 2'b10), (data_in[7:6] == 2'b01), (data_in[7:6] == 2'b00),
@@ -8013,6 +8020,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire    [3:0] page_reg;                                  /* instruction decode "page"    */
   wire    [7:0] inst_reg;                                  /* instruction register         */
   wire   [15:0] opcode_pair;                               /* N4a raw opcode predecode     */
+  wire    [3:0] opcode_prefix;                             /* N4b raw prefix type          */
   wire    [7:0] data_in;                                   /* read data bus                */
   wire    [7:0] dout_io_reg, dout_mem_reg;                 /* write data bus               */
   wire   [23:0] addr_reg_in;                               /* processor logical address    */
@@ -8044,6 +8052,8 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire [`PCCTL_IDX:0] pc_sel_raw;
   wire [`TTYPE_IDX:0] tran_sel_raw;
   wire [`ADCTL_IDX:0] add_sel_raw;
+  wire  [`STATE_IDX:0] state_nxt, state_reg;               /* machine state                */
+  wire  [`TTYPE_IDX:0] tran_sel;                           /* transaction type             */
   assign state_nxt = jp_extra ? `sOF2A :
                      stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :
                                    (state_reg == `sRD2B) ? `sRD2A : `sWR2A) :
@@ -8056,9 +8066,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   // repeated OF2A may prepare SP-1 (taken CALL) or PC (not taken).
   assign add_sel = (jp_extra || (ctrl_call && !jp_third &&
                                  state_reg == `sOF2A)) ? `ADD_PC : add_sel_raw;
-  wire  [`STATE_IDX:0] state_nxt, state_reg;               /* machine state                */
   wire   [`TFLG_IDX:0] tflg_ctl;                           /* temp flag control            */
-  wire  [`TTYPE_IDX:0] tran_sel;                           /* transaction type             */
   wire   [`WREG_IDX:0] wr_addr, wr_addr_raw;
   wire   [`ALUB_IDX:0] alub_sel_raw;
   assign wr_addr = (jp_extra && ctrl_call) ? `WREG_NUL : wr_addr_raw;
@@ -8101,7 +8109,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* control module                                                                        */
   /*                                                                                       */
   /*****************************************************************************************/
-  control CONTROL   ( .opcode_pair(opcode_pair), .add_sel(add_sel_raw), .alua_sel(alua_sel), .alub_sel(alub_sel_raw),
+  control CONTROL   ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .add_sel(add_sel_raw), .alua_sel(alua_sel), .alub_sel(alub_sel_raw),
                       .aluop_sel(aluop_sel), .cflg_en(cflg_en), .di_ctl(di_ctl),
                       .do_ctl(do_ctl), .ex_af_pls(ex_af_pls), .ex_bank_pls(ex_bank_pls),
                       .ex_dehl_inst(ex_dehl_inst), .halt_nxt(halt_nxt), .hflg_ctl(hflg_ctl),
@@ -8124,7 +8132,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst),
+  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst),
                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
                       .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_addr_bank(mem_addr_out[23:16]), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
