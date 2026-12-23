@@ -30,7 +30,25 @@ if m:
     cout=re.search(r'\.COUT\(([^)]+)\)',m[0])[1]
     # Check actual primitive input use, not wire-name string count.
     uses=len(re.findall(r'\.(?:I\d+|CIN|DI\w*|D)\s*\(\s*'+re.escape(cout)+r'\s*\)',a))
-    print('Low-word final carry:',cout,'primitive input uses:',uses)
+    print('Low-word final carry:',cout,'local primitive input uses:',uses)
+    # N3d/N4a synthesis can move the carry-dependent bank select into
+    # ALUOUT. Follow scalar port binding and its child input declaration.
+    if uses==0:
+        for inst in re.finditer(r'(?m)^\s*(\w+)\s+(\w+)\s*\((.*?)\);',a,re.S):
+            typ,name,ports=inst.groups()
+            if typ!='aluout' or name!='ALUOUT': continue
+            child=re.search(r'^module '+typ+r'\b.*?^endmodule',vg,re.M|re.S)
+            if not child: continue
+            for pm in re.finditer(r'\.(\w+)\s*\(\s*'+re.escape(cout)+r'\s*\)',ports):
+                port=pm[1]
+                dec=re.search(r'(?m)^input\s+(?:\[(\d+):(\d+)\]\s+)?'+re.escape(port)+r'\s*;',child[0])
+                if not dec: continue
+                hi,lo=dec.groups()
+                if hi is not None and hi!=lo: continue
+                net=port if hi is None else port+'['+hi+']'
+                n=len(re.findall(r'\.(?:I\d+|CIN|DI\w*|D)\s*\(\s*'+re.escape(net)+r'\s*\)',child[0]))
+                print('ALUOUT child input:',net,'primitive input uses:',n)
+                uses+=n
 else:
     uses=None
     print('REVIEW: displacement carry cell renamed or removed')

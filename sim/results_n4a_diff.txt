@@ -1,0 +1,4 @@
+PASS git apply --check and apply to N3d, exact N4a source match
+PASS tests directory byte-for-byte identical to N3d
+71160cdc72fad5f492610c26c796d566cc1636295077fb6004cfab32028762af  native_N3d/fpga/Y80e_ADL/y80e_core.v
+846d48b96f17605dbc95a66926bb41b3e6b62b08872739b0c527a7a2102f03dc  native_N4a/fpga/Y80e_ADL/y80e_core.v

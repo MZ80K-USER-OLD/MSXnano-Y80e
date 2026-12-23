@@ -1,23 +1,18 @@
 ==== eval_n3b
 Named index_adjusted ALU cells: 7
-Low-word final carry: addr_disp_sum_0[16] primitive input uses: 8
+Low-word final carry: addr_disp_sum_0[16] local primitive input uses: 8
 PASS: no index_addr_upper warnings; seven named ALU cells and live displacement carry
 Focused gate only; hardware and full timing tests are still required.
-==== eval_n3
-Undeclared symbol 'index_addr_upper', assumed default net type 'wire'("fpga/Y80e_ADL/y80e_core.v":6898)
-WARN  (EX3638) : 'index_addr_upper' is already implicitly declared on line 6898("fpga/Y80e_ADL/y80e_core.v":7033)
-WARN  (EX1998) : Net 'index_addr_upper[7]' does not have a driver("fpga/Y80e_ADL/y80e_core.v":6898)
-Named index_adjusted ALU cells: 0
-Low-word final carry: addr_disp_sum_15_0_COUT primitive input uses: 0
-==== eval_n3_2
-Undeclared symbol 'index_addr_upper', assumed default net type 'wire'("fpga/Y80e_ADL/y80e_core.v":6898)
-WARN  (EX3638) : 'index_addr_upper' is already implicitly declared on line 6898("fpga/Y80e_ADL/y80e_core.v":7033)
-WARN  (EX1998) : Net 'index_addr_upper[7]' does not have a driver("fpga/Y80e_ADL/y80e_core.v":6898)
-Named index_adjusted ALU cells: 0
-Low-word final carry: addr_disp_sum_15_0_COUT primitive input uses: 0
 ==== eval_n3c
-Undeclared symbol 'index_addr_upper', assumed default net type 'wire'("fpga/Y80e_ADL/y80e_core.v":6904)
-WARN  (EX3638) : 'index_addr_upper' is already implicitly declared on line 6904("fpga/Y80e_ADL/y80e_core.v":7036)
-WARN  (EX1998) : Net 'index_addr_upper[7]' does not have a driver("fpga/Y80e_ADL/y80e_core.v":6904)
+Undeclared symbol 'index_addr_upper', assumed default net type 'wire'("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":6904)
+WARN  (EX3638) : 'index_addr_upper' is already implicitly declared on line 6904("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":7036)
+WARN  (EX1998) : Net 'index_addr_upper[7]' does not have a driver("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\y80e_core.v":6904)
 Named index_adjusted ALU cells: 0
-Low-word final carry: addr_disp_sum_15_0_COUT primitive input uses: 0
+Low-word final carry: addr_disp_sum_15_0_COUT local primitive input uses: 0
+FAIL: targeted warning or unused displacement carry; do not proceed to hardware
+==== eval_n3d
+Named index_adjusted ALU cells: 7
+Low-word final carry: addr_disp_sum_0[16] local primitive input uses: 0
+ALUOUT child input: addr_disp_sum[16] primitive input uses: 8
+PASS: no index_addr_upper warnings; seven named ALU cells and live displacement carry
+Focused gate only; hardware and full timing tests are still required.

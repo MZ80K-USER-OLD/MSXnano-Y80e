@@ -455,6 +455,16 @@ module tb_com;
         $fatal(1,"Shared ADD/ADC/SBC upper result mismatch");
    end
  end
+ // N4a: verify fetch predecode follows the architectural instruction
+ // through all prefix fetches, reset, WAIT and CE-hold cycles.
+ always @(posedge clkc) if(resetb) begin
+   if (dut.DATAPATH.opcode_pair !== {
+       (4'b0001 << dut.DATAPATH.inst_reg[7:6]),
+       (4'b0001 << dut.DATAPATH.inst_reg[5:4]),
+       (4'b0001 << dut.DATAPATH.inst_reg[3:2]),
+       (4'b0001 << dut.DATAPATH.inst_reg[1:0])})
+     $fatal(1,"N4a opcode predecode mismatch");
+ end
  // N3c: compare upper output to the N3b external mux, not merely the alias.
  always @(posedge clkc) if(resetb && cpu_ce) begin
    if (dut.DATAPATH.data_bus24[23:16] !==

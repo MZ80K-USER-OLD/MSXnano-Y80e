@@ -1,3 +1,6 @@
+PASS 1199 converted labels, 346 unique, 1417216 exhaustive page/opcode match comparisons
+PASS shared ADL step/math/pair qualifications across all 256 opcodes
+PASS exact N3d full source recovered including state ordering, original flags and prefix sequencing
 PASS N3d explicit 8-bit declaration before ALUOUT port use, one continuous driver
 PASS exact N3c full RTL recovered; no changed arithmetic, state, CE, flags or other modules
 PASS exact N3b source recovered after inlining the ALUOUT ports and slices
