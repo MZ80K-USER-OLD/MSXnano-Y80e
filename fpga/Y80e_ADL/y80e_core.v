@@ -5998,6 +5998,13 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire [7:0] ixu_reg = ix24_reg[23:16];
   wire [7:0] iyu_reg = iy24_reg[23:16];
   reg   [23:0] pc_reg;                                     /* program counter              */
+  // N5: one PC bank increment/decrement candidate, in parallel with
+  // the low-word increment. Short PC increments use the same low word.
+  wire [7:0] pc_inc_bank = pc_reg[23:16] + 8'd1;
+  wire [7:0] pc_dec_bank = pc_reg[23:16] - 8'd1;
+  wire [15:0] pc_inc_low = pc_reg[15:0] + 16'd1;
+  wire pc_low_wrap_inc = &pc_reg[15:0];
+  wire [7:0] pc_seq_bank = pc_low_wrap_inc ? pc_inc_bank : pc_reg[23:16];
   reg   [15:0] sp_reg;                                     /* stack pointer                */
   reg   [15:0] tmp_reg;                                    /* temporary register           */
   reg [`ADCTL_IDX:0] addsel_reg  /* synthesis syn_preserve=1 */;
@@ -6398,8 +6405,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire pc_rel_wrap = din0_reg[7] ?
                      (!(|pc_reg[15:8]) && !pc_rel_low_sum[8]) :
                      ((&pc_reg[15:8]) && pc_rel_low_sum[8]);
-  wire [7:0] pc_rel_adjusted = pc_reg[23:16] +
-                              (din0_reg[7] ? 8'hff : 8'h01);
+  wire [7:0] pc_rel_adjusted = din0_reg[7] ? pc_dec_bank : pc_inc_bank;
   wire [7:0] pc_rel_bank = pc_rel_wrap ?
                            pc_rel_adjusted : pc_reg[23:16];
   // Repeating block instructions exit through PCA/PCO. At ordinary
@@ -6407,8 +6413,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // the legacy sequencer rewinds it by two bytes. Use the same bank
   // for the target fetch address and the PC register.
   wire block_pc_target = block24 && inst_reg[4] && state_reg == `sPCO;
-  wire [7:0] block_pc_bank = pc_reg[23:16] -
-      {7'b0, ((alua_reg == `ALUA_M2) && !(|pc_reg[15:1]))};
+  wire [7:0] block_pc_bank =
+      ((alua_reg == `ALUA_M2) && !(|pc_reg[15:1])) ? pc_dec_bank : pc_reg[23:16];
   wire ctrl_target = ctrl_push && state_reg == `sWR2B;
   wire [7:0] ctrl_target_bank = ctrl_rst ? 8'h00 : jp_upper;
   wire [7:0] ctrl_indirect_bank = rr_step_upper;
@@ -6583,7 +6589,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                    din1_reg, din0_reg};
       end else if (ld_pc) begin
         if (jp_third && state_reg == `sOF2A)
-          pc_reg <= adl_mode ? pc_reg + 24'd1 : {mbase, pc_reg[15:0] + 16'd1};
+          pc_reg <= {adl_mode ? pc_seq_bank : mbase, pc_inc_low};
         else
           // Keep all upper-byte choices on the PC data path.
           pc_reg <= {block_pc_target ? block_pc_bank :
@@ -6591,7 +6597,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                      (ctrl_ret && state_reg == `sPCA) ? stack_ex_upper :
                      (ctrl_indirect && state_reg == `sPCO) ? ctrl_indirect_bank :
                      (ctrl_rel && state_reg == `sPCA) ? pc_rel_bank :
-                     adl_mode ? (pc_reg[23:16] + {7'b0, (pc_inc_carry && state_reg != `sPCA)}) : mbase,
+                     adl_mode ? ((pc_inc_carry && state_reg != `sPCA) ?
+                                 pc_inc_bank : pc_reg[23:16]) : mbase,
                      data_bus};
       end
       if (ld_rr)
@@ -7065,7 +7072,6 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire ind_rr_second = ind_rr_opcode &&
                         (state_reg == `sRD1B || state_reg == `sWR1B);
   wire [15:0] rr_xfer_base_low = ind_rr_opcode && !ind_rr_index ? hl_reg_out : tmp_reg;
-  wire [15:0] abs_rr_plus2 = rr_xfer_base_low + 16'd2;
   // EXTINT retains the previous transaction's bank. Byte 1 crosses if
   // base=FFFF; byte 2 crosses if base=FFFE. No extra bank register.
   wire ind_rr_cross = abs_rr_loop ? rr_xfer_base_low == 16'hfffe : (&rr_xfer_base_low);
@@ -7093,7 +7099,11 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                           (stack_ex && state_reg == `sWR1B) ||
                           (stack_pop && stack_loop);
   wire stack_plus2_addr = stack_ex && stack_loop;
-  wire [15:0] stack_plus2 = spl_reg[15:0] + 16'd2;
+  // N5: both third-byte launch paths use a single +2 low-word adder.
+  // Preserve abs_rr_loop priority, even if both selects are asserted.
+  // Bank selection/boundary detection remains parallel and unchanged.
+  wire [15:0] addr_plus2_base = abs_rr_loop ? rr_xfer_base_low : spl_reg[15:0];
+  wire [15:0] addr_plus2 = addr_plus2_base + 16'd2;
   wire stack_addr24 = stack_push_addr || stack_pop_base || stack_ex_base ||
                       stack_plus1_addr || stack_plus2_addr;
   wire [7:0] stack_addr_bank =
@@ -7137,8 +7147,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       ({8{bank_take[2]}} & de_long[23:16]) |
       ({8{bank_take[0]}} & mem_addr_bank) |
       ({8{!(|bank_req)}} & mbase);
-  assign addr_reg_in = abs_rr_loop ? {rr_xfer_bank, abs_rr_plus2} :
-                       stack_plus2_addr ? {stack_addr_bank, stack_plus2} :
+  assign addr_reg_in = abs_rr_loop ? {rr_xfer_bank, addr_plus2} :
+                       stack_plus2_addr ? {stack_addr_bank, addr_plus2} :
                        (stack_pop && stack_loop) ? {stack_addr_bank, adda_out} :
                        {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
 

@@ -5,6 +5,13 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 # N3c exact-source equivalence via port substitution, then replay
 # historical checks on the reconstructed source, in a temporary tree.
 candidate="$root"
+mkdir -p "$tmp/n4b_recovered/fpga/Y80e_ADL"
+python3 "$candidate/sim/n5_transform.py" reverse "$candidate/fpga/Y80e_ADL/y80e_core.v" "$tmp/n4b_recovered/fpga/Y80e_ADL/y80e_core.v"
+c++ -O2 -std=c++17 "$candidate/sim/check_native_n5.cpp" -o "$tmp/check_native_n5"
+"$tmp/check_native_n5"
+cp -r "$candidate/sim" "$tmp/n4b_recovered/sim"
+cp -r "$candidate/tests" "$tmp/n4b_recovered/tests"
+candidate="$tmp/n4b_recovered"
 mkdir -p "$tmp/n4a_recovered/fpga/Y80e_ADL"
 python3 "$candidate/sim/n4b_transform.py" reverse "$candidate/fpga/Y80e_ADL/y80e_core.v" "$tmp/n4a_recovered/fpga/Y80e_ADL/y80e_core.v"
 cp -r "$candidate/sim" "$tmp/n4a_recovered/sim"

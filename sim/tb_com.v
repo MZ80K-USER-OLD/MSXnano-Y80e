@@ -489,4 +489,33 @@ module tb_com;
    if (dut.DATAPATH.rmw_bank24 && dut.page_reg == `DDCB_PG)
      $display("IX CB RMW read_addr=%h write_addr=%h", addr, dut.DATAPATH.addr_reg_in);
  end
+ `ifdef NATIVE_N5_MONITOR
+ // Compare actual RTL combinational bank/address results against
+ // independent N4b arithmetic at each active CPU clock.
+ reg [23:0] n5_pc_plus1;
+ reg [7:0] n5_rel_adjust;
+ reg [7:0] n5_block_bank;
+ reg [15:0] n5_third_addr;
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   n5_pc_plus1=dut.DATAPATH.pc_reg+24'd1;
+   if ({dut.DATAPATH.pc_seq_bank,dut.DATAPATH.pc_inc_low}!==n5_pc_plus1)
+     $fatal(1,"N5 PC +1 mismatch");
+   n5_rel_adjust=dut.DATAPATH.pc_reg[23:16]+
+                 (dut.DATAPATH.din0_reg[7]?8'hff:8'h01);
+   if (dut.DATAPATH.pc_rel_adjusted!==n5_rel_adjust)
+     $fatal(1,"N5 relative bank adjustment mismatch");
+   n5_block_bank=dut.DATAPATH.pc_reg[23:16]-
+                 {7'b0,((dut.DATAPATH.alua_reg==`ALUA_M2) &&
+                        !(|dut.DATAPATH.pc_reg[15:1]))};
+   if (dut.DATAPATH.block_pc_bank!==n5_block_bank)
+     $fatal(1,"N5 block bank adjustment mismatch");
+   if (dut.DATAPATH.abs_rr_loop || dut.DATAPATH.stack_plus2_addr) begin
+     n5_third_addr=dut.DATAPATH.abs_rr_loop ?
+                    dut.DATAPATH.rr_xfer_base_low+16'd2 :
+                    dut.DATAPATH.spl_reg[15:0]+16'd2;
+     if (dut.DATAPATH.addr_reg_in[15:0]!==n5_third_addr)
+       $fatal(1,"N5 shared +2 mismatch");
+   end
+ end
+ `endif
 endmodule
