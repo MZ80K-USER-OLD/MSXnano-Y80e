@@ -160,7 +160,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire  [15:0] addr_alu8, addr_alu, addr_hl, addr_pc, addr_sp; /* address mux terms            */
   wire  [23:0] addr_reg_in;                                /* address register input       */
   // N3d: declare before ALUOUT port binding (Gowin EX3638/EX1998).
-  wire   [7:0] index_addr_upper;
+  wire   [7:0] addr_bank_result;
   wire [23:0] alua_full, alub_full;
   wire [15:0] alua_in = alua_full[15:0];
   wire [15:0] alub_in = alub_full[15:0];                           /* alu inputs                   */
@@ -368,20 +368,13 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire rr_math_sub = (aluop_reg == `ALUOP_SBC);
   wire [7:0] rr_math_a = alua_full[23:16];
   wire [8:0] rr_math_result = {carry24 ^ rr_math_sub, adder_full[23:16]};
-  // The block ADDRESS path is separate from register arithmetic.
-  // Its prior early boundary shortcut avoids a late 24-bit ALU -> address
-  // mux path. All block ADD producers select A=+1/-1 and B=BC/DE/HL.
-  wire [7:0] block_addr_step = rr_step_upper +
-                            (alua_reg[`AA_M1] ? 8'hff : 8'h01);
-  // The same address sum also produces the HL/DE +/-1 bank for exact
-  // block selectors. Keep the old formula for every other combination;
-  // no reliance on undocumented microstate exclusions.
+  // Block address native sum selection. N7b shares the fallback
+  // bank adjustment with indexed addressing below; register writes
+  // still use their original arithmetic path.
   wire block_native_addr = (aluop_reg == `ALUOP_ADD) &&
       ((inst_reg[3] && (alua_reg == `ALUA_M1)) ||
        (!inst_reg[3] && (alua_reg == `ALUA_ONE))) &&
       ((alub_reg == `ALUB_HL) || (alub_reg == `ALUB_DE));
-  wire [7:0] block_step_bank = block_native_addr ? addr_sum[23:16] :
-      ((aluop_reg == `ALUOP_ADD && block_wrap) ? block_addr_step : rr_step_upper);
   wire [7:0] upper_arith_data = adder_full[23:16];
   wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
                        (page_reg == `FD_PAGE)) &&
@@ -662,6 +655,31 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire ctrl_target = ctrl_push && state_reg == `sWR2B;
   wire [7:0] ctrl_target_bank = ctrl_rst ? 8'h00 : jp_upper;
   wire [7:0] ctrl_indirect_bank = rr_step_upper;
+  // N7b1: decode priority once, then gate each PC bank in parallel.
+  // Preserve the N7b ordering even if several requests are asserted.
+  // RST/CALL, RET, JP (rr), JR and block restart retain their own banks.
+  wire [4:0] pc_bank_req = {
+      block_pc_target, ctrl_target,
+      (ctrl_ret && state_reg == `sPCA),
+      (ctrl_indirect && state_reg == `sPCO),
+      (ctrl_rel && state_reg == `sPCA)};
+  wire [4:0] pc_bank_take;
+  assign pc_bank_take[4] = pc_bank_req[4];
+  assign pc_bank_take[3] = pc_bank_req[3] && !pc_bank_req[4];
+  assign pc_bank_take[2] = pc_bank_req[2] && !(|pc_bank_req[4:3]);
+  assign pc_bank_take[1] = pc_bank_req[1] && !(|pc_bank_req[4:2]);
+  assign pc_bank_take[0] = pc_bank_req[0] && !(|pc_bank_req[4:1]);
+  wire pc_bank_default = !(|pc_bank_req);
+  wire pc_bank_step = pc_inc_carry && state_reg != `sPCA;
+  wire [7:0] pc_bank_write =
+      ({8{pc_bank_take[4]}} & block_pc_bank) |
+      ({8{pc_bank_take[3]}} & ctrl_target_bank) |
+      ({8{pc_bank_take[2]}} & stack_ex_upper) |
+      ({8{pc_bank_take[1]}} & ctrl_indirect_bank) |
+      ({8{pc_bank_take[0]}} & pc_rel_bank) |
+      ({8{pc_bank_default && adl_mode && pc_bank_step}} & pc_inc_bank) |
+      ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
+      ({8{pc_bank_default && !adl_mode}} & mbase);
   wire abs_mem24 = imm_long && ((page_reg == `MAIN_PG && op_abs_a) || abs_rr_opcode);
   wire ld_imm24 = data_long && imm_long &&
                   ((page_reg == `MAIN_PG && op_ldimm_main) ||
@@ -836,14 +854,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
           pc_reg <= {adl_mode ? pc_seq_bank : mbase, pc_inc_low};
         else
           // Keep all upper-byte choices on the PC data path.
-          pc_reg <= {block_pc_target ? block_pc_bank :
-                     ctrl_target ? ctrl_target_bank :
-                     (ctrl_ret && state_reg == `sPCA) ? stack_ex_upper :
-                     (ctrl_indirect && state_reg == `sPCO) ? ctrl_indirect_bank :
-                     (ctrl_rel && state_reg == `sPCA) ? pc_rel_bank :
-                     adl_mode ? ((pc_inc_carry && state_reg != `sPCA) ?
-                                 pc_inc_bank : pc_reg[23:16]) : mbase,
-                     data_bus};
+          pc_reg <= {pc_bank_write, data_bus};
       end
       if (ld_rr)
         rr_reg  <= data_bus[15:8];
@@ -920,7 +931,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       if (ld_dout_io)  dout_io_reg  <= data_bus[7:0];
       if (ld_dout_mem)
         dout_mem_reg <= (pea24 && !stack_third && state_reg == `sWR1A) ?
-                        index_addr_upper :
+                        addr_bank_result :
                         (ctrl_push && !stack_third && state_reg == `sWR1A) ?
                         pc_reg[23:16] :
                         ((abs_rr_third && state_reg == `sWR2A) ||
@@ -1172,7 +1183,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                      .adder_out(adder_full),
                      .upper_src_arith(upper_src_arith), .upper_src_lea(upper_src_lea),
                      .upper_src_ex(upper_src_ex), .upper_src_mem(upper_src_mem),
-                     .lea_upper(index_addr_upper), .ex_upper(stack_ex_upper), .mem_upper(data_in),
+                     .lea_upper(addr_bank_result), .ex_upper(stack_ex_upper), .mem_upper(data_in),
                      .hi_byte(hi_byte), .logic_c(logic_c),
                      .logic_hc(logic_hc), .logic_out(logic_out), .shft_c(shft_c),
                      .shft_out(shft_out), .mult_out(mult_out), .unit_sel(aluop_reg[7:6]), .word_op(word_op) );
@@ -1225,8 +1236,15 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire [23:0] addr_b_operand = addr_signed ?
                          {{16{addb_full[7]}}, addb_full[7:0]} : addb_full;
   assign addr_sum = adda_full + addr_b_operand;
-  assign addr_alu_full = (addr_add || addr_signed) ? addr_sum :
-                         (aluop_reg == `ALUOP_APAS) ? adda_full : addb_full;
+  // N7b1: one-hot selection of the shared address adder or a pass
+  // operand. Other binary ALU opcodes keep the B-pass default.
+  wire addr_take_sum = addr_add || addr_signed;
+  wire addr_take_a = !addr_take_sum && (aluop_reg == `ALUOP_APAS);
+  wire addr_take_b = !addr_take_sum && (aluop_reg != `ALUOP_APAS);
+  assign addr_alu_full =
+      ({24{addr_take_sum}} & addr_sum) |
+      ({24{addr_take_a}} & adda_full) |
+      ({24{addr_take_b}} & addb_full);
 
   assign addr_alu8 = (addsel_reg[`AD_ALU8]) ? {8'h00, adda_out[7:0]}   : 16'h0000;
   assign addr_alu = (addsel_reg[`AD_ALU]) ? adda_out   : 16'h0000;
@@ -1291,20 +1309,35 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                     (index_cb_page && cb_rmw));
   wire rmw_bank24 = data_long && (state_reg == `sRD2B) &&
                     (rmw_hl || rmw_index);
-  // N7: use the native address sum for exact IX/IY signed displacement
-  // selections (including LEA and PEA). Preserve the old index-upper
-  // value even in other states: the carry into bit 8 is identical for
-  // ADD and ADS, and +/-d can cross a bank only from 00xx/FFxx.
-  // The fallback is a boundary check, not a second 16-bit address adder.
+  // Signed displacement upper-byte fallback (N7 boundary check).
+  // N7b retains the exact old result for all selector combinations
+  // on the relevant instruction class.
   wire [7:0] index_upper = alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16];
   wire addr_carry8 = addr_sum[8] ^ adda_full[8] ^ addr_b_operand[8];
   wire index_wrap = addb_in[7] ? (!(|adda_in[15:8]) && !addr_carry8) :
                                 ((&adda_in[15:8]) && addr_carry8);
-  wire [7:0] index_adjusted = index_upper + (addb_in[7] ? 8'hff : 8'h01);
   wire index_native_addr = addr_signed &&
                           ((alua_reg == `ALUA_IX) || (alua_reg == `ALUA_IY));
-  assign index_addr_upper = index_native_addr ? addr_sum[23:16] :
-                            (index_wrap ? index_adjusted : index_upper);
+  // N7b: block24 is ED A0/A1/A8/A9/B0/B1/B8/B9 only.
+  // Index-memory/indirect-register banks are DD/FD/DDCB/FDCB;
+  // ED LEA/PEA opcode masks are disjoint from ED block. All three
+  // opcode flags are latched together and reset together.
+  // Thus one bank result serves the block and index/LEA/PEA consumers.
+  // Keep precomputed +/-1 parallel to the wrap decision (as in N7).
+  wire [7:0] addr_bank_base = block24 ? rr_step_upper : index_upper;
+  wire addr_bank_dec = block24 ? alua_reg[`AA_M1] : addb_in[7];
+  wire addr_bank_wrap = block24 ? (aluop_reg == `ALUOP_ADD && block_wrap) : index_wrap;
+  wire addr_bank_native = block24 ? block_native_addr : index_native_addr;
+  wire [7:0] addr_bank_adjusted = addr_bank_base + (addr_bank_dec ? 8'hff : 8'h01);
+  // N7b1: native sum has priority over the shared boundary fallback.
+  // Select the data in parallel; leave the +/-1 carry chain unchanged.
+  wire addr_bank_take_native = addr_bank_native;
+  wire addr_bank_take_wrap = !addr_bank_native && addr_bank_wrap;
+  wire addr_bank_take_base = !addr_bank_native && !addr_bank_wrap;
+  assign addr_bank_result =
+      ({8{addr_bank_take_native}} & addr_sum[23:16]) |
+      ({8{addr_bank_take_wrap}} & addr_bank_adjusted) |
+      ({8{addr_bank_take_base}} & addr_bank_base);
   // First two bytes use the existing ADR2 and RD1B/WR1B address ALU.
   // The third launches at RD2B/WR2B while preserving the original PC path.
   // Only long data operations carry across 64 KiB.
@@ -1378,8 +1411,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   endgenerate
   wire [7:0] addr_upper =
       ({8{bank_take[14]}} & block_pc_bank) |
-      ({8{bank_take[13]}} & block_step_bank) |
-      ({8{(bank_take[12] && ind_rr_index) || bank_take[1]}} & index_addr_upper) |
+      ({8{bank_take[13] || (bank_take[12] && ind_rr_index) || bank_take[1]}} & addr_bank_result) |
       ({8{(bank_take[12] && !ind_rr_index) || bank_take[4]}} & hl_long[23:16]) |
       ({8{bank_take[11] || bank_take[10]}} & rr_xfer_bank) |
       ({8{bank_take[9]}} & stack_addr_bank) |
@@ -1391,10 +1423,23 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       ({8{bank_take[2]}} & de_long[23:16]) |
       ({8{bank_take[0]}} & mem_addr_bank) |
       ({8{!(|bank_req)}} & mbase);
-  assign addr_reg_in = abs_rr_loop ? {rr_xfer_bank, addr_plus2} :
-                       stack_plus2_addr ? {stack_addr_bank, addr_plus2} :
-                       (stack_pop && stack_loop) ? {stack_addr_bank, adda_out} :
-                       {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
+  // N7b1: decode the launch override priority before the address bus.
+  // Share identical bank/+2 terms instead of cascading 24-bit muxes.
+  wire launch_take_rr = abs_rr_loop;
+  wire launch_take_ex = !abs_rr_loop && stack_plus2_addr;
+  wire launch_take_pop = !abs_rr_loop && !stack_plus2_addr &&
+                        stack_pop && stack_loop;
+  wire launch_take_normal = !abs_rr_loop && !stack_plus2_addr &&
+                            !(stack_pop && stack_loop);
+  assign addr_reg_in[23:16] =
+      ({8{launch_take_rr}} & rr_xfer_bank) |
+      ({8{launch_take_ex || launch_take_pop}} & stack_addr_bank) |
+      ({8{launch_take_normal}} & addr_upper);
+  assign addr_reg_in[15:0] =
+      ({16{launch_take_rr || launch_take_ex}} & addr_plus2) |
+      ({16{launch_take_pop}} & adda_out) |
+      ({16{launch_take_normal}} &
+       (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp));
 
   endmodule
 

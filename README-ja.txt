@@ -1,69 +1,77 @@
-v0.5.0n7 Y80e ADL — Native 24-bit Address ALU
-基準: v0.5.0n6（ユーザーによるGowin/実機31本PASS確認済み）
+v0.5.0n7b1 — CPU Address/PC one-hot AND-OR selection
+基準: 実機全31本PASS、MSX-DOS・SofaRun・Space Manbow・Z80BENCH動作確認済みのN7b。
+上書き前にN7bをGit Commitして保存すること（Commit済みの報告は未確認）。
 
-【設計】
-オリジナルY80/Y80eの独立した16bit Address ALUを24bitへ拡張。
-従来のADD/BADD用とADS(8bit符号付き変位)用の加算器を1本に統合。
-入力A/Bは従来の登録済み選択信号で選択し、符号拡張後に加算する。
-addr_sum = adda_full + addr_b_operand;
-下位16bitのADD/BADD/ADS/APAS/PASSおよびALU8(8bitゼロ拡張)は従来と同じ。
-IX/IY + d、LEA/PEAの正確な選択条件では24bit和から上位バンクを取得。
-HL/DEブロック処理も正確な加減算・方向選択条件では同じ和を使用する。
-それ以外のセレクタ組合せでは従来の上位バンク値を保つ保守的なfallbackを残す。
-旧17bit符号付き変位加算器は廃止し、bit8へのcarryを和から得て
-64KiB境界判定を行う。上位バイトの既存補正器は一部残る。
-通常の24bit ALUMATHは別回路のまま。PC/SPの更新、相対ジャンプのPC側、
-絶対アドレス・第三バイト・RMW bank保持・MBASE/16bit MSX空間選択は維持。
-Address ALU BのPCポートは24bit化するが、汎用ALUのPC値は従来通り低16bit。
-SPの選択/モードと実際のバンク選択は従来の回路を維持する。
-新規レジスタ、FSM状態、命令の追加クロック、制約変更なし。
-この段階で全アドレス経路が24bit共通化されたわけではない。
+【CPU限定の変更】
+元のY80のデータ選択と同様に、排他的な1bit選択信号で入力バスをAND、
+並列ORで合成する。優先順位はバスの各bitではなく選択信号で処理する。
+対象は次の4か所。
+1. PC上位バイト書き込み: ブロック再開、CALL/RST、RET、JP (rr)、JR、
+   通常ADLの桁上がり、PC上位保持、MBASEの8種類。
+   既存の5優先要求を排他的にし、通常更新の3種類を選択する。
+2. 24bit Address ALU出力: 24bit加算結果、Aパス、Bパス。
+3. アドレス上位バンク: ネイティブ和、境界補正値、元バンク。
+4. メモリアドレス出力: 3バイト転送、EX (SP)の+2、POP追加サイクル、
+   通常アクセス。異なる選択でも同じ入力となる上位バンク/+2を共用。
+
+元の要求が重複しても既存優先順位を維持する。全要求なしの場合も旧既定値。
+PCの直接JP確定・3バイト即値読込中の分岐、PC/SPの更新CE、算術器、
+64KiB境界補正、ADLプリフィックスや命令デコード、ALUOUT、
+マイクロシーケンス、CPUのクロック数、WAIT/CE、VDP、SDRAM、ラッパー、
+SDC/マルチサイクル制約、非ADL版、プロジェクト設定は変更なし。
+新規レジスタなし。新規テストCOMなし。
+変更FPGAファイルは datapath.v のみ。分割Verilog/include方式のまま。
 
 【適用】
-N6の動作確認済みソースをGit Commitしてから作業すること。
-ZIP内の fpga/Y80e_ADL/core_src/ 以下3ファイルを同じ場所へ上書き:
-  aluamux.v / alubmux.v / datapath.v
-changes.diffはRTL3ファイルと任意tb_com.vの確認用。
-コピーとパッチの双方を実行しない。
-他のVerilogファイル、include階層、Gowin .gprj/SDC、非ADL版は無変更。
-Gowin Include PathはN5i/N6で成功した設定を維持。
-Place Option=0で最初に比較。CPUクロックは54MHzのまま。
-sim/ は任意で既存ソースと同階層のsim/へコピーする。
-既存のRUNNOW.BAT、31本のCOM/ASMは無変更。新規COMは不要。
+1. N7bをGit Commitで保存する。
+2. ZIP中 fpga/Y80e_ADL/core_src/datapath.v を同じパスへ上書きする。
+   changes.diffは確認用。上書き後に差分を重ねて適用しない。
+3. Gowin IDEでADL版をビルド。Place Option=0、既存の設定/Include Pathを維持。
+4. 以下の実機検証とTiming Report/impl取得。
+   sim/は任意の検証用。Gowinプロジェクトに登録しない。
 
 【ローカル検証】
-静的検証: 変更ファイル3本、未変更FPGAファイル・テスト一式一致。
-N7ソースハッシュ、include方式、N6 PC carry更新経路確認。
-算術モデル(g++): 93,064,000ケースPASS。results_n7.txt参照。
-  33,554,432ケース: 符号付き変位の境界、carry8、fallback
-  20,955,136ケース: 24bit符号付き変位のバンク跨ぎ、非跨ぎ
-  33,554,432ケース: 24bitポインタの±1と旧ブロックバンク
-   5,000,000ケース: ADD/BADD/ADS/APAS/PASSとALU8下位結果
-これらは二値算術モデルであり、RTLシミュレーション結果ではない。
-Icarus Verilog/vvpは今回の環境で利用不可。
-任意の sim/run_native_n7.sh はシミュレーション環境で、
-実際のAddress ALU A/B低16、結果低16、index/block bankを
-旧式の独立した演算モデルと毎CPU CEで比較する。
-実機とGowin合成・配置配線・タイミングは未確認。
-専用キャリー配線の利用、回路規模/Fmaxの改善はGowinレポートで判定。
-上位バンクへの24bit加算伝搬が長くなる可能性があるため、
-N6の早期境界判定が有利なら部分的に維持する。
+実際の変更後RTLの選択式を抽出し、二値論理モデルで優先選択と比較。
+PC上位 32768、Address ALU 2048、上位バンク 32、アドレス出力 16384、
+合計51232件PASS。全選択信号組合せ、全データのビットパターンを検証。
+各データbitに同じAND-OR論理が適用されることを利用。
+FPGA側の他ファイルと既存テストファイルはすべてバイト一致。
+全新規wireが先に宣言されていることを確認。
+N7b以前の算術/境界検証には変更なし。
+Icarus Verilog/vvpが作業環境にないためRTLシミュレーション未実施。
+sim/run_native_n7b1.sh は別環境で既存31本のCOMを実行し、
+新規4か所のRTL出力と旧条件式を比較する監視を追加。
+静的二値検証は4状態シミュレーション、合成、配置配線、実機を代替しない。
 
-【Gowin/実機検証】
-N6比較基準: clock_54m Fmax 53.111MHz、CPUコア内部Setup最小+2.178ns、
-PC上位経路+2.982ns、wrapper→read_data CEの余裕+0.201ns。
-同一Place OptionでCPU・wrapperを含むSetup/Hold、経路、ALU/CLS/LUTを比較する。
-既存の他クロック経路の違反は別管理。
-最初にMSX-DOS起動。
-ADL09/09S/12/13/13B（特に13Bを3回）: IX/IYと変位。
-ADL17/17C: ブロック処理。ADL18/18P/19: LEA/PEA/拡張ロード。
-RUNNOW.BAT 全31本、SofaRun、Space Manbow、Z80BENCH (SofaRun経由)。
-Timing Report取得。implフォルダのZIPを保存。
+【評価基準：Place Option 0】
+                      N7          N7b
+Fmax(clock_54m)       57.688 MHz   55.229 MHz
+CPU最小Setup          +1.184 ns    +0.412 ns
+CPUコアLUT            3560         3868
+CPUコアALU              70           63
+CPUコアRegister        574          574
+全体Logic            14408        14532
+全体LUT              12709        12841
+全体ALU               1417         1409
+全体CLS               9014         8977
+N7bのCPU 54MHz同一クロックSetup/Hold違反なし。
+N7b最遅経路はページレジスタから上位HLレジスタCE。
+今回はアドレスデータ経路を優先して変更し、CEデコードは変更しない。
+GowinがAND-OR表現を元と同じLUT回路へ最適化する可能性もある。
+改善有無はFmax、LUT/CLS、PC上位・アドレス出力・最遅経路の遅延で比較。
+全体の別クロック経路タイミングも再確認。54MHzを変更しない。
+
+【実機検証】
+N7b Git Commit、N7b1ファイル上書き、Gowinビルド、新規合成警告なし、
+MSX-DOS起動、ADL09/09S/12/13/13B(3回)、
+ADL16J/16R/16C/16F/17/17C/18/18P/19/21R、
+RUNNOW.BAT全31本PASS、SofaRun、Space Manbow、Z80BENCH(SofaRun経由)、
+Timing Report/impl ZIP取得。新規COMは不要。
 
 【残工程】
-N7実機/合成評価 → N7b以降: PC/SPと残存バンク演算の共通化を段階評価
-→ N8: ADL prefixを含む命令デコード整理
-→ N9: データパス24bitネイティブ化の最終統合
-→ eZ80仕様照合、割込み・MADL/ミックスモードの未対応部分
-→ 互換性、性能、回路規模の最終評価。
-段階番号および実装範囲はN7の結果で変更しうる。
+N7b1 CPUアドレスAND-OR評価 → N7b2 必要ならALUOUT/書き戻しMUXと
+上位HL CE経路の改善 → N7c PC/SPアドレス演算や境界補正の再整理
+→ N8 命令デコード/書き戻し制御の最適化 → N9 24bitネイティブ最終統合
+→ N10以降 eZ80仕様照合、割込み/MADL/ミックスモード残機能
+→ 最終互換性、性能、FPGA全体タイミング確認。
+VDP/SDRAMのMUX変更はこのCPU実験では行わず、別工程として保留。

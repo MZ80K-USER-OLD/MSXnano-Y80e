@@ -442,7 +442,7 @@ module tb_com;
         dut.DATAPATH.upper_arith_data!==e12c_step_expected)
       $fatal(1,"Shared INC/DEC upper write data mismatch");
    if (dut.DATAPATH.block_addr24 &&
-       dut.DATAPATH.block_step_bank!==e12c_step_expected)
+       dut.DATAPATH.addr_bank_result!==e12c_step_expected)
       $fatal(1,"Shared block address bank mismatch");
    if (dut.DATAPATH.rr_math_wr) begin
      e12c_math_a=({8{dut.DATAPATH.alua_reg[`AA_HL]}} & dut.DATAPATH.hl_long[23:16]) |
@@ -475,7 +475,7 @@ module tb_com;
  always @(posedge clkc) if(resetb && cpu_ce) begin
    if (dut.DATAPATH.data_bus24[23:16] !==
        (({8{dut.DATAPATH.upper_src_arith}} & dut.DATAPATH.adder_full[23:16]) |
-        ({8{dut.DATAPATH.upper_src_lea}} & dut.DATAPATH.index_addr_upper) |
+        ({8{dut.DATAPATH.upper_src_lea}} & dut.DATAPATH.addr_bank_result) |
         ({8{dut.DATAPATH.upper_src_ex}} & dut.DATAPATH.stack_ex_upper) |
         ({8{dut.DATAPATH.upper_src_mem}} & dut.DATAPATH.data_in)) ||
        dut.DATAPATH.de_write_data24 !== {dut.DATAPATH.upper_de_data,dut.DATAPATH.de_reg_in} ||
@@ -530,7 +530,7 @@ module tb_com;
      $fatal(1,"N6 PC carry mismatch: PC=%h old=%b new=%b",
             dut.DATAPATH.pc_reg, pc_carry_n5, dut.DATAPATH.pc_inc_carry);
  `endif
- `ifdef NATIVE_N7_MONITOR
+ `ifdef NATIVE_N7B_MONITOR
  // Independent reference for the unchanged N6 low address mux ports.
  wire [15:0] n7_a_old =
     ({16{dut.DATAPATH.alua_reg[`AA_ONE]}} & 16'h0001) |
@@ -561,6 +561,23 @@ module tb_com;
  wire [7:0] n7_block_old = dut.DATAPATH.rr_step_upper +
        ((dut.DATAPATH.aluop_reg==`ALUOP_ADD && dut.DATAPATH.block_wrap) ?
         (dut.DATAPATH.alua_reg[`AA_M1]?8'hff:8'h01):8'h00);
+ // Compare the complete bank mux with the two distinct N7 results.
+ wire [14:0] n7b_take = dut.DATAPATH.bank_take;
+ wire [7:0] n7b_addr_upper_old =
+       ({8{n7b_take[14]}} & dut.DATAPATH.block_pc_bank) |
+       ({8{n7b_take[13]}} & n7_block_old) |
+       ({8{(n7b_take[12] && dut.DATAPATH.ind_rr_index) || n7b_take[1]}} & n7_index_old) |
+       ({8{(n7b_take[12] && !dut.DATAPATH.ind_rr_index) || n7b_take[4]}} & dut.DATAPATH.hl_long[23:16]) |
+       ({8{n7b_take[11] || n7b_take[10]}} & dut.DATAPATH.rr_xfer_bank) |
+       ({8{n7b_take[9]}} & dut.DATAPATH.stack_addr_bank) |
+       ({8{n7b_take[8]}} & dut.DATAPATH.ctrl_target_bank) |
+       ({8{n7b_take[7]}} & dut.DATAPATH.ctrl_indirect_bank) |
+       ({8{n7b_take[6]}} & dut.DATAPATH.pc_reg[23:16]) |
+       ({8{n7b_take[5]}} & dut.DATAPATH.jp_upper) |
+       ({8{n7b_take[3]}} & dut.DATAPATH.bc_long[23:16]) |
+       ({8{n7b_take[2]}} & dut.DATAPATH.de_long[23:16]) |
+       ({8{n7b_take[0]}} & dut.DATAPATH.mem_addr_bank) |
+       ({8{!(|dut.DATAPATH.bank_req)}} & dut.DATAPATH.mbase);
  reg [15:0] n7_alu_old;
  always @(posedge clkc) if (resetb && cpu_ce) begin
    case(dut.DATAPATH.aluop_reg)
@@ -572,9 +589,51 @@ module tb_com;
    if (dut.DATAPATH.adda_in!==n7_a_old ||
        dut.DATAPATH.addb_in!==n7_b_old ||
        dut.DATAPATH.adda_out!==n7_alu_old ||
-       dut.DATAPATH.index_addr_upper!==n7_index_old ||
-       dut.DATAPATH.block_step_bank!==n7_block_old)
-     $fatal(1,"N7 legacy Address ALU / upper bank mismatch PC=%h",dut.DATAPATH.pc_reg);
+       dut.DATAPATH.addr_bank_result!==
+             (dut.DATAPATH.block24 ? n7_block_old : n7_index_old) ||
+       dut.DATAPATH.addr_upper!==n7b_addr_upper_old)
+     $fatal(1,"N7b legacy Address ALU / shared bank mismatch PC=%h",dut.DATAPATH.pc_reg);
+   if ((n7b_take[13] && !dut.DATAPATH.block24) ||
+       (dut.DATAPATH.block24 &&
+        ((n7b_take[12] && dut.DATAPATH.ind_rr_index) || n7b_take[1] ||
+         dut.DATAPATH.upper_src_lea || dut.DATAPATH.pea24)))
+     $fatal(1,"N7b incompatible shared bank consumers PC=%h",dut.DATAPATH.pc_reg);
+ end
+ `endif
+ `ifdef NATIVE_N7B1_MONITOR
+ // N7b reference equations; this checks the actual RTL combiner outputs
+ // before each enabled edge, including cycles that do not consume them.
+ wire [7:0] n7b1_pc_old =
+      dut.DATAPATH.block_pc_target ? dut.DATAPATH.block_pc_bank :
+      dut.DATAPATH.ctrl_target ? dut.DATAPATH.ctrl_target_bank :
+      (dut.DATAPATH.ctrl_ret && dut.state_reg == `sPCA) ? dut.DATAPATH.stack_ex_upper :
+      (dut.DATAPATH.ctrl_indirect && dut.state_reg == `sPCO) ? dut.DATAPATH.ctrl_indirect_bank :
+      (dut.DATAPATH.ctrl_rel && dut.state_reg == `sPCA) ? dut.DATAPATH.pc_rel_bank :
+      adl_mode ? ((dut.DATAPATH.pc_inc_carry && dut.state_reg != `sPCA) ?
+           dut.DATAPATH.pc_inc_bank : dut.DATAPATH.pc_reg[23:16]) : mbase;
+ wire [23:0] n7b1_addr_alu_old =
+      (dut.DATAPATH.addr_add || dut.DATAPATH.addr_signed) ? dut.DATAPATH.addr_sum :
+      (dut.DATAPATH.aluop_reg == `ALUOP_APAS) ? dut.DATAPATH.adda_full : dut.DATAPATH.addb_full;
+ wire [7:0] n7b1_addr_bank_old =
+      dut.DATAPATH.addr_bank_native ? dut.DATAPATH.addr_sum[23:16] :
+      (dut.DATAPATH.addr_bank_wrap ? dut.DATAPATH.addr_bank_adjusted : dut.DATAPATH.addr_bank_base);
+ wire [23:0] n7b1_addr_launch_old =
+      dut.DATAPATH.abs_rr_loop ? {dut.DATAPATH.rr_xfer_bank, dut.DATAPATH.addr_plus2} :
+      dut.DATAPATH.stack_plus2_addr ? {dut.DATAPATH.stack_addr_bank, dut.DATAPATH.addr_plus2} :
+      (dut.DATAPATH.stack_pop && dut.DATAPATH.stack_loop) ?
+        {dut.DATAPATH.stack_addr_bank, dut.DATAPATH.adda_out} :
+        {dut.DATAPATH.addr_upper,
+         (dut.DATAPATH.addr_alu8 | dut.DATAPATH.addr_alu | dut.DATAPATH.addr_hl |
+          dut.DATAPATH.addr_pc | dut.DATAPATH.addr_sp)};
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   if (!$isunknown(n7b1_pc_old) && dut.DATAPATH.pc_bank_write !== n7b1_pc_old)
+     $fatal(1,"N7b1 PC bank select mismatch");
+   if (!$isunknown(n7b1_addr_alu_old) && dut.DATAPATH.addr_alu_full !== n7b1_addr_alu_old)
+     $fatal(1,"N7b1 address ALU select mismatch");
+   if (!$isunknown(n7b1_addr_bank_old) && dut.DATAPATH.addr_bank_result !== n7b1_addr_bank_old)
+     $fatal(1,"N7b1 address bank select mismatch");
+   if (!$isunknown(n7b1_addr_launch_old) && dut.DATAPATH.addr_reg_in !== n7b1_addr_launch_old)
+     $fatal(1,"N7b1 address launch mux mismatch");
  end
  `endif
 endmodule

@@ -1,0 +1,5 @@
+PASS: N7b exact split RTL hashes, native 24-bit adder unchanged, one fallback adder
+PASS: instruction class exclusion for all page/opcode/mode/guard combinations: 131,072 cases
+NOTE: binary static check, not RTL simulation or timing proof.
+PASS: selected fallback/native bank equivalence: 1048576 cases
+PASS: merged bank masks vs two N7 results: 4194304 cases

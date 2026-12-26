@@ -1,291 +1,157 @@
---- a/fpga/Y80e_ADL/core_src/aluamux.v
-+++ b/fpga/Y80e_ADL/core_src/aluamux.v
-@@ -22,7 +22,7 @@
-   input  [15:0] pc_reg;        /* pc register output                                       */
-   input  [15:0] tmp_reg;       /* tmp register output                                      */
-   input  [`ALUA_IDX:0] alua_reg;   /* pipelined alu input a mux control                    */
--  output [15:0] adda_in;       /* address alu a input bus                                  */
-+  output [23:0] adda_in;       /* address alu a input bus                                  */
-   output [23:0] alua_in;       /* alu a input bus                                          */
- 
-   /*****************************************************************************************/
-@@ -35,9 +35,9 @@
-   reg  [23:0] alua_in_6,  alua_in_7,  alua_in_8,  alua_in_9,  alua_in_10, alua_in_11;
-   reg  [23:0] alua_in_12, alua_in_13, alua_in_14;
- 
--  wire [15:0] adda_in;
--  wire [15:0] adda_in_0,  adda_in_1,  adda_in_2,  adda_in_4,  adda_in_5,  adda_in_12;
--  wire [15:0] adda_in_14;
-+  wire [23:0] adda_in;
-+  wire [23:0] adda_in_0,  adda_in_1,  adda_in_2,  adda_in_4,  adda_in_5,  adda_in_12;
-+  wire [23:0] adda_in_14;
- 
-   /*****************************************************************************************/
-   /*                                                                                       */
-@@ -91,13 +91,14 @@
-   /* address alu input a select                                                            */
-   /*                                                                                       */
-   /*****************************************************************************************/
--  assign adda_in_0  = (alua_reg[`AA_ONE]) ? 16'h0001           : 16'h0000;
--  assign adda_in_1  = (alua_reg[`AA_M1])  ? 16'hffff           : 16'h0000;
--  assign adda_in_2  = (alua_reg[`AA_M2])  ? 16'hfffe           : 16'h0000;
--  assign adda_in_4  = (alua_reg[`AA_IX])  ? ix_reg[15:0]       : 16'h0000;
--  assign adda_in_5  = (alua_reg[`AA_IY])  ? iy_reg[15:0]       : 16'h0000;
--  assign adda_in_12 = (alua_reg[`AA_INT]) ? int_addr           : 16'h0000;
--  assign adda_in_14 = (alua_reg[`AA_RST]) ? {8'h00,  rst_addr} : 16'h0000;
-+  // N7: sign-extend step constants, retain the index register's bank.
-+  assign adda_in_0  = (alua_reg[`AA_ONE]) ? 24'h000001 : 24'h000000;
-+  assign adda_in_1  = (alua_reg[`AA_M1])  ? 24'hffffff : 24'h000000;
-+  assign adda_in_2  = (alua_reg[`AA_M2])  ? 24'hfffffe : 24'h000000;
-+  assign adda_in_4  = (alua_reg[`AA_IX])  ? ix_reg : 24'h000000;
-+  assign adda_in_5  = (alua_reg[`AA_IY])  ? iy_reg : 24'h000000;
-+  assign adda_in_12 = (alua_reg[`AA_INT]) ? {8'h00, int_addr} : 24'h000000;
-+  assign adda_in_14 = (alua_reg[`AA_RST]) ? {16'h0000, rst_addr} : 24'h000000;
- 
-   assign adda_in = adda_in_0  | adda_in_1  | adda_in_2  | adda_in_4  | adda_in_5 |
-                    adda_in_12 | adda_in_14;
---- a/fpga/Y80e_ADL/core_src/alubmux.v
-+++ b/fpga/Y80e_ADL/core_src/alubmux.v
-@@ -16,11 +16,11 @@
-   input  [23:0] hl_reg_out;    /* hl register output                                       */
-   input  [23:0] ix_reg;        /* ix register output                                       */
-   input  [23:0] iy_reg;        /* iy register output                                       */
--  input  [15:0] pc_reg;        /* pc register output                                       */
-+  input  [23:0] pc_reg;        /* pc register output                                       */
-   input  [23:0] sp_reg;        /* sp register output                                       */
-   input  [15:0] tmp_reg;       /* temporary register output                                */
-   input  [`ALUB_IDX:0] alub_reg;   /* pipelined alu input b mux control                    */
--  output [15:0] addb_in;       /* address alu b input bus                                  */
-+  output [23:0] addb_in;       /* address alu b input bus                                  */
-   output [23:0] alub_in;       /* alu b input bus                                          */
- 
-   /*****************************************************************************************/
-@@ -33,9 +33,9 @@
-   reg  [23:0] alub_mux_1, alub_mux_2, alub_mux_3, alub_mux_4, alub_mux_5;
-   reg  [23:0] alub_mux_6, alub_mux_7, alub_mux_8, alub_mux_9, alub_mux_10, alub_mux_11;
- 
--  wire [15:0] addb_in;
--  wire [15:0] addb_mux_2, addb_mux_3, addb_mux_4, addb_mux_5, addb_mux_6, addb_mux_7;
--  wire [15:0] addb_mux_8, addb_mux_9, addb_mux_10, addb_mux_12;
-+  wire [23:0] addb_in;
-+  wire [23:0] addb_mux_2, addb_mux_3, addb_mux_4, addb_mux_5, addb_mux_6, addb_mux_7;
-+  wire [23:0] addb_mux_8, addb_mux_9, addb_mux_10, addb_mux_12;
- 
-   /*****************************************************************************************/
-   /*                                                                                       */
-@@ -65,7 +65,7 @@
-     if (alub_reg[`AB_DIN]) alub_mux_8  = {8'h00, din1_reg, din0_reg};
-     if (alub_reg[`AB_IO])  alub_mux_9  = {8'h00, af_reg_out[15:8], din0_reg};
-     if (alub_reg[`AB_TMP]) alub_mux_10 =  {8'h00, tmp_reg};
--    if (alub_reg[`AB_PC])  alub_mux_11 = {8'h00, pc_reg};
-+    if (alub_reg[`AB_PC])  alub_mux_11 = {8'h00, pc_reg[15:0]};
-     end
- 
-   always @ (alub_mux_1 or alub_mux_2 or alub_mux_3 or alub_mux_4 or alub_mux_5 or
-@@ -85,16 +85,18 @@
-   /* address alu input b select                                                            */
-   /*                                                                                       */
-   /*****************************************************************************************/
--  assign addb_mux_2  = (alub_reg[`AB_BC])  ? bc_reg_out[15:0]                   : 16'h0;
--  assign addb_mux_3  = (alub_reg[`AB_DE])  ? de_reg_out[15:0]                   : 16'h0;
--  assign addb_mux_4  = (alub_reg[`AB_HL])  ? hl_reg_out[15:0]                   : 16'h0;
--  assign addb_mux_5  = (alub_reg[`AB_IX])  ? ix_reg[15:0]                       : 16'h0;
--  assign addb_mux_6  = (alub_reg[`AB_IY])  ? iy_reg[15:0]                       : 16'h0;
--  assign addb_mux_7  = (alub_reg[`AB_SP])  ? sp_reg[15:0]                       : 16'h0;
--  assign addb_mux_8  = (alub_reg[`AB_DIN]) ? {din1_reg, din0_reg}         : 16'h0;
--  assign addb_mux_9  = (alub_reg[`AB_IO])  ? {af_reg_out[15:8], din0_reg} : 16'h0;
--  assign addb_mux_10 = (alub_reg[`AB_TMP]) ? tmp_reg                      : 16'h0;
--  assign addb_mux_12 = (alub_reg[`AB_ADR]) ? pc_reg                       : 16'h0;
-+  // N7: only the address port gets full PC and the native banks.
-+  // The legacy/general ALU PC operand above remains zero-extended.
-+  assign addb_mux_2  = (alub_reg[`AB_BC])  ? bc_reg_out : 24'h000000;
-+  assign addb_mux_3  = (alub_reg[`AB_DE])  ? de_reg_out : 24'h000000;
-+  assign addb_mux_4  = (alub_reg[`AB_HL])  ? hl_reg_out : 24'h000000;
-+  assign addb_mux_5  = (alub_reg[`AB_IX])  ? ix_reg : 24'h000000;
-+  assign addb_mux_6  = (alub_reg[`AB_IY])  ? iy_reg : 24'h000000;
-+  assign addb_mux_7  = (alub_reg[`AB_SP])  ? sp_reg : 24'h000000;
-+  assign addb_mux_8  = (alub_reg[`AB_DIN]) ? {8'h00, din1_reg, din0_reg} : 24'h000000;
-+  assign addb_mux_9  = (alub_reg[`AB_IO])  ? {8'h00, af_reg_out[15:8], din0_reg} : 24'h000000;
-+  assign addb_mux_10 = (alub_reg[`AB_TMP]) ? {8'h00, tmp_reg} : 24'h000000;
-+  assign addb_mux_12 = (alub_reg[`AB_ADR]) ? pc_reg : 24'h000000;
- 
-   assign addb_in =  addb_mux_2 | addb_mux_3 | addb_mux_4 | addb_mux_5  | addb_mux_6 |
-                     addb_mux_7  | addb_mux_8 |addb_mux_9 | addb_mux_10 | addb_mux_12;
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -151,8 +151,11 @@
-   wire   [7:0] new_flags;                                  /* new flag byte                */
-   wire   [7:0] rst_addr;                                   /* restart address              */
-   wire   [7:0] shft_out;                                   /* shift result                 */
--  wire  [15:8] bsign_ext;                                  /* address alu b sign extend    */
--  wire  [15:0] adda_in, addb_in;                           /* address alu inputs           */
-+  wire  [23:0] adda_full, addb_full;                      /* native address ALU inputs    */
-+  wire  [15:0] adda_in = adda_full[15:0];                 /* old low-word view            */
-+  wire  [15:0] addb_in = addb_full[15:0];
-+  wire  [23:0] addr_sum;                                  /* common address adder         */
-+  wire  [23:0] addr_alu_full;                             /* native address ALU result    */
-   wire  [15:0] adder_out;                                  /* math result                  */
-   wire  [15:0] addr_alu8, addr_alu, addr_hl, addr_pc, addr_sp; /* address mux terms            */
-   wire  [23:0] addr_reg_in;                                /* address register input       */
-@@ -218,7 +221,7 @@
-   reg    [7:0] ii_reg, rr_reg;
-   reg    [7:0] din0_reg, din1_reg;                         /* data input registers         */
-   reg    [7:0] dout_io_reg, dout_mem_reg;                  /* data output registers        */
--  reg   [15:0] adda_out;                                   /* address alu out              */
-+  wire  [15:0] adda_out = addr_alu_full[15:0];              /* legacy address ALU output    */
-   reg   [15:0] int_addr;                                   /* interrupt address            */
-   reg   [23:0] ix24_reg, iy24_reg;
-   wire [15:0] ix_reg = ix24_reg[15:0];
-@@ -370,8 +373,15 @@
-   // mux path. All block ADD producers select A=+1/-1 and B=BC/DE/HL.
-   wire [7:0] block_addr_step = rr_step_upper +
-                             (alua_reg[`AA_M1] ? 8'hff : 8'h01);
--  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
--                            block_addr_step : rr_step_upper;
-+  // The same address sum also produces the HL/DE +/-1 bank for exact
-+  // block selectors. Keep the old formula for every other combination;
-+  // no reliance on undocumented microstate exclusions.
-+  wire block_native_addr = (aluop_reg == `ALUOP_ADD) &&
-+      ((inst_reg[3] && (alua_reg == `ALUA_M1)) ||
-+       (!inst_reg[3] && (alua_reg == `ALUA_ONE))) &&
-+      ((alub_reg == `ALUB_HL) || (alub_reg == `ALUB_DE));
-+  wire [7:0] block_step_bank = block_native_addr ? addr_sum[23:16] :
-+      ((aluop_reg == `ALUOP_ADD && block_wrap) ? block_addr_step : rr_step_upper);
-   wire [7:0] upper_arith_data = adder_full[23:16];
-   wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
-                        (page_reg == `FD_PAGE)) &&
-@@ -1125,16 +1135,16 @@
-   /* alu input selects                                                                     */
-   /*                                                                                       */
-   /*****************************************************************************************/
--  aluamux AMUX ( .adda_in(adda_in), .alua_in(alua_full), .alua_reg(alua_reg),
-+  aluamux AMUX ( .adda_in(adda_full), .alua_in(alua_full), .alua_reg(alua_reg),
-                  .aa_reg_out(aa_reg_out), .bit_mask(bit_mask), .daa_out(daa_out),
-                  .hl_reg_out(hl_long), .ii_reg(ii_reg), .int_addr(int_addr),
-                  .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg[15:0]), .rr_reg(rr_reg),
-                  .rst_addr(rst_addr), .tmp_reg(tmp_reg) );
- 
--  alubmux BMUX ( .addb_in(addb_in), .alub_in(alub_full), .alub_reg(alub_reg),
-+  alubmux BMUX ( .addb_in(addb_full), .alub_in(alub_full), .alub_reg(alub_reg),
-                  .af_reg_out(af_reg_out), .bc_reg_out(bc_long), .de_reg_out(de_long),
-                  .din0_reg(din0_reg), .din1_reg(din1_reg), .hl_reg_out(hl_long),
--                 .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg[15:0]), .sp_reg({spl_reg[23:16], sp_active}),
-+                 .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg), .sp_reg({spl_reg[23:16], sp_active}),
-                  .tmp_reg(tmp_reg) );
- 
-   /*****************************************************************************************/
-@@ -1207,22 +1217,16 @@
-   /* address alu                                                                           */
-   /*                                                                                       */
-   /*****************************************************************************************/
--  assign bsign_ext = {addb_in[7],  addb_in[7],  addb_in[7],  addb_in[7],
--                      addb_in[7],  addb_in[7],  addb_in[7],  addb_in[7]};
--
--  // v050e4: reuse the existing signed-displacement address adder.
--  // Zero-extend the 16-bit operands to expose the carry from bit 15.
--  wire [16:0] addr_disp_sum = {1'b0, adda_in} +
--                             {1'b0, bsign_ext[15:8], addb_in[7:0]};
--  always @ (aluop_reg or adda_in or addb_in or addr_disp_sum) begin
--    case (aluop_reg)
--      `ALUOP_ADS:  adda_out = addr_disp_sum[15:0];
--      `ALUOP_BADD,
--      `ALUOP_ADD:  adda_out = adda_in + addb_in;
--      `ALUOP_APAS: adda_out = adda_in;
--      default:     adda_out = addb_in;
--      endcase
--    end
-+  // N7: the original ADD/ADS address paths now share one native
-+  // 24-bit addition. Select the signed byte before the carry chain.
-+  // Legacy ADD/BADD/ADS low-word and APAS/PASS results are identical.
-+  wire addr_signed = (aluop_reg == `ALUOP_ADS);
-+  wire addr_add = (aluop_reg == `ALUOP_ADD) || (aluop_reg == `ALUOP_BADD);
-+  wire [23:0] addr_b_operand = addr_signed ?
-+                         {{16{addb_full[7]}}, addb_full[7:0]} : addb_full;
-+  assign addr_sum = adda_full + addr_b_operand;
-+  assign addr_alu_full = (addr_add || addr_signed) ? addr_sum :
-+                         (aluop_reg == `ALUOP_APAS) ? adda_full : addb_full;
+@@ -655,6 +655,31 @@
+   wire ctrl_target = ctrl_push && state_reg == `sWR2B;
+   wire [7:0] ctrl_target_bank = ctrl_rst ? 8'h00 : jp_upper;
+   wire [7:0] ctrl_indirect_bank = rr_step_upper;
++  // N7b1: decode priority once, then gate each PC bank in parallel.
++  // Preserve the N7b ordering even if several requests are asserted.
++  // RST/CALL, RET, JP (rr), JR and block restart retain their own banks.
++  wire [4:0] pc_bank_req = {
++      block_pc_target, ctrl_target,
++      (ctrl_ret && state_reg == `sPCA),
++      (ctrl_indirect && state_reg == `sPCO),
++      (ctrl_rel && state_reg == `sPCA)};
++  wire [4:0] pc_bank_take;
++  assign pc_bank_take[4] = pc_bank_req[4];
++  assign pc_bank_take[3] = pc_bank_req[3] && !pc_bank_req[4];
++  assign pc_bank_take[2] = pc_bank_req[2] && !(|pc_bank_req[4:3]);
++  assign pc_bank_take[1] = pc_bank_req[1] && !(|pc_bank_req[4:2]);
++  assign pc_bank_take[0] = pc_bank_req[0] && !(|pc_bank_req[4:1]);
++  wire pc_bank_default = !(|pc_bank_req);
++  wire pc_bank_step = pc_inc_carry && state_reg != `sPCA;
++  wire [7:0] pc_bank_write =
++      ({8{pc_bank_take[4]}} & block_pc_bank) |
++      ({8{pc_bank_take[3]}} & ctrl_target_bank) |
++      ({8{pc_bank_take[2]}} & stack_ex_upper) |
++      ({8{pc_bank_take[1]}} & ctrl_indirect_bank) |
++      ({8{pc_bank_take[0]}} & pc_rel_bank) |
++      ({8{pc_bank_default && adl_mode && pc_bank_step}} & pc_inc_bank) |
++      ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
++      ({8{pc_bank_default && !adl_mode}} & mbase);
+   wire abs_mem24 = imm_long && ((page_reg == `MAIN_PG && op_abs_a) || abs_rr_opcode);
+   wire ld_imm24 = data_long && imm_long &&
+                   ((page_reg == `MAIN_PG && op_ldimm_main) ||
+@@ -829,14 +854,7 @@
+           pc_reg <= {adl_mode ? pc_seq_bank : mbase, pc_inc_low};
+         else
+           // Keep all upper-byte choices on the PC data path.
+-          pc_reg <= {block_pc_target ? block_pc_bank :
+-                     ctrl_target ? ctrl_target_bank :
+-                     (ctrl_ret && state_reg == `sPCA) ? stack_ex_upper :
+-                     (ctrl_indirect && state_reg == `sPCO) ? ctrl_indirect_bank :
+-                     (ctrl_rel && state_reg == `sPCA) ? pc_rel_bank :
+-                     adl_mode ? ((pc_inc_carry && state_reg != `sPCA) ?
+-                                 pc_inc_bank : pc_reg[23:16]) : mbase,
+-                     data_bus};
++          pc_reg <= {pc_bank_write, data_bus};
+       end
+       if (ld_rr)
+         rr_reg  <= data_bus[15:8];
+@@ -1218,8 +1236,15 @@
+   wire [23:0] addr_b_operand = addr_signed ?
+                          {{16{addb_full[7]}}, addb_full[7:0]} : addb_full;
+   assign addr_sum = adda_full + addr_b_operand;
+-  assign addr_alu_full = (addr_add || addr_signed) ? addr_sum :
+-                         (aluop_reg == `ALUOP_APAS) ? adda_full : addb_full;
++  // N7b1: one-hot selection of the shared address adder or a pass
++  // operand. Other binary ALU opcodes keep the B-pass default.
++  wire addr_take_sum = addr_add || addr_signed;
++  wire addr_take_a = !addr_take_sum && (aluop_reg == `ALUOP_APAS);
++  wire addr_take_b = !addr_take_sum && (aluop_reg != `ALUOP_APAS);
++  assign addr_alu_full =
++      ({24{addr_take_sum}} & addr_sum) |
++      ({24{addr_take_a}} & adda_full) |
++      ({24{addr_take_b}} & addb_full);
  
    assign addr_alu8 = (addsel_reg[`AD_ALU8]) ? {8'h00, adda_out[7:0]}   : 16'h0000;
    assign addr_alu = (addsel_reg[`AD_ALU]) ? adda_out   : 16'h0000;
-@@ -1287,14 +1291,20 @@
-                     (index_cb_page && cb_rmw));
-   wire rmw_bank24 = data_long && (state_reg == `sRD2B) &&
-                     (rmw_hl || rmw_index);
--  // For +d, carry increments the bank. For -d, absence of carry
--  // decrements it. Compute the adjusted bank in parallel with the low word.
--  // The registered ALUA selection also handles ED LEA/PEA (not DD/FD).
-+  // N7: use the native address sum for exact IX/IY signed displacement
-+  // selections (including LEA and PEA). Preserve the old index-upper
-+  // value even in other states: the carry into bit 8 is identical for
-+  // ADD and ADS, and +/-d can cross a bank only from 00xx/FFxx.
-+  // The fallback is a boundary check, not a second 16-bit address adder.
-   wire [7:0] index_upper = alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16];
--  wire [7:0] index_adjusted = index_upper +
--                              (addb_in[7] ? 8'hff : 8'h01);
--  assign index_addr_upper = (addr_disp_sum[16] ^ addb_in[7]) ?
--                            index_adjusted : index_upper;
-+  wire addr_carry8 = addr_sum[8] ^ adda_full[8] ^ addr_b_operand[8];
-+  wire index_wrap = addb_in[7] ? (!(|adda_in[15:8]) && !addr_carry8) :
-+                                ((&adda_in[15:8]) && addr_carry8);
-+  wire [7:0] index_adjusted = index_upper + (addb_in[7] ? 8'hff : 8'h01);
-+  wire index_native_addr = addr_signed &&
-+                          ((alua_reg == `ALUA_IX) || (alua_reg == `ALUA_IY));
-+  assign index_addr_upper = index_native_addr ? addr_sum[23:16] :
-+                            (index_wrap ? index_adjusted : index_upper);
+@@ -1304,8 +1329,15 @@
+   wire addr_bank_wrap = block24 ? (aluop_reg == `ALUOP_ADD && block_wrap) : index_wrap;
+   wire addr_bank_native = block24 ? block_native_addr : index_native_addr;
+   wire [7:0] addr_bank_adjusted = addr_bank_base + (addr_bank_dec ? 8'hff : 8'h01);
+-  assign addr_bank_result = addr_bank_native ? addr_sum[23:16] :
+-                            (addr_bank_wrap ? addr_bank_adjusted : addr_bank_base);
++  // N7b1: native sum has priority over the shared boundary fallback.
++  // Select the data in parallel; leave the +/-1 carry chain unchanged.
++  wire addr_bank_take_native = addr_bank_native;
++  wire addr_bank_take_wrap = !addr_bank_native && addr_bank_wrap;
++  wire addr_bank_take_base = !addr_bank_native && !addr_bank_wrap;
++  assign addr_bank_result =
++      ({8{addr_bank_take_native}} & addr_sum[23:16]) |
++      ({8{addr_bank_take_wrap}} & addr_bank_adjusted) |
++      ({8{addr_bank_take_base}} & addr_bank_base);
    // First two bytes use the existing ADR2 and RD1B/WR1B address ALU.
    // The third launches at RD2B/WR2B while preserving the original PC path.
    // Only long data operations carry across 64 KiB.
+@@ -1391,10 +1423,23 @@
+       ({8{bank_take[2]}} & de_long[23:16]) |
+       ({8{bank_take[0]}} & mem_addr_bank) |
+       ({8{!(|bank_req)}} & mbase);
+-  assign addr_reg_in = abs_rr_loop ? {rr_xfer_bank, addr_plus2} :
+-                       stack_plus2_addr ? {stack_addr_bank, addr_plus2} :
+-                       (stack_pop && stack_loop) ? {stack_addr_bank, adda_out} :
+-                       {addr_upper, (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp)};
++  // N7b1: decode the launch override priority before the address bus.
++  // Share identical bank/+2 terms instead of cascading 24-bit muxes.
++  wire launch_take_rr = abs_rr_loop;
++  wire launch_take_ex = !abs_rr_loop && stack_plus2_addr;
++  wire launch_take_pop = !abs_rr_loop && !stack_plus2_addr &&
++                        stack_pop && stack_loop;
++  wire launch_take_normal = !abs_rr_loop && !stack_plus2_addr &&
++                            !(stack_pop && stack_loop);
++  assign addr_reg_in[23:16] =
++      ({8{launch_take_rr}} & rr_xfer_bank) |
++      ({8{launch_take_ex || launch_take_pop}} & stack_addr_bank) |
++      ({8{launch_take_normal}} & addr_upper);
++  assign addr_reg_in[15:0] =
++      ({16{launch_take_rr || launch_take_ex}} & addr_plus2) |
++      ({16{launch_take_pop}} & adda_out) |
++      ({16{launch_take_normal}} &
++       (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp));
+ 
+   endmodule
+ 
 --- a/sim/tb_com.v
 +++ b/sim/tb_com.v
-@@ -530,4 +530,51 @@
-      $fatal(1,"N6 PC carry mismatch: PC=%h old=%b new=%b",
-             dut.DATAPATH.pc_reg, pc_carry_n5, dut.DATAPATH.pc_inc_carry);
+@@ -600,4 +600,40 @@
+      $fatal(1,"N7b incompatible shared bank consumers PC=%h",dut.DATAPATH.pc_reg);
+  end
   `endif
-+ `ifdef NATIVE_N7_MONITOR
-+ // Independent reference for the unchanged N6 low address mux ports.
-+ wire [15:0] n7_a_old =
-+    ({16{dut.DATAPATH.alua_reg[`AA_ONE]}} & 16'h0001) |
-+    ({16{dut.DATAPATH.alua_reg[`AA_M1]}} & 16'hffff) |
-+    ({16{dut.DATAPATH.alua_reg[`AA_M2]}} & 16'hfffe) |
-+    ({16{dut.DATAPATH.alua_reg[`AA_IX]}} & dut.DATAPATH.ix_reg) |
-+    ({16{dut.DATAPATH.alua_reg[`AA_IY]}} & dut.DATAPATH.iy_reg) |
-+    ({16{dut.DATAPATH.alua_reg[`AA_INT]}} & dut.DATAPATH.int_addr) |
-+    ({16{dut.DATAPATH.alua_reg[`AA_RST]}} & {8'h00,dut.DATAPATH.rst_addr});
-+ wire [15:0] n7_b_old =
-+    ({16{dut.DATAPATH.alub_reg[`AB_BC]}} & dut.DATAPATH.bc_reg_out) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_DE]}} & dut.DATAPATH.de_reg_out) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_HL]}} & dut.DATAPATH.hl_reg_out) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_IX]}} & dut.DATAPATH.ix_reg) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_IY]}} & dut.DATAPATH.iy_reg) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_SP]}} & dut.DATAPATH.sp_active) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_DIN]}} & {dut.DATAPATH.din1_reg,dut.DATAPATH.din0_reg}) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_IO]}} & {dut.DATAPATH.af_reg_out[15:8],dut.DATAPATH.din0_reg}) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_TMP]}} & dut.DATAPATH.tmp_reg) |
-+    ({16{dut.DATAPATH.alub_reg[`AB_ADR]}} & dut.DATAPATH.pc_reg[15:0]);
-+ wire [16:0] n7_disp_old = {1'b0,n7_a_old} +
-+                 {1'b0,{8{n7_b_old[7]}},n7_b_old[7:0]};
-+ wire [7:0] n7_index_upper_old = dut.DATAPATH.alua_reg[`AA_IY] ?
-+                 dut.DATAPATH.iy_long[23:16] : dut.DATAPATH.ix_long[23:16];
-+ wire [7:0] n7_index_old = n7_index_upper_old +
-+      ((n7_disp_old[16]^n7_b_old[7]) ?
-+       (n7_b_old[7]?8'hff:8'h01):8'h00);
-+ wire [7:0] n7_block_old = dut.DATAPATH.rr_step_upper +
-+       ((dut.DATAPATH.aluop_reg==`ALUOP_ADD && dut.DATAPATH.block_wrap) ?
-+        (dut.DATAPATH.alua_reg[`AA_M1]?8'hff:8'h01):8'h00);
-+ reg [15:0] n7_alu_old;
++ `ifdef NATIVE_N7B1_MONITOR
++ // N7b reference equations; this checks the actual RTL combiner outputs
++ // before each enabled edge, including cycles that do not consume them.
++ wire [7:0] n7b1_pc_old =
++      dut.DATAPATH.block_pc_target ? dut.DATAPATH.block_pc_bank :
++      dut.DATAPATH.ctrl_target ? dut.DATAPATH.ctrl_target_bank :
++      (dut.DATAPATH.ctrl_ret && dut.state_reg == `sPCA) ? dut.DATAPATH.stack_ex_upper :
++      (dut.DATAPATH.ctrl_indirect && dut.state_reg == `sPCO) ? dut.DATAPATH.ctrl_indirect_bank :
++      (dut.DATAPATH.ctrl_rel && dut.state_reg == `sPCA) ? dut.DATAPATH.pc_rel_bank :
++      adl_mode ? ((dut.DATAPATH.pc_inc_carry && dut.state_reg != `sPCA) ?
++           dut.DATAPATH.pc_inc_bank : dut.DATAPATH.pc_reg[23:16]) : mbase;
++ wire [23:0] n7b1_addr_alu_old =
++      (dut.DATAPATH.addr_add || dut.DATAPATH.addr_signed) ? dut.DATAPATH.addr_sum :
++      (dut.DATAPATH.aluop_reg == `ALUOP_APAS) ? dut.DATAPATH.adda_full : dut.DATAPATH.addb_full;
++ wire [7:0] n7b1_addr_bank_old =
++      dut.DATAPATH.addr_bank_native ? dut.DATAPATH.addr_sum[23:16] :
++      (dut.DATAPATH.addr_bank_wrap ? dut.DATAPATH.addr_bank_adjusted : dut.DATAPATH.addr_bank_base);
++ wire [23:0] n7b1_addr_launch_old =
++      dut.DATAPATH.abs_rr_loop ? {dut.DATAPATH.rr_xfer_bank, dut.DATAPATH.addr_plus2} :
++      dut.DATAPATH.stack_plus2_addr ? {dut.DATAPATH.stack_addr_bank, dut.DATAPATH.addr_plus2} :
++      (dut.DATAPATH.stack_pop && dut.DATAPATH.stack_loop) ?
++        {dut.DATAPATH.stack_addr_bank, dut.DATAPATH.adda_out} :
++        {dut.DATAPATH.addr_upper,
++         (dut.DATAPATH.addr_alu8 | dut.DATAPATH.addr_alu | dut.DATAPATH.addr_hl |
++          dut.DATAPATH.addr_pc | dut.DATAPATH.addr_sp)};
 + always @(posedge clkc) if (resetb && cpu_ce) begin
-+   case(dut.DATAPATH.aluop_reg)
-+     `ALUOP_ADS: n7_alu_old=n7_disp_old[15:0];
-+     `ALUOP_ADD,`ALUOP_BADD: n7_alu_old=n7_a_old+n7_b_old;
-+     `ALUOP_APAS: n7_alu_old=n7_a_old;
-+     default: n7_alu_old=n7_b_old;
-+   endcase
-+   if (dut.DATAPATH.adda_in!==n7_a_old ||
-+       dut.DATAPATH.addb_in!==n7_b_old ||
-+       dut.DATAPATH.adda_out!==n7_alu_old ||
-+       dut.DATAPATH.index_addr_upper!==n7_index_old ||
-+       dut.DATAPATH.block_step_bank!==n7_block_old)
-+     $fatal(1,"N7 legacy Address ALU / upper bank mismatch PC=%h",dut.DATAPATH.pc_reg);
++   if (!$isunknown(n7b1_pc_old) && dut.DATAPATH.pc_bank_write !== n7b1_pc_old)
++     $fatal(1,"N7b1 PC bank select mismatch");
++   if (!$isunknown(n7b1_addr_alu_old) && dut.DATAPATH.addr_alu_full !== n7b1_addr_alu_old)
++     $fatal(1,"N7b1 address ALU select mismatch");
++   if (!$isunknown(n7b1_addr_bank_old) && dut.DATAPATH.addr_bank_result !== n7b1_addr_bank_old)
++     $fatal(1,"N7b1 address bank select mismatch");
++   if (!$isunknown(n7b1_addr_launch_old) && dut.DATAPATH.addr_reg_in !== n7b1_addr_launch_old)
++     $fatal(1,"N7b1 address launch mux mismatch");
 + end
 + `endif
  endmodule

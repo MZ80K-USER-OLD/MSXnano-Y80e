@@ -1,0 +1,8 @@
+PASS PC bank: 32,768 exhaustive binary select/data combinations
+PASS address ALU: 2,048 exhaustive binary opcode/data combinations
+PASS address bank: 32 exhaustive binary select/data combinations
+PASS address launch: 16,384 exhaustive binary select/data combinations
+NOTE: evaluated extracted RTL equations in a binary model; simulator/timing not executed.
+
+PASS FPGA only datapath.v changed, tests byte-identical.
+RTL simulation not run: iverilog/vvp unavailable.
