@@ -4,7 +4,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 # N3c exact-source equivalence via port substitution, then replay
 # historical checks on the reconstructed source, in a temporary tree.
-candidate="$root"
+# Only the legacy source-hash tests require a temporary flattened input.
+# This temporary tree is removed by the EXIT trap. Gowin never calls this script.
+mkdir -p "$tmp/n5_test/fpga/Y80e_ADL"
+python3 "$root/sim/check_native_n5i.py" --test-source "$tmp/n5_test/fpga/Y80e_ADL/y80e_core.v"
+cp -r "$root/sim" "$tmp/n5_test/sim"
+cp -r "$root/tests" "$tmp/n5_test/tests"
+candidate="$tmp/n5_test"
 mkdir -p "$tmp/n4b_recovered/fpga/Y80e_ADL"
 python3 "$candidate/sim/n5_transform.py" reverse "$candidate/fpga/Y80e_ADL/y80e_core.v" "$tmp/n4b_recovered/fpga/Y80e_ADL/y80e_core.v"
 c++ -O2 -std=c++17 "$candidate/sim/check_native_n5.cpp" -o "$tmp/check_native_n5"

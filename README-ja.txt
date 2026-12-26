@@ -1,80 +1,63 @@
-Y80e ADL / MSXnano v0.5.0n5
-PC上位バンク演算・3バイト目のアドレス加算共用
+v0.5.0n5i Y80e ADL 元Y80e方式の直接include版
+2026-12-26
 
-【基準版 N4b：コミット済み／実機合格】
-Gowin Place Option=0、CPU 54MHz、既存SDC/MCP。
-CPU Fmax 57.364MHz、最悪setup +1.086ns、54MHz内setup/hold 0/0。
-CPU LUT3521、FF574、ALU85。全体Logic14268、CLS8975、BSRAM42、DSP1.75。
-全体setup/hold違反51/41。CPU外の違反は今回対象外。
-CPU最悪経路：opcode_pair[8] -> alternate HL upper CE。
-MSX-DOS起動、ADL09/09S/12/13、ADL13B 3回、
-RUNNOW.BAT 31本、SofaRun、Space Manbow、Z80BENCH動作確認済み。
-index_addr_upper/opcode_prefix/opcode_pair/state_nxt/tran_sel警告なし。
-
-【N5変更】
-1. PC[23:16]の+1/-1をpc_inc_bank/pc_dec_bankで共用。
-   通常のPC増分、3バイト即値取得時、JR/DJNZ相対変位、
-   ブロック命令のPC-2復帰経路の上位バンク算術をまとめる。
-   16bit/24bitの逐次PC+1は共通の下位16bit +1を使用。
-   上位バンクは下位16bitのFFFF検出（並列の早期境界判定）。
-   通常のPC書き戻しは既存pc_inc_carryとstate判定を保持。
-   JR/DJNZの符号・境界条件、PC書き戻しとアドレス発行の優先順位は保持。
-2. 24bitレジスタメモリ転送およびEX (SP),rrの3バイト目の
-   下位アドレス+2加算器を1個に共用 (addr_plus2_base/addr_plus2)。
-   既存のabs_rr_loop優先、上位バンクの判定と順序は維持。
-3. SPS(16bit)とSPL(24bit)は独立したアーキテクチャレジスタ。
-   N5では両者の統合は行わない。既存e9a SPLの早期carry/borrow
-   境界判定と独立した書き戻しは維持する。
-   共通ALUMATH、ALUOUT、IX/IY変位、flags/CE、プリフィックス、
-   ステート遷移、命令サイクル、SDRAM、ラッパー、SDC、
-   MCP、Gowinプロジェクト、非ADL版は変更しない。
-   PCとALUMATHの同時動作を妨げる演算器共用は行わない。
-   追加レジスタ・追加命令サイクルなし。
-   Gowin専用ALUセルへの推論、回路面積とFmax改善は未測定。
-   +2の入力MUXやPCの上位候補MUXによりタイミングが変化し得る。
+【方針】
+N5で実機合格し、N5sで元Y80eのファイル名に復帰したADL RTLを
+バッチ結合なしの直接include方式へ移行する。N5sの結合方式の代替。
+元のhierarchy.vをそのまま使い、y80e_core.vは4行の入口だけにする。
+回路動作、クロック、階層名、SDC/MCPは一切変更していない。
 
 【適用】
-N4bのコミット済みソースに戻せることを確認。
-ZIP内 fpga/Y80e_ADL/y80e_core.v だけを同じ相対パスへ上書き。
-独自編集は退避。diffを使う場合はchanges.diffをgit apply --check
-の後に適用する（上書きとdiff適用は併用不要）。
-N4b SHA256 968491578490242c0faad14af0888078bd42a7a67c96842e835b53ee914dfeb9
-N5  SHA256 44522ea527101322f5b10c1261734cb5bc01ee1e4264f71ca0f4eb5627cf9df7
+N5またはN5sの動作済みソース・bitstreamをGit等で保存。
+ZIP内 fpga/Y80e_ADL/ 以下を既存プロジェクトの同じパスへコピー。
+N5sを適用済みなら build_core.bat / build_core.py / check_core.bat
+を削除または退避。もう実行しない。
+他の既存ファイル・独自修正は上書き前に退避。
+Gowin合成のInclude Pathに fpga/Y80e_ADL/core_src を一度追加。
+実フォルダを選択し、既存パスを残す。
+GowinのFile Listには今まで通り y80e_core.v のみ。
+core_src/のファイルは個別登録しない。
+詳細は fpga/Y80e_ADL/README_core-ja.txt。
+今回は現行.gprjやprocess_config.jsonを上書きしないよう、
+Include PathのみIDE内で設定する方針とした。
+以後は分割ファイルを直接修正→Gowinで通常ビルド。
+Pythonや結合バッチは不要。テスト用スクリプトだけは任意。
 
-【Gowin / 実機】
-Place Option=0、CPU 54MHz、SDC/MCPは従来通り。
-合成ログにindex_addr_upper/opcode_prefix/opcode_pair/state_nxt/
-tran_sel、pc_inc_bank/pc_dec_bank/pc_inc_low/pc_seq_bank/
-pc_rel_adjusted/block_pc_bank/addr_plus2関連の未宣言・幅・未駆動警告なし。
-Python3利用可能なら:
-  python sim/check_gowin_n5.py <implフォルダまたはZIP>
-従来のindex_adjustedのALU/キャリーとプリデコードFFの検査も実施。
-名前の最適化などでREVIEWとなる場合はネットリストを確認。
-N4bの正常bitstreamとSDカードのバックアップは取り置く。
-MSX-DOS起動、ADL15/15X、ADL16J/16R/16C/16F、
-ADL17/17C、ADL21R、ADL13B 3回連続確認。
-RUNNOW.BAT 31本全PASSとDOSプロンプト復帰。
-SofaRun/Space Manbowプレイ、Z80BENCH正常動作（SofaRun経由）。
-FAIL/Wrong disk for file/フリーズ時は中断しN4bに戻す。
-Timing Reportとimpl ZIPを取得。CPUの54MHz setup/holdと
-CPU Fmax・Logic/CLS・ALU/キャリーチェーンをN4bと比較する。
-新しいCOMなし。31本はN4bと同一。既存SDカードを利用。
+【ファイル構成】
+core_srcにはオリジナルと同じ14個の.v（旧テストベンチを除く）。
+version.v 72行、defines.v 477行、hierarchy.v 25行、
+control.v 5221行、datapath.v 1397行、alu_math.v 68行、
+alu_log.v 69行、alu_shft.v 72行、aluamux.v 113行、alubmux.v 108行、
+aluout.v 113行、extint.v 165行、machine.v 58行、y80_top.v 240行。
+y80e_core.v は4行の入口（include 2本）。
+全14ファイル:8198行。
+元のRTLデザイン13分割はN5sと同一。hierarchy.vも元Y80eと一致。
+31本のCOM、BAT、ASMはN5から変更なし。
 
-【今回のホスト検証】
-sim/n5_transform.py: 8箇所の差分、逆変換でN4b SHA256一致。
-sim/check_native_n5.cpp: 24bit PC全16,777,216値、
-相対変位は全65536x256低アドレス/変位＋全上位バンク境界
-20,955,136件、+2アドレス選択262,144件の2値数式モデルPASS。
-sim/run_static.sh: 上記と各復元基準版の静的/数式/参照CPU検査。
-sim/results_n5_static.txt に結果を保存。
-sim/run_native_n5.sh: 既存COM 31本のRTLシミュレーションと
-実RTL内部のPC/バンク/+2検証モニタ、N4bまでの実RTL回帰。
-今回環境にはIcarus Verilog/vvpが無いため未実行。
-Gowin合成/配置配線およびN5実機も未実施。
+【確認】
+実際のinclude入口とhierarchy.vを読み取り、13ソースの順序と
+元N5の396447バイト/ SHA256一致を確認した（入口コメント等を除く）。
+44522ea527101322f5b10c1261734cb5bc01ee1e4264f71ca0f4eb5627cf9df7
+これは組込み元RTLの正確な一致の検証。
+Gowinのpreprocessorやゲートレベルの同一性の実測ではない。
+sim/check_native_n5i.py:任意の静的な整合検証（ファイル生成不要）。
+sim/run_static.sh:旧版のハッシュ検証に必要なときのみ一時ディレクトリに
+展開する。合成用の入口ファイルは変更しない。
+sim/run*.sh:実RTLシミュレーションはinclude path指定で直接読み込む。
+今回の環境にIcarus Verilog/vvpおよびGowinなし。RTLシミュレーション、
+Gowinビルド・配置配線・実機検証は未実施。
+
+【実機】
+N5は全31本PASS / Fmax56.055MHz / Setup +0.679ns / FF574 /
+ALU78 / CPU LUT3697 / Logic14458 / CLS9045 / CPU setup/hold違反なし。
+N5iの回路機能は同一だが読み込み経路が変わるため、Gowinの
+自動命名や最適化・配置配線で数値が変わる可能性を残す。
+Place Option=0で合成に成功→CPU54MHzのsetup/hold確認。
+RUNNOW.BAT 31本・MSX-DOS、SofaRun、Space Manbow、Z80BENCH。
+新規COMなし。従来SDカードを使用。
+Timing Reportとimpl ZIPを取得。
+合格の場合「N5i すべてPASS」と入力してください。
 
 【残工程】
-N0〜N4b: 実機合格・コミット済み
-N5: 今回、PC・SP・アドレス演算整理、合成/実機/タイミング確認待ち
-N6: 面積/Fmax/実行速度の最適化
-e14: ADL割込み IM1/IM2/NMI
-e15: MADL/ミックスモード仕上げ、総合回帰
+N5i移行確認→N6 CPU回路・Fmax最適化→e14 ADL割込み→
+e15 MADL・ミックスモード仕上げ。

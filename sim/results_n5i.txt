@@ -1,0 +1,17 @@
+version.v          72 lines
+defines.v         477 lines
+control.v        5221 lines
+datapath.v       1397 lines
+alu_log.v          69 lines
+alu_math.v         68 lines
+alu_shft.v         72 lines
+aluamux.v         113 lines
+alubmux.v         108 lines
+aluout.v          113 lines
+extint.v          165 lines
+machine.v          58 lines
+y80_top.v         240 lines
+Include order: 13 fragments; 396447 bytes
+SHA256: 44522ea527101322f5b10c1261734cb5bc01ee1e4264f71ca0f4eb5627cf9df7
+PASS: exact N5 design bytes and module order, excluding glue comments/directives
+PASS 14 original-layout files and all tests identical to N5s; 31 COM files unchanged

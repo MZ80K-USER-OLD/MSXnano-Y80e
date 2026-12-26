@@ -41,14 +41,14 @@ Note:Core Timing Report
 
 1. Timing Messages
 <Report Title>: Timing Analysis Report
-<Design File>: D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
-<Physical Constraints File>: D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
-<Timing Constraints File>: D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
+<Design File>: D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\impl\gwsynthesis\MSXNanoTang20K_Y80e_ADL.vg
+<Physical Constraints File>: D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\tang20k.cst
+<Timing Constraints File>: D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\MSXNano_Y80e_ADL\tang20k_adl.sdc
 <Tool Version>: V1.9.12.04 (64-bit)
 <Part Number>: GW2AR-LV18QN88C8/I7
 <Device>: GW2AR-18
 <Device Version>: C
-<Created Time>: Thu Dec 24 21:18:59 2026
+<Created Time>: Sat Dec 26 21:35:35 2026
 
 
 2. Timing Summaries

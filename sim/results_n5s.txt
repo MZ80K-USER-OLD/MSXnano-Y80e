@@ -1,0 +1,11 @@
+Combined: 13 fragments, 396447 bytes
+SHA256:   44522ea527101322f5b10c1261734cb5bc01ee1e4264f71ca0f4eb5627cf9df7
+PASS: y80e_core.v matches fragments byte-for-byte; no write needed.
+PASS missing output: check fails without writing
+PASS regenerated output: all 396447 bytes match N5
+PASS stale output and baseline mismatch rejected without overwriting
+PASS invalid module fragment rejected without overwriting
+PASS edit/regenerate/restore baseline round trip
+PASS N5s packaging (31 unchanged COM files included; see separate comparison)
+PASS: entire tests directory is byte-identical to N5
+PASS: original RTL file names match except top_levl.v testbench; hierarchy.v is byte-identical to original
