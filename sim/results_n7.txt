@@ -1,0 +1,4 @@
+PASS: signed displacement / carry8 / fallback 33554432 cases
+PASS: native signed sum and bank crossing 20955136 cases
+PASS: all 24-bit pointer +/-1 and old block bank 33554432 cases
+PASS: ADD/BADD/ADS/APAS/PASS and ALU8 low result 5000000 cases

@@ -22,7 +22,7 @@ module aluamux (adda_in, alua_in, alua_reg, aa_reg_out, bit_mask, daa_out, hl_re
   input  [15:0] pc_reg;        /* pc register output                                       */
   input  [15:0] tmp_reg;       /* tmp register output                                      */
   input  [`ALUA_IDX:0] alua_reg;   /* pipelined alu input a mux control                    */
-  output [15:0] adda_in;       /* address alu a input bus                                  */
+  output [23:0] adda_in;       /* address alu a input bus                                  */
   output [23:0] alua_in;       /* alu a input bus                                          */
 
   /*****************************************************************************************/
@@ -35,9 +35,9 @@ module aluamux (adda_in, alua_in, alua_reg, aa_reg_out, bit_mask, daa_out, hl_re
   reg  [23:0] alua_in_6,  alua_in_7,  alua_in_8,  alua_in_9,  alua_in_10, alua_in_11;
   reg  [23:0] alua_in_12, alua_in_13, alua_in_14;
 
-  wire [15:0] adda_in;
-  wire [15:0] adda_in_0,  adda_in_1,  adda_in_2,  adda_in_4,  adda_in_5,  adda_in_12;
-  wire [15:0] adda_in_14;
+  wire [23:0] adda_in;
+  wire [23:0] adda_in_0,  adda_in_1,  adda_in_2,  adda_in_4,  adda_in_5,  adda_in_12;
+  wire [23:0] adda_in_14;
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -91,13 +91,14 @@ module aluamux (adda_in, alua_in, alua_reg, aa_reg_out, bit_mask, daa_out, hl_re
   /* address alu input a select                                                            */
   /*                                                                                       */
   /*****************************************************************************************/
-  assign adda_in_0  = (alua_reg[`AA_ONE]) ? 16'h0001           : 16'h0000;
-  assign adda_in_1  = (alua_reg[`AA_M1])  ? 16'hffff           : 16'h0000;
-  assign adda_in_2  = (alua_reg[`AA_M2])  ? 16'hfffe           : 16'h0000;
-  assign adda_in_4  = (alua_reg[`AA_IX])  ? ix_reg[15:0]       : 16'h0000;
-  assign adda_in_5  = (alua_reg[`AA_IY])  ? iy_reg[15:0]       : 16'h0000;
-  assign adda_in_12 = (alua_reg[`AA_INT]) ? int_addr           : 16'h0000;
-  assign adda_in_14 = (alua_reg[`AA_RST]) ? {8'h00,  rst_addr} : 16'h0000;
+  // N7: sign-extend step constants, retain the index register's bank.
+  assign adda_in_0  = (alua_reg[`AA_ONE]) ? 24'h000001 : 24'h000000;
+  assign adda_in_1  = (alua_reg[`AA_M1])  ? 24'hffffff : 24'h000000;
+  assign adda_in_2  = (alua_reg[`AA_M2])  ? 24'hfffffe : 24'h000000;
+  assign adda_in_4  = (alua_reg[`AA_IX])  ? ix_reg : 24'h000000;
+  assign adda_in_5  = (alua_reg[`AA_IY])  ? iy_reg : 24'h000000;
+  assign adda_in_12 = (alua_reg[`AA_INT]) ? {8'h00, int_addr} : 24'h000000;
+  assign adda_in_14 = (alua_reg[`AA_RST]) ? {16'h0000, rst_addr} : 24'h000000;
 
   assign adda_in = adda_in_0  | adda_in_1  | adda_in_2  | adda_in_4  | adda_in_5 |
                    adda_in_12 | adda_in_14;

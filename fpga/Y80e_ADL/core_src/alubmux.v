@@ -16,11 +16,11 @@ module alubmux (addb_in, alub_in, alub_reg, af_reg_out, bc_reg_out, de_reg_out, 
   input  [23:0] hl_reg_out;    /* hl register output                                       */
   input  [23:0] ix_reg;        /* ix register output                                       */
   input  [23:0] iy_reg;        /* iy register output                                       */
-  input  [15:0] pc_reg;        /* pc register output                                       */
+  input  [23:0] pc_reg;        /* pc register output                                       */
   input  [23:0] sp_reg;        /* sp register output                                       */
   input  [15:0] tmp_reg;       /* temporary register output                                */
   input  [`ALUB_IDX:0] alub_reg;   /* pipelined alu input b mux control                    */
-  output [15:0] addb_in;       /* address alu b input bus                                  */
+  output [23:0] addb_in;       /* address alu b input bus                                  */
   output [23:0] alub_in;       /* alu b input bus                                          */
 
   /*****************************************************************************************/
@@ -33,9 +33,9 @@ module alubmux (addb_in, alub_in, alub_reg, af_reg_out, bc_reg_out, de_reg_out, 
   reg  [23:0] alub_mux_1, alub_mux_2, alub_mux_3, alub_mux_4, alub_mux_5;
   reg  [23:0] alub_mux_6, alub_mux_7, alub_mux_8, alub_mux_9, alub_mux_10, alub_mux_11;
 
-  wire [15:0] addb_in;
-  wire [15:0] addb_mux_2, addb_mux_3, addb_mux_4, addb_mux_5, addb_mux_6, addb_mux_7;
-  wire [15:0] addb_mux_8, addb_mux_9, addb_mux_10, addb_mux_12;
+  wire [23:0] addb_in;
+  wire [23:0] addb_mux_2, addb_mux_3, addb_mux_4, addb_mux_5, addb_mux_6, addb_mux_7;
+  wire [23:0] addb_mux_8, addb_mux_9, addb_mux_10, addb_mux_12;
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -65,7 +65,7 @@ module alubmux (addb_in, alub_in, alub_reg, af_reg_out, bc_reg_out, de_reg_out, 
     if (alub_reg[`AB_DIN]) alub_mux_8  = {8'h00, din1_reg, din0_reg};
     if (alub_reg[`AB_IO])  alub_mux_9  = {8'h00, af_reg_out[15:8], din0_reg};
     if (alub_reg[`AB_TMP]) alub_mux_10 =  {8'h00, tmp_reg};
-    if (alub_reg[`AB_PC])  alub_mux_11 = {8'h00, pc_reg};
+    if (alub_reg[`AB_PC])  alub_mux_11 = {8'h00, pc_reg[15:0]};
     end
 
   always @ (alub_mux_1 or alub_mux_2 or alub_mux_3 or alub_mux_4 or alub_mux_5 or
@@ -85,16 +85,18 @@ module alubmux (addb_in, alub_in, alub_reg, af_reg_out, bc_reg_out, de_reg_out, 
   /* address alu input b select                                                            */
   /*                                                                                       */
   /*****************************************************************************************/
-  assign addb_mux_2  = (alub_reg[`AB_BC])  ? bc_reg_out[15:0]                   : 16'h0;
-  assign addb_mux_3  = (alub_reg[`AB_DE])  ? de_reg_out[15:0]                   : 16'h0;
-  assign addb_mux_4  = (alub_reg[`AB_HL])  ? hl_reg_out[15:0]                   : 16'h0;
-  assign addb_mux_5  = (alub_reg[`AB_IX])  ? ix_reg[15:0]                       : 16'h0;
-  assign addb_mux_6  = (alub_reg[`AB_IY])  ? iy_reg[15:0]                       : 16'h0;
-  assign addb_mux_7  = (alub_reg[`AB_SP])  ? sp_reg[15:0]                       : 16'h0;
-  assign addb_mux_8  = (alub_reg[`AB_DIN]) ? {din1_reg, din0_reg}         : 16'h0;
-  assign addb_mux_9  = (alub_reg[`AB_IO])  ? {af_reg_out[15:8], din0_reg} : 16'h0;
-  assign addb_mux_10 = (alub_reg[`AB_TMP]) ? tmp_reg                      : 16'h0;
-  assign addb_mux_12 = (alub_reg[`AB_ADR]) ? pc_reg                       : 16'h0;
+  // N7: only the address port gets full PC and the native banks.
+  // The legacy/general ALU PC operand above remains zero-extended.
+  assign addb_mux_2  = (alub_reg[`AB_BC])  ? bc_reg_out : 24'h000000;
+  assign addb_mux_3  = (alub_reg[`AB_DE])  ? de_reg_out : 24'h000000;
+  assign addb_mux_4  = (alub_reg[`AB_HL])  ? hl_reg_out : 24'h000000;
+  assign addb_mux_5  = (alub_reg[`AB_IX])  ? ix_reg : 24'h000000;
+  assign addb_mux_6  = (alub_reg[`AB_IY])  ? iy_reg : 24'h000000;
+  assign addb_mux_7  = (alub_reg[`AB_SP])  ? sp_reg : 24'h000000;
+  assign addb_mux_8  = (alub_reg[`AB_DIN]) ? {8'h00, din1_reg, din0_reg} : 24'h000000;
+  assign addb_mux_9  = (alub_reg[`AB_IO])  ? {8'h00, af_reg_out[15:8], din0_reg} : 24'h000000;
+  assign addb_mux_10 = (alub_reg[`AB_TMP]) ? {8'h00, tmp_reg} : 24'h000000;
+  assign addb_mux_12 = (alub_reg[`AB_ADR]) ? pc_reg : 24'h000000;
 
   assign addb_in =  addb_mux_2 | addb_mux_3 | addb_mux_4 | addb_mux_5  | addb_mux_6 |
                     addb_mux_7  | addb_mux_8 |addb_mux_9 | addb_mux_10 | addb_mux_12;

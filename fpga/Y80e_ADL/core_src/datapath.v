@@ -102,8 +102,6 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire         carry16;                                    /* raw 16-bit ALU carry/borrow  */
   wire         carry24;                                    /* raw 24-bit ALU carry/borrow  */
   wire [23:0]  adder_full;                                 /* native 24-bit math result    */
-  wire pc_inc_carry = carry16 && (alua_reg == `ALUA_ONE) &&
-                      (alub_reg == `ALUB_PC) && (aluop_reg == `ALUOP_ADD);
   wire         adder_hc;                                   /* math half-carry              */
   wire         adder_ov;                                   /* math overflow result         */
   wire         alu_carry;                                  /* final carry                  */
@@ -153,8 +151,11 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire   [7:0] new_flags;                                  /* new flag byte                */
   wire   [7:0] rst_addr;                                   /* restart address              */
   wire   [7:0] shft_out;                                   /* shift result                 */
-  wire  [15:8] bsign_ext;                                  /* address alu b sign extend    */
-  wire  [15:0] adda_in, addb_in;                           /* address alu inputs           */
+  wire  [23:0] adda_full, addb_full;                      /* native address ALU inputs    */
+  wire  [15:0] adda_in = adda_full[15:0];                 /* old low-word view            */
+  wire  [15:0] addb_in = addb_full[15:0];
+  wire  [23:0] addr_sum;                                  /* common address adder         */
+  wire  [23:0] addr_alu_full;                             /* native address ALU result    */
   wire  [15:0] adder_out;                                  /* math result                  */
   wire  [15:0] addr_alu8, addr_alu, addr_hl, addr_pc, addr_sp; /* address mux terms            */
   wire  [23:0] addr_reg_in;                                /* address register input       */
@@ -220,7 +221,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   reg    [7:0] ii_reg, rr_reg;
   reg    [7:0] din0_reg, din1_reg;                         /* data input registers         */
   reg    [7:0] dout_io_reg, dout_mem_reg;                  /* data output registers        */
-  reg   [15:0] adda_out;                                   /* address alu out              */
+  wire  [15:0] adda_out = addr_alu_full[15:0];              /* legacy address ALU output    */
   reg   [15:0] int_addr;                                   /* interrupt address            */
   reg   [23:0] ix24_reg, iy24_reg;
   wire [15:0] ix_reg = ix24_reg[15:0];
@@ -241,6 +242,12 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   reg  [`ALUA_IDX:0] alua_reg    /* synthesis syn_preserve=1 */;
   reg  [`ALUB_IDX:0] alub_reg    /* synthesis syn_preserve=1 */;
   reg [`ALUOP_IDX:0] aluop_reg   /* synthesis syn_preserve=1 */;
+  // N6: for the exact registered ALU operation A=1, B=PC, ADD,
+  // carry16 is equivalent to PC[15:0]==FFFF. Share the existing
+  // sequential PC boundary detector; bypass AMUX/BMUX/ALUMATH on the
+  // PC upper-byte update path, without changing the original guards.
+  wire pc_inc_carry = pc_low_wrap_inc && (alua_reg == `ALUA_ONE) &&
+                      (alub_reg == `ALUB_PC) && (aluop_reg == `ALUOP_ADD);
   // v050e9: separate Z80 SPS and ADL SPL. Only the selected pointer
   // is written. Short operations do not modify SPL.
   reg [23:0] spl_reg;
@@ -366,8 +373,15 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // mux path. All block ADD producers select A=+1/-1 and B=BC/DE/HL.
   wire [7:0] block_addr_step = rr_step_upper +
                             (alua_reg[`AA_M1] ? 8'hff : 8'h01);
-  wire [7:0] block_step_bank = (aluop_reg == `ALUOP_ADD && block_wrap) ?
-                            block_addr_step : rr_step_upper;
+  // The same address sum also produces the HL/DE +/-1 bank for exact
+  // block selectors. Keep the old formula for every other combination;
+  // no reliance on undocumented microstate exclusions.
+  wire block_native_addr = (aluop_reg == `ALUOP_ADD) &&
+      ((inst_reg[3] && (alua_reg == `ALUA_M1)) ||
+       (!inst_reg[3] && (alua_reg == `ALUA_ONE))) &&
+      ((alub_reg == `ALUB_HL) || (alub_reg == `ALUB_DE));
+  wire [7:0] block_step_bank = block_native_addr ? addr_sum[23:16] :
+      ((aluop_reg == `ALUOP_ADD && block_wrap) ? block_addr_step : rr_step_upper);
   wire [7:0] upper_arith_data = adder_full[23:16];
   wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
                        (page_reg == `FD_PAGE)) &&
@@ -1121,16 +1135,16 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   /* alu input selects                                                                     */
   /*                                                                                       */
   /*****************************************************************************************/
-  aluamux AMUX ( .adda_in(adda_in), .alua_in(alua_full), .alua_reg(alua_reg),
+  aluamux AMUX ( .adda_in(adda_full), .alua_in(alua_full), .alua_reg(alua_reg),
                  .aa_reg_out(aa_reg_out), .bit_mask(bit_mask), .daa_out(daa_out),
                  .hl_reg_out(hl_long), .ii_reg(ii_reg), .int_addr(int_addr),
                  .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg[15:0]), .rr_reg(rr_reg),
                  .rst_addr(rst_addr), .tmp_reg(tmp_reg) );
 
-  alubmux BMUX ( .addb_in(addb_in), .alub_in(alub_full), .alub_reg(alub_reg),
+  alubmux BMUX ( .addb_in(addb_full), .alub_in(alub_full), .alub_reg(alub_reg),
                  .af_reg_out(af_reg_out), .bc_reg_out(bc_long), .de_reg_out(de_long),
                  .din0_reg(din0_reg), .din1_reg(din1_reg), .hl_reg_out(hl_long),
-                 .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg[15:0]), .sp_reg({spl_reg[23:16], sp_active}),
+                 .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg), .sp_reg({spl_reg[23:16], sp_active}),
                  .tmp_reg(tmp_reg) );
 
   /*****************************************************************************************/
@@ -1203,22 +1217,16 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   /* address alu                                                                           */
   /*                                                                                       */
   /*****************************************************************************************/
-  assign bsign_ext = {addb_in[7],  addb_in[7],  addb_in[7],  addb_in[7],
-                      addb_in[7],  addb_in[7],  addb_in[7],  addb_in[7]};
-
-  // v050e4: reuse the existing signed-displacement address adder.
-  // Zero-extend the 16-bit operands to expose the carry from bit 15.
-  wire [16:0] addr_disp_sum = {1'b0, adda_in} +
-                             {1'b0, bsign_ext[15:8], addb_in[7:0]};
-  always @ (aluop_reg or adda_in or addb_in or addr_disp_sum) begin
-    case (aluop_reg)
-      `ALUOP_ADS:  adda_out = addr_disp_sum[15:0];
-      `ALUOP_BADD,
-      `ALUOP_ADD:  adda_out = adda_in + addb_in;
-      `ALUOP_APAS: adda_out = adda_in;
-      default:     adda_out = addb_in;
-      endcase
-    end
+  // N7: the original ADD/ADS address paths now share one native
+  // 24-bit addition. Select the signed byte before the carry chain.
+  // Legacy ADD/BADD/ADS low-word and APAS/PASS results are identical.
+  wire addr_signed = (aluop_reg == `ALUOP_ADS);
+  wire addr_add = (aluop_reg == `ALUOP_ADD) || (aluop_reg == `ALUOP_BADD);
+  wire [23:0] addr_b_operand = addr_signed ?
+                         {{16{addb_full[7]}}, addb_full[7:0]} : addb_full;
+  assign addr_sum = adda_full + addr_b_operand;
+  assign addr_alu_full = (addr_add || addr_signed) ? addr_sum :
+                         (aluop_reg == `ALUOP_APAS) ? adda_full : addb_full;
 
   assign addr_alu8 = (addsel_reg[`AD_ALU8]) ? {8'h00, adda_out[7:0]}   : 16'h0000;
   assign addr_alu = (addsel_reg[`AD_ALU]) ? adda_out   : 16'h0000;
@@ -1283,14 +1291,20 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                     (index_cb_page && cb_rmw));
   wire rmw_bank24 = data_long && (state_reg == `sRD2B) &&
                     (rmw_hl || rmw_index);
-  // For +d, carry increments the bank. For -d, absence of carry
-  // decrements it. Compute the adjusted bank in parallel with the low word.
-  // The registered ALUA selection also handles ED LEA/PEA (not DD/FD).
+  // N7: use the native address sum for exact IX/IY signed displacement
+  // selections (including LEA and PEA). Preserve the old index-upper
+  // value even in other states: the carry into bit 8 is identical for
+  // ADD and ADS, and +/-d can cross a bank only from 00xx/FFxx.
+  // The fallback is a boundary check, not a second 16-bit address adder.
   wire [7:0] index_upper = alua_reg[`AA_IY] ? iy_long[23:16] : ix_long[23:16];
-  wire [7:0] index_adjusted = index_upper +
-                              (addb_in[7] ? 8'hff : 8'h01);
-  assign index_addr_upper = (addr_disp_sum[16] ^ addb_in[7]) ?
-                            index_adjusted : index_upper;
+  wire addr_carry8 = addr_sum[8] ^ adda_full[8] ^ addr_b_operand[8];
+  wire index_wrap = addb_in[7] ? (!(|adda_in[15:8]) && !addr_carry8) :
+                                ((&adda_in[15:8]) && addr_carry8);
+  wire [7:0] index_adjusted = index_upper + (addb_in[7] ? 8'hff : 8'h01);
+  wire index_native_addr = addr_signed &&
+                          ((alua_reg == `ALUA_IX) || (alua_reg == `ALUA_IY));
+  assign index_addr_upper = index_native_addr ? addr_sum[23:16] :
+                            (index_wrap ? index_adjusted : index_upper);
   // First two bytes use the existing ADR2 and RD1B/WR1B address ALU.
   // The third launches at RD2B/WR2B while preserving the original PC path.
   // Only long data operations carry across 64 KiB.

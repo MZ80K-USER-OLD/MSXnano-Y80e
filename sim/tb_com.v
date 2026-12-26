@@ -518,4 +518,63 @@ module tb_com;
    end
  end
  `endif
+ `ifdef NATIVE_N6_MONITOR
+ // Compare the new boundary detector with the actual N5 ALU carry
+ // in every enabled cycle. The old selector conditions are retained.
+ wire pc_carry_n5 = dut.DATAPATH.carry16 &&
+                    (dut.DATAPATH.alua_reg == `ALUA_ONE) &&
+                    (dut.DATAPATH.alub_reg == `ALUB_PC) &&
+                    (dut.DATAPATH.aluop_reg == `ALUOP_ADD);
+ always @(posedge clkc) if (resetb && cpu_ce)
+   if (dut.DATAPATH.pc_inc_carry !== pc_carry_n5)
+     $fatal(1,"N6 PC carry mismatch: PC=%h old=%b new=%b",
+            dut.DATAPATH.pc_reg, pc_carry_n5, dut.DATAPATH.pc_inc_carry);
+ `endif
+ `ifdef NATIVE_N7_MONITOR
+ // Independent reference for the unchanged N6 low address mux ports.
+ wire [15:0] n7_a_old =
+    ({16{dut.DATAPATH.alua_reg[`AA_ONE]}} & 16'h0001) |
+    ({16{dut.DATAPATH.alua_reg[`AA_M1]}} & 16'hffff) |
+    ({16{dut.DATAPATH.alua_reg[`AA_M2]}} & 16'hfffe) |
+    ({16{dut.DATAPATH.alua_reg[`AA_IX]}} & dut.DATAPATH.ix_reg) |
+    ({16{dut.DATAPATH.alua_reg[`AA_IY]}} & dut.DATAPATH.iy_reg) |
+    ({16{dut.DATAPATH.alua_reg[`AA_INT]}} & dut.DATAPATH.int_addr) |
+    ({16{dut.DATAPATH.alua_reg[`AA_RST]}} & {8'h00,dut.DATAPATH.rst_addr});
+ wire [15:0] n7_b_old =
+    ({16{dut.DATAPATH.alub_reg[`AB_BC]}} & dut.DATAPATH.bc_reg_out) |
+    ({16{dut.DATAPATH.alub_reg[`AB_DE]}} & dut.DATAPATH.de_reg_out) |
+    ({16{dut.DATAPATH.alub_reg[`AB_HL]}} & dut.DATAPATH.hl_reg_out) |
+    ({16{dut.DATAPATH.alub_reg[`AB_IX]}} & dut.DATAPATH.ix_reg) |
+    ({16{dut.DATAPATH.alub_reg[`AB_IY]}} & dut.DATAPATH.iy_reg) |
+    ({16{dut.DATAPATH.alub_reg[`AB_SP]}} & dut.DATAPATH.sp_active) |
+    ({16{dut.DATAPATH.alub_reg[`AB_DIN]}} & {dut.DATAPATH.din1_reg,dut.DATAPATH.din0_reg}) |
+    ({16{dut.DATAPATH.alub_reg[`AB_IO]}} & {dut.DATAPATH.af_reg_out[15:8],dut.DATAPATH.din0_reg}) |
+    ({16{dut.DATAPATH.alub_reg[`AB_TMP]}} & dut.DATAPATH.tmp_reg) |
+    ({16{dut.DATAPATH.alub_reg[`AB_ADR]}} & dut.DATAPATH.pc_reg[15:0]);
+ wire [16:0] n7_disp_old = {1'b0,n7_a_old} +
+                 {1'b0,{8{n7_b_old[7]}},n7_b_old[7:0]};
+ wire [7:0] n7_index_upper_old = dut.DATAPATH.alua_reg[`AA_IY] ?
+                 dut.DATAPATH.iy_long[23:16] : dut.DATAPATH.ix_long[23:16];
+ wire [7:0] n7_index_old = n7_index_upper_old +
+      ((n7_disp_old[16]^n7_b_old[7]) ?
+       (n7_b_old[7]?8'hff:8'h01):8'h00);
+ wire [7:0] n7_block_old = dut.DATAPATH.rr_step_upper +
+       ((dut.DATAPATH.aluop_reg==`ALUOP_ADD && dut.DATAPATH.block_wrap) ?
+        (dut.DATAPATH.alua_reg[`AA_M1]?8'hff:8'h01):8'h00);
+ reg [15:0] n7_alu_old;
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   case(dut.DATAPATH.aluop_reg)
+     `ALUOP_ADS: n7_alu_old=n7_disp_old[15:0];
+     `ALUOP_ADD,`ALUOP_BADD: n7_alu_old=n7_a_old+n7_b_old;
+     `ALUOP_APAS: n7_alu_old=n7_a_old;
+     default: n7_alu_old=n7_b_old;
+   endcase
+   if (dut.DATAPATH.adda_in!==n7_a_old ||
+       dut.DATAPATH.addb_in!==n7_b_old ||
+       dut.DATAPATH.adda_out!==n7_alu_old ||
+       dut.DATAPATH.index_addr_upper!==n7_index_old ||
+       dut.DATAPATH.block_step_bank!==n7_block_old)
+     $fatal(1,"N7 legacy Address ALU / upper bank mismatch PC=%h",dut.DATAPATH.pc_reg);
+ end
+ `endif
 endmodule

@@ -1,0 +1,4 @@
+PASS: reverse the single N6 RTL edit -> exact N5 design SHA256 44522ea527101322f5b10c1261734cb5bc01ee1e4264f71ca0f4eb5627cf9df7
+PASS: actual ADD carry tap versus FFFF detector, 524,288 PC/guard combinations
+PASS: 1,024 bank/boundary cases (all 256 upper bytes)
+NOTE: no RTL or Gowin simulation performed by this script.
