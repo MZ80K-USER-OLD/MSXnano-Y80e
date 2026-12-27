@@ -433,7 +433,7 @@ module tb_com;
  reg [7:0] e12c_math_a;
  always @(posedge clkc) if (resetb && cpu_ce) begin
    e12c_dec=dut.inst_reg[3] || (dut.DATAPATH.block24 && dut.DATAPATH.alub_reg[`AB_BC]);
-   e12c_wrap=dut.DATAPATH.block24 ?
+   e12c_wrap=dut.DATAPATH.block_addr_class ?
        (dut.DATAPATH.aluop_reg==`ALUOP_ADD && dut.DATAPATH.block_wrap) :
        (dut.DATAPATH.carry16 ^ dut.inst_reg[3]);
    e12c_step_expected=dut.DATAPATH.rr_step_upper+
@@ -640,11 +640,11 @@ module tb_com;
        dut.DATAPATH.addb_in!==n7_b_old ||
        dut.DATAPATH.adda_out!==n7_alu_old ||
        dut.DATAPATH.addr_bank_result!==
-             (dut.DATAPATH.block24 ? n7_block_old : n7_index_old) ||
+             (dut.DATAPATH.block_addr_class ? n7_block_old : n7_index_old) ||
        dut.DATAPATH.addr_upper!==n7b_addr_upper_old)
      $fatal(1,"N7b legacy Address ALU / shared bank mismatch PC=%h",dut.DATAPATH.pc_reg);
-   if ((n7b_take[13] && !dut.DATAPATH.block24) ||
-       (dut.DATAPATH.block24 &&
+   if ((n7b_take[13] && !dut.DATAPATH.block_addr_class) ||
+       (dut.DATAPATH.block_addr_class &&
         ((n7b_take[12] && dut.DATAPATH.ind_rr_index) || n7b_take[1] ||
          dut.DATAPATH.upper_src_lea || dut.DATAPATH.pea24)))
      $fatal(1,"N7b incompatible shared bank consumers PC=%h",dut.DATAPATH.pc_reg);
@@ -741,6 +741,51 @@ module tb_com;
    if (!$isunknown(n7b2_mem_old) &&
        dut.DATAPATH.dout_mem_data !== n7b2_mem_old)
      $fatal(1,"N7b2 memory write data mismatch");
+ end
+ `endif
+
+ `ifdef NATIVE_N10_MONITOR
+ // Independent full-width I/O block address and register checks.
+ reg [23:0] n10_hl_expected, n10_pc_expected, n10_addr_expected;
+ reg [7:0] n10_bcu_expected, n10_deu_expected;
+ reg n10_pc_check, n10_step;
+ always @(posedge clkc) if(resetb && cpu_ce) begin
+   if (dut.DATAPATH.io_block24) begin
+     n10_hl_expected=dut.DATAPATH.hl_long;
+     n10_bcu_expected=dut.DATAPATH.bc_long[23:16];
+     n10_deu_expected=dut.DATAPATH.de_long[23:16];
+     // Determine the expected memory address from the old microsequence,
+     // independent of the new block bank request.
+     if (dut.tran_sel[`TT_MEM]) begin
+       n10_addr_expected=n10_hl_expected;
+       if (dut.state_reg==`sRD2B || dut.state_reg==`sWR1B ||
+           dut.state_reg==`sWR2B)
+         n10_addr_expected=n10_addr_expected+
+                (dut.inst_reg[3] ? 24'hffffff : 24'd1);
+       if(dut.DATAPATH.addr_reg_in!==n10_addr_expected)
+         $fatal(1,"N10 I/O block memory address got=%h expected=%h",
+                 dut.DATAPATH.addr_reg_in,n10_addr_expected);
+     end
+     n10_step=!dut.wait_st &&
+       ((dut.inst_reg[0] && (dut.state_reg==`sWR1B || dut.state_reg==`sWR2B)) ||
+        (!dut.inst_reg[0] && (dut.state_reg==`sRD2B || dut.state_reg==`sIF1B)));
+     if(n10_step)
+       n10_hl_expected=n10_hl_expected+
+                (dut.inst_reg[3] ? 24'hffffff : 24'd1);
+     n10_pc_check=dut.inst_reg[4] && dut.state_reg==`sPCO && dut.DATAPATH.ld_pc;
+     n10_pc_expected=dut.DATAPATH.pc_reg-
+              (dut.DATAPATH.tflg_reg ? 24'd0 : 24'd2);
+     #1;
+     if(dut.DATAPATH.hl_long!==n10_hl_expected ||
+        dut.DATAPATH.bc_long[23:16]!==n10_bcu_expected ||
+        dut.DATAPATH.de_long[23:16]!==n10_deu_expected)
+       $fatal(1,"N10 I/O block register mismatch");
+     if(n10_pc_check && dut.DATAPATH.pc_reg!==n10_pc_expected)
+       $fatal(1,"N10 repeat PC mismatch");
+   end
+   if(data_long && dut.page_reg==`ED_PAGE && dut.inst_reg==8'h34 &&
+       dut.state_reg==`sADR2 && dut.DATAPATH.addr_reg_in!==dut.DATAPATH.hl_long)
+      $fatal(1,"N10 TST (HL) address mismatch");
  end
  `endif
 endmodule

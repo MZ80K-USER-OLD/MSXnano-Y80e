@@ -1,96 +1,76 @@
-v0.5.0n9 — Native 24-bit operand selection and page predecode integration
+v0.5.0n10 — Native ADL TST (HL) / conventional block I/O addressing
 
 【基準】
-N7c1（CPU Fmax 58.777MHz、CPU Setup余裕+1.505ns）を採用。
-N8/N8aは実機31本PASSだがFmax=54.574MHz、CPU Setup余裕+0.195ns。
-N8aでF CEをN7c1式に戻してもN8と生成binが完全一致したため、
-N8/N8aのメモリ転送デコード改変を含めず、N7c1を起点とした。
-N8aは比較用としてGit Commitまたは保存しておくこと。
+v0.5.0n9: Git Commit済み。Gowinビルド、MSX-DOS、RUNNOW 31本、
+SofaRun、Space Manbow実機検証成功。
+CPU Fmax 57.542MHz、CPU54MHz Setup余裕+1.140ns、CPU Setup/Hold違反0/0。
+CPU LUT 3606、FF 581、ALU 63。全体Logic 14302、LUT 12611、CLS 8986。
 
-【N9の実装】
-1. 一般ALU / Address ALU のA側24bit入力選択を共用（aluamux.v）。
-   共有選択 a_common: +1、-1、-2下位16bit、IX、IY、INT、RST。
-   Address ALUの-2上位FFと一般ALU固有の入力は別ゲートで合成。
-   一般ALU側-2=00FFFE、Address側-2=FFFFFEを従来どおり維持。
-2. B側24bit入力選択を共用（alubmux.v）。
-   共有選択 b_common: BC/DE/HL/IX/IY/SP、DIN、IO、TMP。
-   AFは一般ALUのみ、PCはAB_PCとAB_ADRを別々に保持。
-   一般ALU側PCは上位0、Address側PCは24bit。
-   AB_SHRは従来どおり一般ALUの下位16bitにのみ適用。
-   全ゼロ・複数セレクト時も旧AND-ORの値と一致する。
-   旧手続きMUXを明示的なAND-OR連続代入に変更。
-   A側TMPの旧感度リスト欠落も連続代入化により解消。
-3. DATAPATHのページ分類を登録化（datapath.v）。
-   MAIN/ED/DD/FD/CB、DDまたはFD、DDCBまたはFDCBの7分類。
-   page_regと全く同じresetb、cpu_ce && ld_page && ld_ctrlで更新。
-   リセット時はMAINだけ1、他0、無効なページ値も旧比較と一致。
-   新規アーキテクチャレジスタではなく7ビットの派生制御状態。
-   CONTROL/MACHINEの既存4bit page_reg、page_reg[0]は保持。
-   既存命令レジスタ、ADLプリフィクス、命令シーケンスを変更しない。
-   ページ分類をアドレス・スタック・上位書戻し回路で共用する。
-   フラグCE式はN7c1から変更しない。
+【実装】
+既存のY80e命令制御表は維持。変更RTLは datapath.v だけ。
+1. ED 34 TST A,(HL): 既存ADR2のHLアドレス上位選択に追加。
+   8bit AND/フラグ演算とA非書込の制御は既存のまま。
+   data_longに応じて24bit/16bitメモリを選択する。
+2. ED A2/A3/AA/AB/B2/B3/BA/BB (INI/OUTI/IND/OUTD/INIR/OTIR/INDR/OTDR)。
+   ED 82/83/8A/8B/92/93/9A/9B (INIM/OTIM/INDM/OTDM/INIMR/OTIMR/INDMR/OTDMR)。
+   命令取込と同じCEでop_io_blockを登録する。ADL=1、EDページ、
+   幅プリフェクスなしの場合のみ有効。
+   既存のHL 16bit書き戻し・24bit ALUMATH上位laneを共用し、
+   HLがFFFF/0000をまたぐ場合もHLUを更新。
+   B/Cは8bit操作、BCU/DEUは維持。メモリ側HLのbankを既存Address
+   ALU/メモリブロックbank選択へ合流。I/Oアドレスは従来の16bit
+   EXTINT出力を維持。繰り返し終了/再開のPC上位選択も共用する。
+   制御表、追加シーケンス/実行クロック、ALU、MUX方式、SDC、CPU
+   ラッパー、SDRAM、VDP、クロック、非ADL版に変更なし。
+   追加FFは派生命令デコード1bit（合成後の実数は要確認）。
+3. 未実装/未検証: ブロックI/Oの幅プリフェクス付き形式、RX系4命令、
+   2系8命令、Zilogと旧Y80eのフラグ細部の差異、割込みでの再開、
+   完全なeZ80互換性。N10ではこれらを完了とはしない。
+   参考: Zilog eZ80 CPU User Manual UM007715-0415, TST/INI/INIM/OTIM。
 
-【維持】
-24bit ALUMATH/Address ALU本体と高速キャリー推定式、DSP MLT、
-Y80eの2クロック進行、PC/SP/汎用レジスタの幅とリセット、
-SPS/SPLの分離、MBASE、既存アドレス/バンク/転送の優先順、
-CALL/RET/RSTの現行仕様、CPUラッパー、SDRAM、VDP、SDC、
-Gowin設定、非ADL版、RUNNOW.BATおよび31本のCOM/全テスト。
-命令サイクルの追加なし。実際のFF/LUT/FmaxはGowin結果に依存。
-この段階はCPUデータパスの統合であり、未実装eZ80命令や
-混在モード・割込み仕様の追加はN10以降とする。
+【適用】
+N9のコミットから ZIP の fpga/Y80e_ADL/core_src/datapath.v を
+同じ場所に上書き。changes.diff は比較用で適用不要。
+Include Path、プロジェクト設定、Place Option=0、SDCはN9のまま。
+sim/ は任意のローカル検証でGowinプロジェクトへ登録しない。
 
-【適用手順】
-1. N8aをGit Commitまたは比較用保存。
-2. ZIP内の次の3ファイルをそのまま既存の同一パスへ上書き。
-   fpga/Y80e_ADL/core_src/aluamux.v
-   fpga/Y80e_ADL/core_src/alubmux.v
-   fpga/Y80e_ADL/core_src/datapath.v
-   現在N8aの作業ツリーに直接上書きできる。N7c1への手動復帰不要。
-   changes.diffはN8a→N9、changes_from_n7c1.diffはN7c1→N9。
-   上書きとdiff適用を両方行わない。diffは比較確認用。
-3. 従来のInclude PathでADL版Gowinビルド（Place Option=0）。
-   SDC、クロック、プロジェクト、非ADL版に変更なし。
-   sim/は任意のローカル検証用でGowinに追加しない。
-4. MSX-DOS、既存RUNNOW.BAT 31本、SofaRun、Space Manbowを実機検証。
-   COM個別の重複実行、SDカード更新、Z80BENCHは不要。
-5. Timing Reportを含むimpl ZIPを取得。
+SDカードへ tests/ADL24T.COM、tests/ADL24I.COM、tests/RUNNOW.BAT
+（更新した33本用）をコピーする。既存の31本は変更なし。
+RUNNOW.BATを1回実行し、全33本のPASS・DOSプロンプト復帰を確認。
+各COMを別々に重複実行する必要なし。
+ADL24T: TSTのZ/S/C、A不変、長短幅、MSX/非MSX alias。
+ADL24I: native ADLの入出力16命令、HLの64KiB境界、B/C/BCU保持。
+A8のPPI読み出しとA0のPSGレジスタ選択のみ（A1データ書込みなし）。
+移動ポート出力繰り返しは安全のためB=1で実行。出力データ自体の
+外部観測、移動ポート出力の複数回連続動作は実機テスト対象外。
+前半で予約COM領域へのalias安全確認をし、失敗なら境界試験に
+進まない。既存テストと同じくprivate RAM bank 01-03 が必要。
+テスト中は割込み禁止、最後にDOSへ復帰する。
+実行が止まる場合はリセットしN9へ戻して比較する。
 
-【ローカル検証結果】
-N7b1回帰 51,232件、N7c1回帰 271,360件、
-N9 A入力全2^15=32,768セレクト、B入力全2^13=8,192セレクト。
-各組み合わせで両ポートの24bit全ビットのOR支持集合を
-旧RTLと比較。独立した入力データ全ビットを記号化して確認した。
-BのAB_SHR式は旧RTLと同一。
-ページ遷移: 全16旧ページ×16次ページ×16制御条件=4,096件。
-リセット/CE/ld_page/ld_ctrl、無効エンコードも確認。
-新規45,056件、既存と合わせ計367,648件PASS。
-DATAPATH全ソース比較:ページ判定参照と同一エッジの派生状態以外
-N7c1と同一。旧F CE式/ALU/アドレス出力の式を変更していない。
-N8aまたはN7c1から差分を適用して同梱の3 RTLとバイト一致。
-全既存COM、RUNNOW.BATはN7c1/N8aとバイト一致。
-Icarus Verilog/vvpの実行環境未設置のため実RTLシミュレーション未実施。
-Gowinでの合成/配置配線・実機検証は未実施。
-任意のsim/run_native_n9.shはIcarus環境で既存31本を実行する。
-二値式比較は4状態RTLシミュレーション・実機の代替ではない。
+【ローカル検証済み】
+実際のcontrol.vのケース表を読み、ED 34のアドレス/AND/フラグ
+制御と16ブロックI/Oのメモリ起動/HL書戻し/反復PC経路を確認。
+opcode/page/ADL/prefix 16,384組、HL算術199,680組、
+repeat PC算術2,048組のモデル確認PASS。
+既存N7b1 51,232組、N7c1 271,360組の静的回帰チェックPASS。
+N9の45,056組の検証は基準N9で再実行したもので、N10全体の等価証明
+ではない。既存31 COM/ASMはbyte一致、33本重複なし。
+新規2本のCOMとDB/DW ASMを個別に再構築して全byte一致を確認。
+Icarus Verilog/vvpなしのためRTLコンパイル/シミュレーション、
+Gowinの合成/配置配線/タイミング、ハードウェア実機は未実施。
+同梱sim/run_native_n10.shはIcarus環境で試行する任意スクリプト。
+新規監視コード自体も未コンパイル。静的検証は実機PASSの代替でない。
 
 【比較目標】
-                              N7c1       N8a
-CPU Fmax (MHz)                58.777     54.574
-CPU Setup余裕 (ns)            +1.505     +0.195
-CPUコアLUT                    3736       3611
-CPUコアALU                    63         63
-CPUコアRegister               574        573
-全体Logic                     14532      14387
-全体LUT                       12841      12696
-全体CLS                       9078       9005
-CPU同一54MHz Setup/Hold違反   0/0        0/0
-全体Setup/Hold違反端点        5/50       51/33
-N9でCPU Fmax 58MHz以上、54MHz CPU setup/hold違反0を目標とする。
-共有記述が合成後に同一回路となる場合もある。また、派生FF・
-配置配線変化のため速度向上・LUT削減を保証するものではない。
+既存54MHzクロックに対してCPU Setup/Hold違反0/0維持。
+基準 CPU Fmax 57.542MHz、Setup余裕 +1.140ns。
+CPU LUT/FF/ALU、全体Logic/CLS、クリティカルパスを比較。
+N10は命令機能追加でありFmax改善を保証しない。
+Z80BENCHは最終性能測定時に実施。
 
 【残り工程】
-N9実機/Timing Report評価 → N10 eZ80命令仕様照合・残機能実装 →
-N11 混在ADL/割込み/互換性総合検証 → 最終性能測定/タイミング評価。
-CPUとVDP/SDRAM最適化を分離する。
+N10実機評価 → N10a 残ED I/O命令・幅prefix/flag整合性・残命令仕様確認 →
+N11 mixed ADL CALL/RET/割込み（MADL、IM1/IM2、NMI）と段階テスト →
+N12 総合命令互換・境界/互換回帰・最終性能/面積/タイミング評価。
+N10a以降の進行は結果を確認して調整。VDP/SDRAMは別工程。

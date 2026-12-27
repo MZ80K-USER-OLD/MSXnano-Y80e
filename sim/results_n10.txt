@@ -1,0 +1,37 @@
+PASS opcode/page/ADL/prefix qualification: 16,384 combinations
+PASS ED 82: memory launch, HL word step, repeat PC path
+PASS ED 83: memory launch, HL word step, repeat PC path
+PASS ED 8A: memory launch, HL word step, repeat PC path
+PASS ED 8B: memory launch, HL word step, repeat PC path
+PASS ED 92: memory launch, HL word step, repeat PC path
+PASS ED 93: memory launch, HL word step, repeat PC path
+PASS ED 9A: memory launch, HL word step, repeat PC path
+PASS ED 9B: memory launch, HL word step, repeat PC path
+PASS ED A2: memory launch, HL word step, repeat PC path
+PASS ED A3: memory launch, HL word step, repeat PC path
+PASS ED AA: memory launch, HL word step, repeat PC path
+PASS ED AB: memory launch, HL word step, repeat PC path
+PASS ED B2: memory launch, HL word step, repeat PC path
+PASS ED B3: memory launch, HL word step, repeat PC path
+PASS ED BA: memory launch, HL word step, repeat PC path
+PASS ED BB: memory launch, HL word step, repeat PC path
+PASS ED 34: memory address HL, AND flags, no A write
+PASS HL carry/borrow/pass: 199,680 two-state math cases
+PASS repeat PC -2/hold: 2,048 math cases
+NOTE: static control table and arithmetic checks; no compiled RTL simulation or timing.
+PASS PC bank: 32,768 exhaustive binary select/data combinations
+PASS address ALU: 2,048 exhaustive binary opcode/data combinations
+PASS address bank: 32 exhaustive binary select/data combinations
+PASS address launch: 16,384 exhaustive binary select/data combinations
+NOTE: evaluated extracted RTL equations in a binary model; simulator/timing not executed.
+PASS stack instruction/state/page and extra-cycle decode: 262,144 combinations
+PASS PC relative bank selection: 1,024 combinations
+PASS SP bank priority and wrap: 8,192 combinations
+PASS N7c1 equations: 271,360 combinations total
+NOTE: binary expression comparison only; not RTL simulation or a timing report.
+--- N9 baseline only ---
+PASS aluamux: 32,768 selector combinations, all 24 lanes, both ports, symbolic independent data bits
+PASS alubmux: 8,192 selector combinations, all 24 lanes, both ports, symbolic independent data bits
+PASS page transition: 4,096 combinations, all encodings, reset, CE and both load enables
+PASS complete datapath source comparison (only derived page predicates changed)
+NOTE: binary symbolic/combinational and sequential transition checks; no RTL simulation, synthesis or timing.

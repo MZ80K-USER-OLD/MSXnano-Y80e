@@ -276,6 +276,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   reg op_lea;
   reg op_pea;
   reg op_block;
+  reg op_io_block; // N10: ED 82/83/8A/8B/92/93/9A/9B/A2/A3/AA/AB/B2/B3/BA/BB
   reg op_abs_main;
   reg op_abs_ed;
   reg op_ind_common;
@@ -368,6 +369,13 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // v050e11: native ADL memory-block transfer/compare (ED A0/A1/A8/A9,
   // B0/B1/B8/B9). I/O block and width-prefix semantics are separate.
   wire block24 = native_ctrl && page_is_ed && op_block;
+  // N10: reuse word-ALU HL writes for standard and moving-port block I/O.
+  // B/C remain byte registers. Prefix and extended RX/2 forms are separate.
+  wire io_block24 = native_ctrl && page_is_ed && op_io_block;
+  wire block_addr_class = block24 || io_block24;
+  wire io_block_hl_wr = io_block24 && ld_regf &&
+                        wr_addr[`WR_HH] && wr_addr[`WR_LL] &&
+                        alub_reg[`AB_HL] && (aluop_reg == `ALUOP_ADD);
   wire block_count_cycle = block24 && (state_reg == `sRD1A || state_reg == `sRD2A);
   wire block_bc_last = (bc_long == 24'd1);
   wire block_bc_wr = block_count_cycle && ld_regf;
@@ -376,7 +384,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire block_hl_wr = block24 && ld_regf &&
                      ((!inst_reg[0] && (state_reg == `sWR1B || state_reg == `sWR2B)) ||
                       (inst_reg[0] && state_reg == `sBLK2));
-  wire block_step_wr = block_bc_wr || block_de_wr || block_hl_wr;
+  wire block_step_wr = block_bc_wr || block_de_wr || block_hl_wr || io_block_hl_wr;
   // Early block boundary tests: BC decrements; HL/DE follow direction.
   wire block_wrap =
       (alub_reg[`AB_BC] && !(|bc_reg_out)) ||
@@ -700,7 +708,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // completion the PC is unchanged; on an early interrupt/DMA exit
   // the legacy sequencer rewinds it by two bytes. Use the same bank
   // for the target fetch address and the PC register.
-  wire block_pc_target = block24 && inst_reg[4] && state_reg == `sPCO;
+  wire block_pc_target = block_addr_class && inst_reg[4] && state_reg == `sPCO;
   wire [7:0] block_pc_bank =
       ((alua_reg == `ALUA_M2) && !(|pc_reg[15:1])) ? pc_dec_bank : pc_reg[23:16];
   wire ctrl_target = ctrl_push && state_reg == `sWR2B;
@@ -1025,6 +1033,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_lea <= 1'b0;
       op_pea <= 1'b0;
       op_block <= 1'b0;
+      op_io_block <= 1'b0;
       op_abs_main <= 1'b0;
       op_abs_ed <= 1'b0;
       op_ind_common <= 1'b0;
@@ -1060,6 +1069,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_lea <= ((data_in & 8'hce) == 8'h02 || data_in == 8'h54 || data_in == 8'h55);
       op_pea <= (data_in == 8'h65 || data_in == 8'h66);
       op_block <= ((data_in & 8'he6) == 8'ha0);
+      op_io_block <= ((data_in & 8'hc6) == 8'h82);
       op_abs_main <= (data_in == 8'h22 || data_in == 8'h2a);
       op_abs_ed <= ((data_in & 8'hc7) == 8'h43);
       op_ind_common <= (((data_in & 8'hc7) == 8'h07 && data_in[5:4] != 2'b11) || data_in == 8'h37 || data_in == 8'h3e || data_in == 8'h3f);
@@ -1356,7 +1366,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                        (((page_is_main) &&
                          (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
                         ((page_is_cb) && cb_mem_r) ||
-                        ((page_is_ed) && rrd_rld))) ||
+                        ((page_is_ed) && (rrd_rld || inst_reg == 8'h34)))) ||
                       ((page_is_main) &&
                        (state_reg == `sOF1B) && ld_mem_n));
   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
@@ -1397,16 +1407,16 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                                 ((&adda_in[15:8]) && addr_carry8);
   wire index_native_addr = addr_signed &&
                           ((alua_reg == `ALUA_IX) || (alua_reg == `ALUA_IY));
-  // N7b: block24 is ED A0/A1/A8/A9/B0/B1/B8/B9 only.
+  // N10: block_addr_class adds ED block I/O (HL only) to memory-block addressing.
   // Index-memory/indirect-register banks are DD/FD/DDCB/FDCB;
   // ED LEA/PEA opcode masks are disjoint from ED block. All three
   // opcode flags are latched together and reset together.
   // Thus one bank result serves the block and index/LEA/PEA consumers.
   // Keep precomputed +/-1 parallel to the wrap decision (as in N7).
-  wire [7:0] addr_bank_base = block24 ? rr_step_upper : index_upper;
-  wire addr_bank_dec = block24 ? alua_reg[`AA_M1] : addb_in[7];
-  wire addr_bank_wrap = block24 ? (aluop_reg == `ALUOP_ADD && block_wrap) : index_wrap;
-  wire addr_bank_native = block24 ? block_native_addr : index_native_addr;
+  wire [7:0] addr_bank_base = block_addr_class ? rr_step_upper : index_upper;
+  wire addr_bank_dec = block_addr_class ? alua_reg[`AA_M1] : addb_in[7];
+  wire addr_bank_wrap = block_addr_class ? (aluop_reg == `ALUOP_ADD && block_wrap) : index_wrap;
+  wire addr_bank_native = block_addr_class ? block_native_addr : index_native_addr;
   wire [7:0] addr_bank_adjusted = addr_bank_base + (addr_bank_dec ? 8'hff : 8'h01);
   // N7b1: native sum has priority over the shared boundary fallback.
   // Select the data in parallel; leave the +/-1 carry chain unchanged.
@@ -1470,8 +1480,12 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // The block address ALU already selects old HL/DE with PASS or
   // next HL/DE with ADD. Use its registered B selector and the same
   // upper data candidate; do not apply the block bank to PC fetches.
-  wire block_addr24 = block24 && addsel_reg[`AD_ALU] &&
-                      (alub_reg[`AB_HL] || alub_reg[`AB_DE]);
+  // I/O address BC/C must not take the HL bank. On input this
+  // qualifies RD1B/RD2B; on output ADR2 and the continuing WR1B/WR2B.
+  // PASS uses the old HL bank; ADD uses the same native +/-1 adder.
+  wire block_addr24 = addsel_reg[`AD_ALU] &&
+                      ((block_addr_class && alub_reg[`AB_HL]) ||
+                       (block24 && alub_reg[`AB_DE]));
   // v050e12a: priority only on the one-bit controls, not on each
   // of the eight data bits. A lower-priority request is masked even
   // if an earlier request is also true. Group repeated source bytes.
