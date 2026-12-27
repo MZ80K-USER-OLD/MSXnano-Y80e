@@ -409,7 +409,6 @@ WARN  (EX3826) : Synthesis - simulation differences may occur when using paralle
 WARN  (EX3826) : Synthesis - simulation differences may occur when using parallel_case directive("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\control.v":5198)
 Compiling module 'datapath'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":9)
 Compiling module 'aluamux'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\aluamux.v":9)
-WARN  (EX3779) : 'tmp_reg' should be on the sensitivity list. Signal missing is added and assuming complete sensitivity list specified. RTL design and post-synthesis netlist simulations may differ as a result("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\aluamux.v":77)
 Compiling module 'alubmux'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\alubmux.v":8)
 Compiling module 'alu_log'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\alu_log.v":8)
 Compiling module 'alu_math'("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\alu_math.v":8)
@@ -685,8 +684,8 @@ Running technical mapping ...
 [80%] Tech-Mapping Phase 3 completed
 [90%] Tech-Mapping Phase 4 completed
 WARN  (NL0002) : The module "scc_wave_mul" instantiated to "u_mul" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\ocm\scc_wave2.vhd":394)
-WARN  (NL0002) : The module "alu_log" instantiated to "ALULOG" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1242)
-WARN  (NL0002) : The module "alu_shft" instantiated to "ALUSHFT" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1252)
+WARN  (NL0002) : The module "alu_log" instantiated to "ALULOG" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1247)
+WARN  (NL0002) : The module "alu_shft" instantiated to "ALUSHFT" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1257)
 WARN  (NL0002) : The module "PINFILTER" instantiated to "dn2" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_adl.v":255)
 WARN  (NL0002) : The module "denoise" instantiated to "dn4" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_adl.v":295)
 WARN  (NL0002) : The module "monostable" instantiated to "mono" is swept in optimizing("D:\Users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_adl.v":1483)

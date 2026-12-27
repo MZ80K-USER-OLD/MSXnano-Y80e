@@ -1,0 +1,473 @@
+--- a/fpga/Y80e_ADL/core_src/aluamux.v
++++ b/fpga/Y80e_ADL/core_src/aluamux.v
+@@ -25,90 +25,30 @@
+   output [23:0] adda_in;       /* address alu a input bus                                  */
+   output [23:0] alua_in;       /* alu a input bus                                          */
+ 
+-  /*****************************************************************************************/
+-  /*                                                                                       */
+-  /* signal declarations                                                                   */
+-  /*                                                                                       */
+-  /*****************************************************************************************/
+-  reg  [23:0] alua_in;
+-  reg  [23:0] alua_in_0,  alua_in_1,  alua_in_2,  alua_in_3,  alua_in_4,  alua_in_5;
+-  reg  [23:0] alua_in_6,  alua_in_7,  alua_in_8,  alua_in_9,  alua_in_10, alua_in_11;
+-  reg  [23:0] alua_in_12, alua_in_13, alua_in_14;
++  // N9: the general and address ALUs share the same 24-bit gated
++  // operand contribution. Keep the legacy general-ALU -2 constant
++  // zero-extended; the address ALU needs its sign-extended form.
++  // Preserve the original OR semantics for zero/multiple select bits.
++  wire [23:0] a_common =
++      ({24{alua_reg[`AA_ONE]}} & 24'h000001) |
++      ({24{alua_reg[`AA_M1]}}  & 24'hffffff) |
++      ({24{alua_reg[`AA_M2]}}  & 24'h00fffe) |
++      ({24{alua_reg[`AA_IX]}}  & ix_reg) |
++      ({24{alua_reg[`AA_IY]}}  & iy_reg) |
++      ({24{alua_reg[`AA_INT]}} & {8'h00, int_addr}) |
++      ({24{alua_reg[`AA_RST]}} & {16'h0000, rst_addr});
++
++  assign alua_in = a_common |
++      ({24{alua_reg[`AA_HL]}}  & hl_reg_out) |
++      ({24{alua_reg[`AA_PC]}}  & {8'h00, pc_reg}) |
++      ({24{alua_reg[`AA_AA]}}  & {16'h0000, aa_reg_out}) |
++      ({24{alua_reg[`AA_BIT]}} & {16'h0000, bit_mask}) |
++      ({24{alua_reg[`AA_DAA]}} & {16'h0000, daa_out}) |
++      ({24{alua_reg[`AA_II]}}  & {16'h0000, ii_reg}) |
++      ({24{alua_reg[`AA_RR]}}  & {16'h0000, rr_reg}) |
++      ({24{alua_reg[`AA_TMP]}} & {8'h00, tmp_reg});
+ 
+-  wire [23:0] adda_in;
+-  wire [23:0] adda_in_0,  adda_in_1,  adda_in_2,  adda_in_4,  adda_in_5,  adda_in_12;
+-  wire [23:0] adda_in_14;
+-
+-  /*****************************************************************************************/
+-  /*                                                                                       */
+-  /* alu input a select                                                                    */
+-  /*                                                                                       */
+-  /*****************************************************************************************/
+-  always @ (alua_reg or aa_reg_out or bit_mask or daa_out or ii_reg or int_addr or
+-            hl_reg_out or ix_reg or iy_reg or pc_reg or rr_reg or rst_addr) begin
+-    alua_in_0  = 24'h0;
+-    alua_in_1  = 24'h0;
+-    alua_in_2  = 24'h0;
+-    alua_in_3  = 24'h0;
+-    alua_in_4  = 24'h0;
+-    alua_in_5  = 24'h0;
+-    alua_in_6  = 24'h0;
+-    alua_in_7  = 24'h0;
+-    alua_in_8  = 24'h0;
+-    alua_in_9  = 24'h0;
+-    alua_in_10 = 24'h0;
+-    alua_in_11 = 24'h0;
+-    alua_in_12 = 24'h0;
+-    alua_in_13 = 24'h0;
+-    alua_in_14 = 24'h0;
+-    if (alua_reg[`AA_ONE]) alua_in_0  = 24'h000001;
+-    if (alua_reg[`AA_M1])  alua_in_1  = 24'hffffff;
+-    if (alua_reg[`AA_M2])  alua_in_2  = 24'h00fffe;
+-    if (alua_reg[`AA_HL])  alua_in_3  = hl_reg_out;
+-    if (alua_reg[`AA_IX])  alua_in_4  = ix_reg;
+-    if (alua_reg[`AA_IY])  alua_in_5  = iy_reg;
+-    if (alua_reg[`AA_PC])  alua_in_6  = {8'h00, pc_reg};
+-    if (alua_reg[`AA_AA])  alua_in_7  = {16'h0000, aa_reg_out};
+-    if (alua_reg[`AA_BIT]) alua_in_8  = {16'h0000, bit_mask};
+-    if (alua_reg[`AA_DAA]) alua_in_9  = {16'h0000, daa_out};
+-    if (alua_reg[`AA_II])  alua_in_10 = {16'h0000, ii_reg};
+-    if (alua_reg[`AA_RR])  alua_in_11 = {16'h0000, rr_reg};
+-    if (alua_reg[`AA_INT]) alua_in_12 = {8'h00, int_addr};
+-    if (alua_reg[`AA_TMP]) alua_in_13 = {8'h00, tmp_reg};
+-    if (alua_reg[`AA_RST]) alua_in_14 = {16'h0000, rst_addr};
+-    end
+-
+-  always @ (alua_in_0  or alua_in_1  or alua_in_2  or alua_in_3  or alua_in_4  or
+-            alua_in_5  or alua_in_6  or alua_in_7  or alua_in_8  or alua_in_9  or
+-            alua_in_10 or alua_in_11 or alua_in_12 or alua_in_13 or alua_in_14) begin
+-    alua_in = alua_in_0  | alua_in_1  | alua_in_2  | alua_in_3  | alua_in_4  |
+-              alua_in_5  | alua_in_6  | alua_in_7  | alua_in_8  | alua_in_9  |
+-              alua_in_10 | alua_in_11 | alua_in_12 | alua_in_13 | alua_in_14;
+-    end
+-
+-  /*****************************************************************************************/
+-  /*                                                                                       */
+-  /* address alu input a select                                                            */
+-  /*                                                                                       */
+-  /*****************************************************************************************/
+-  // N7: sign-extend step constants, retain the index register's bank.
+-  assign adda_in_0  = (alua_reg[`AA_ONE]) ? 24'h000001 : 24'h000000;
+-  assign adda_in_1  = (alua_reg[`AA_M1])  ? 24'hffffff : 24'h000000;
+-  assign adda_in_2  = (alua_reg[`AA_M2])  ? 24'hfffffe : 24'h000000;
+-  assign adda_in_4  = (alua_reg[`AA_IX])  ? ix_reg : 24'h000000;
+-  assign adda_in_5  = (alua_reg[`AA_IY])  ? iy_reg : 24'h000000;
+-  assign adda_in_12 = (alua_reg[`AA_INT]) ? {8'h00, int_addr} : 24'h000000;
+-  assign adda_in_14 = (alua_reg[`AA_RST]) ? {16'h0000, rst_addr} : 24'h000000;
+-
+-  assign adda_in = adda_in_0  | adda_in_1  | adda_in_2  | adda_in_4  | adda_in_5 |
+-                   adda_in_12 | adda_in_14;
++  assign adda_in = a_common |
++      ({24{alua_reg[`AA_M2]}} & 24'hff0000);
+ 
+   endmodule
+-
+-
+-
+-
+-
+-
+-
+-
+--- a/fpga/Y80e_ADL/core_src/alubmux.v
++++ b/fpga/Y80e_ADL/core_src/alubmux.v
+@@ -23,88 +23,28 @@
+   output [23:0] addb_in;       /* address alu b input bus                                  */
+   output [23:0] alub_in;       /* alu b input bus                                          */
+ 
+-  /*****************************************************************************************/
+-  /*                                                                                       */
+-  /* signal declarations                                                                   */
+-  /*                                                                                       */
+-  /*****************************************************************************************/
+-  wire [23:0] alub_in;
+-  reg  [23:0] alub_mux;
+-  reg  [23:0] alub_mux_1, alub_mux_2, alub_mux_3, alub_mux_4, alub_mux_5;
+-  reg  [23:0] alub_mux_6, alub_mux_7, alub_mux_8, alub_mux_9, alub_mux_10, alub_mux_11;
++  // N9: one common 24-bit register/input selection for both ALUs.
++  // AF and PC have distinct general/address encodings; AB_SHR is
++  // applied ONLY to the general-ALU low word, never the address bus.
++  wire [23:0] b_common =
++      ({24{alub_reg[`AB_BC]}}  & bc_reg_out) |
++      ({24{alub_reg[`AB_DE]}}  & de_reg_out) |
++      ({24{alub_reg[`AB_HL]}}  & hl_reg_out) |
++      ({24{alub_reg[`AB_IX]}}  & ix_reg) |
++      ({24{alub_reg[`AB_IY]}}  & iy_reg) |
++      ({24{alub_reg[`AB_SP]}}  & sp_reg) |
++      ({24{alub_reg[`AB_DIN]}} & {8'h00, din1_reg, din0_reg}) |
++      ({24{alub_reg[`AB_IO]}}  & {8'h00, af_reg_out[15:8], din0_reg}) |
++      ({24{alub_reg[`AB_TMP]}} & {8'h00, tmp_reg});
++
++  wire [23:0] alub_mux = b_common |
++      ({24{alub_reg[`AB_AF]}} & {8'h00, af_reg_out}) |
++      ({24{alub_reg[`AB_PC]}} & {8'h00, pc_reg[15:0]});
+ 
+-  wire [23:0] addb_in;
+-  wire [23:0] addb_mux_2, addb_mux_3, addb_mux_4, addb_mux_5, addb_mux_6, addb_mux_7;
+-  wire [23:0] addb_mux_8, addb_mux_9, addb_mux_10, addb_mux_12;
+-
+-  /*****************************************************************************************/
+-  /*                                                                                       */
+-  /* alu input b select                                                                    */
+-  /*                                                                                       */
+-  /*****************************************************************************************/
+-   always @ (alub_reg or af_reg_out or bc_reg_out or de_reg_out or hl_reg_out or ix_reg or
+-             iy_reg or sp_reg or din1_reg or din0_reg or tmp_reg or pc_reg) begin
+-    alub_mux_1  = 24'h0;
+-    alub_mux_2  = 24'h0;
+-    alub_mux_3  = 24'h0;
+-    alub_mux_4  = 24'h0;
+-    alub_mux_5  = 24'h0;
+-    alub_mux_6  = 24'h0;
+-    alub_mux_7  = 24'h0;
+-    alub_mux_8  = 24'h0;
+-    alub_mux_9  = 24'h0;
+-    alub_mux_10 = 24'h0;
+-    alub_mux_11 = 24'h0;
+-    if (alub_reg[`AB_AF])  alub_mux_1  = {8'h00, af_reg_out};
+-    if (alub_reg[`AB_BC])  alub_mux_2  = bc_reg_out;
+-    if (alub_reg[`AB_DE])  alub_mux_3  = de_reg_out;
+-    if (alub_reg[`AB_HL])  alub_mux_4  = hl_reg_out;
+-    if (alub_reg[`AB_IX])  alub_mux_5  = ix_reg;
+-    if (alub_reg[`AB_IY])  alub_mux_6  = iy_reg;
+-    if (alub_reg[`AB_SP])  alub_mux_7  = sp_reg;
+-    if (alub_reg[`AB_DIN]) alub_mux_8  = {8'h00, din1_reg, din0_reg};
+-    if (alub_reg[`AB_IO])  alub_mux_9  = {8'h00, af_reg_out[15:8], din0_reg};
+-    if (alub_reg[`AB_TMP]) alub_mux_10 =  {8'h00, tmp_reg};
+-    if (alub_reg[`AB_PC])  alub_mux_11 = {8'h00, pc_reg[15:0]};
+-    end
+-
+-  always @ (alub_mux_1 or alub_mux_2 or alub_mux_3 or alub_mux_4 or alub_mux_5 or
+-            alub_mux_6 or alub_mux_7 or alub_mux_8 or alub_mux_9 or alub_mux_10 or
+-            alub_mux_11) begin
+-    alub_mux = alub_mux_1 | alub_mux_2 | alub_mux_3 | alub_mux_4 | alub_mux_5 |
+-               alub_mux_6 | alub_mux_7 | alub_mux_8 | alub_mux_9 | alub_mux_10 | alub_mux_11;
+-    end
+-
+-  // AB_SHR only modifies the low word, as in the legacy byte path.
+-  // Preserve the old independent upper-lane value even when AB_SHR is set.
+   assign alub_in = {alub_mux[23:16],
+                     alub_reg[`AB_SHR] ? {alub_mux[15:8], alub_mux[15:8]} : alub_mux[15:0]};
+ 
+-  /*****************************************************************************************/
+-  /*                                                                                       */
+-  /* address alu input b select                                                            */
+-  /*                                                                                       */
+-  /*****************************************************************************************/
+-  // N7: only the address port gets full PC and the native banks.
+-  // The legacy/general ALU PC operand above remains zero-extended.
+-  assign addb_mux_2  = (alub_reg[`AB_BC])  ? bc_reg_out : 24'h000000;
+-  assign addb_mux_3  = (alub_reg[`AB_DE])  ? de_reg_out : 24'h000000;
+-  assign addb_mux_4  = (alub_reg[`AB_HL])  ? hl_reg_out : 24'h000000;
+-  assign addb_mux_5  = (alub_reg[`AB_IX])  ? ix_reg : 24'h000000;
+-  assign addb_mux_6  = (alub_reg[`AB_IY])  ? iy_reg : 24'h000000;
+-  assign addb_mux_7  = (alub_reg[`AB_SP])  ? sp_reg : 24'h000000;
+-  assign addb_mux_8  = (alub_reg[`AB_DIN]) ? {8'h00, din1_reg, din0_reg} : 24'h000000;
+-  assign addb_mux_9  = (alub_reg[`AB_IO])  ? {8'h00, af_reg_out[15:8], din0_reg} : 24'h000000;
+-  assign addb_mux_10 = (alub_reg[`AB_TMP]) ? {8'h00, tmp_reg} : 24'h000000;
+-  assign addb_mux_12 = (alub_reg[`AB_ADR]) ? pc_reg : 24'h000000;
+-
+-  assign addb_in =  addb_mux_2 | addb_mux_3 | addb_mux_4 | addb_mux_5  | addb_mux_6 |
+-                    addb_mux_7  | addb_mux_8 |addb_mux_9 | addb_mux_10 | addb_mux_12;
++  assign addb_in = b_common |
++      ({24{alub_reg[`AB_ADR]}} & pc_reg);
+ 
+   endmodule
+-
+-
+-
+-
+-
+-
+--- a/fpga/Y80e_ADL/core_src/datapath.v
++++ b/fpga/Y80e_ADL/core_src/datapath.v
+@@ -193,6 +193,11 @@
+   reg          word_sel, word_op;                          /* 16-bit operation             */
+   reg          xhlt_reg;                                   /* halt exit                    */
+   reg    [3:0] page_reg /* synthesis syn_preserve=1 */;
++  // N9: decode address/transfer page classes on the SAME edge as page_reg.
++  // These are derived control bits, not additional architectural state.
++  // Keep the encoded page for CONTROL/MACHINE and the IX/IY bit selection.
++  reg page_is_main, page_is_ed, page_is_dd, page_is_fd, page_is_cb;
++  reg page_is_index, page_is_indexcb;
+   reg    [7:0] inst_reg;                                   /* instruction register         */
+   reg    [7:0] m_aa_reg, m_ff_reg, a_aa_reg, a_ff_reg;
+   // N1: native register pairs. Preserve byte write enables and the
+@@ -287,9 +292,9 @@
+   // stack byte cycle. Width-prefixed CALL/RET/RST and interrupt returns
+   // need mixed-mode frame handling and are deliberately excluded.
+   wire native_ctrl = adl_mode && !prefix_valid;
+-  wire ctrl_call = native_ctrl && page_reg == `MAIN_PG && op_call;
+-  wire ctrl_rst = native_ctrl && page_reg == `MAIN_PG && op_rst;
+-  wire ctrl_ret = native_ctrl && page_reg == `MAIN_PG && op_ret;
++  wire ctrl_call = native_ctrl && page_is_main && op_call;
++  wire ctrl_rst = native_ctrl && page_is_main && op_rst;
++  wire ctrl_ret = native_ctrl && page_is_main && op_ret;
+   wire ctrl_push = ctrl_call || ctrl_rst;
+   // A single extra-cycle flag is shared by long PUSH, POP, EX (SP),
+   // native CALL, RET and RST.
+@@ -297,13 +302,13 @@
+   // POP repeats RD2A/B. EX repeats both RD2A/B and WR2A/B.
+   // N7c: decode the stack instruction pages in parallel. The page
+   // signal is late on the N7b2a address-launch critical path.
+-  wire stack_main_page = page_reg == `MAIN_PG;
+-  wire stack_index_page = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
++  wire stack_main_page = page_is_main;
++  wire stack_index_page = page_is_index;
+   wire stack_page = stack_main_page || stack_index_page;
+   // v050e12: native LEA/PEA use the existing IX/IY signed-displacement
+   // low-word path. PEA adds the same third stack cycle as PUSH rr.
+-  wire lea24 = native_ctrl && page_reg == `ED_PAGE && op_lea;
+-  wire pea24 = native_ctrl && page_reg == `ED_PAGE && op_pea;
++  wire lea24 = native_ctrl && page_is_ed && op_lea;
++  wire pea24 = native_ctrl && page_is_ed && op_pea;
+   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
+   // Decode opcode classes before page qualification. CALL/RET/RST
+   // keep the native-only guard; DD/FD use only their index classes.
+@@ -318,7 +323,7 @@
+                     (stack_index_page && op_pop_index));
+   wire stack_ex = data_long && stack_page && op_ex_sp;
+   // AF has a zero dummy upper byte, not an upper architectural register.
+-  wire stack_af = page_reg == `MAIN_PG && inst_reg[5:4] == 2'b11 &&
++  wire stack_af = page_is_main && inst_reg[5:4] == 2'b11 &&
+                   (stack_push || stack_pop) && !ctrl_push && !ctrl_ret;
+   reg stack_third;
+   reg [7:0] stack_ex_upper;
+@@ -362,7 +367,7 @@
+   wire [23:0] iy_long = iy24_reg;
+   // v050e11: native ADL memory-block transfer/compare (ED A0/A1/A8/A9,
+   // B0/B1/B8/B9). I/O block and width-prefix semantics are separate.
+-  wire block24 = native_ctrl && page_reg == `ED_PAGE && op_block;
++  wire block24 = native_ctrl && page_is_ed && op_block;
+   wire block_count_cycle = block24 && (state_reg == `sRD1A || state_reg == `sRD2A);
+   wire block_bc_last = (bc_long == 24'd1);
+   wire block_bc_wr = block_count_cycle && ld_regf;
+@@ -399,10 +404,10 @@
+        (!inst_reg[3] && (alua_reg == `ALUA_ONE))) &&
+       ((alub_reg == `ALUB_HL) || (alub_reg == `ALUB_DE));
+   wire [7:0] upper_arith_data = adder_full[23:16];
+-  wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
+-                       (page_reg == `FD_PAGE)) &&
++  wire rr_math_kind = ((((page_is_main) || (page_is_dd) ||
++                       (page_is_fd)) &&
+                        opcode_pair[12] && opcode_pair[6] && opcode_pair[1]) ||
+-                     ((page_reg == `ED_PAGE) && opcode_pair[13] &&
++                     ((page_is_ed) && opcode_pair[13] &&
+                        !inst_reg[2] && opcode_pair[2]));
+   wire rr_math_wr = data_long && (state_reg == `sIF1B) && !wait_st && rr_math_kind;
+   wire rr_math_carry = carry24;
+@@ -412,12 +417,12 @@
+ 
+   // Absolute word transfers: BC/DE/HL/IX/IY and SPS/SPL.
+   assign abs_rr_opcode = (stack_page && op_abs_main) ||
+-                         (page_reg == `ED_PAGE && op_abs_ed);
++                         (page_is_ed && op_abs_ed);
+   // Extended register indirect LD, 10 forms in each of ED/DD/FD.
+   // DD/FD 31/37/3E/3F select the opposite/same index register.
+   // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
+-  wire ind_rr_index = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
+-  wire ind_rr_opcode = native_ctrl && (page_reg == `ED_PAGE || ind_rr_index) &&
++  wire ind_rr_index = page_is_index;
++  wire ind_rr_opcode = native_ctrl && (page_is_ed || ind_rr_index) &&
+                        (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
+   wire ind_rr_read = !inst_reg[3];
+   wire ind_rr_to_iy = ind_rr_index ?
+@@ -442,27 +447,27 @@
+   wire upper_mem_wr = abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read &&
+                       (state_reg == `sRD2B) && ld_ctrl;
+   // Shared upper-byte transfer mux: BC/DE/HL/IX/IY/SPL, and dummy AF.
+-  wire abs_sp_opcode = page_reg == `ED_PAGE && inst_reg[5:4] == 2'b11 &&
++  wire abs_sp_opcode = page_is_ed && inst_reg[5:4] == 2'b11 &&
+                        abs_rr_opcode;
+-  wire imm_sp_opcode = page_reg == `MAIN_PG && inst_reg == 8'h31;
++  wire imm_sp_opcode = page_is_main && inst_reg == 8'h31;
+   // v050e12c: one transfer destination decoder for the third-byte
+   // immediate, memory and stack operations. SP stays in its own block.
+   wire [2:0] abs_rr_dest = ind_rr_opcode ? ind_rr_dest :
+-                           (page_reg == `DD_PAGE) ? 3'd3 :
+-                           (page_reg == `FD_PAGE) ? 3'd4 :
++                           (page_is_dd) ? 3'd3 :
++                           (page_is_fd) ? 3'd4 :
+                            (abs_sp_opcode || (imm_sp_opcode && ld_imm24)) ? 3'd5 :
+                            stack_af ? 3'd6 :
+-                           (page_reg == `ED_PAGE || stack_push || stack_pop || ld_imm24) ?
++                           (page_is_ed || stack_push || stack_pop || ld_imm24) ?
+                            {1'b0, inst_reg[5:4]} : 3'd2;
+   // N7b2: decode the third-byte transfer into one-hot enables directly.
+   // Eliminate the encoder -> equality decoder on the hardware path.
+   // Priority is unchanged: indirect, DD, FD, SP, AF (no upper byte),
+   // opcode pair field, default HL. In particular a normal field of
+   // 2'b11 selects IX (legacy encoded 3), not SPL.
+-  wire xfer_dd = (page_reg == `DD_PAGE);
+-  wire xfer_fd = (page_reg == `FD_PAGE);
++  wire xfer_dd = (page_is_dd);
++  wire xfer_fd = (page_is_fd);
+   wire xfer_sp_req = abs_sp_opcode || (imm_sp_opcode && ld_imm24);
+-  wire xfer_field_req = (page_reg == `ED_PAGE) || stack_push || stack_pop || ld_imm24;
++  wire xfer_field_req = (page_is_ed) || stack_push || stack_pop || ld_imm24;
+   wire xfer_normal = !ind_rr_opcode && !xfer_dd && !xfer_fd;
+   wire xfer_base = xfer_normal && !xfer_sp_req && !stack_af;
+   wire xfer_take_ind_pair = ind_rr_opcode && (inst_reg[5:4] != 2'b11);
+@@ -489,8 +494,8 @@
+       ({8{rr_transfer_sel[4]}} & iyu_reg) |
+       ({8{rr_transfer_sel[5]}} & spl_reg[23:16]);
+   wire upper_step_valid = upper_step_wr &&
+-                          (((page_reg == `MAIN_PG) && !opcode_pair[11]) ||
+-                           (((page_reg == `DD_PAGE) || (page_reg == `FD_PAGE)) &&
++                          (((page_is_main) && !opcode_pair[11]) ||
++                           (((page_is_dd) || (page_is_fd)) &&
+                             opcode_pair[10]));
+   // v050e12b: select data by instruction class, not by the late
+   // write pulse. These classes are mutually exclusive for a given page
+@@ -672,13 +677,13 @@
+   assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
+                     cflg_en) && !wait_st;
+   wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
+-                   (page_reg == `ED_PAGE) && ld_ctrl && !wait_st;
++                   (page_is_ed) && ld_ctrl && !wait_st;
+   // Native conditional JP consumes the third immediate even if false.
+   // CALL consumes it before starting any stack write.
+-  wire jp_abs = (page_reg == `MAIN_PG) &&
++  wire jp_abs = (page_is_main) &&
+                 (op_jpu || (native_ctrl && op_jpc));
+   wire ctrl_indirect = native_ctrl && stack_page && inst_reg == 8'he9;
+-  wire ctrl_rel = native_ctrl && page_reg == `MAIN_PG &&
++  wire ctrl_rel = native_ctrl && page_is_main &&
+                   (inst_reg == 8'h10 || inst_reg == 8'h18 ||
+                    (inst_reg & 8'he7) == 8'h20);
+   // A signed byte can cross a 64 KiB boundary only from 00xx/FFxx.
+@@ -726,9 +731,9 @@
+       ({8{pc_bank_default && adl_mode && pc_bank_step}} & pc_inc_bank) |
+       ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
+       ({8{pc_bank_default && !adl_mode}} & mbase);
+-  wire abs_mem24 = imm_long && ((page_reg == `MAIN_PG && op_abs_a) || abs_rr_opcode);
++  wire abs_mem24 = imm_long && ((page_is_main && op_abs_a) || abs_rr_opcode);
+   wire ld_imm24 = data_long && imm_long &&
+-                  ((page_reg == `MAIN_PG && op_ldimm_main) ||
++                  ((page_is_main && op_ldimm_main) ||
+                    (ind_rr_index && op_ldimm_index));
+   wire imm3_kind = ((jp_abs || ctrl_call) && imm_long) || ld_imm24 || abs_mem24;
+   wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
+@@ -752,7 +757,7 @@
+       prefix_imm_long <= 1'b0;
+       prefix_pending <= 1'b0;
+     end else if (cpu_ce && ld_ctrl) begin
+-      if (state_reg == `sDEC2 && page_reg == `ED_PAGE && !wait_st) begin
++      if (state_reg == `sDEC2 && page_is_ed && !wait_st) begin
+         if (inst_reg == 8'h7d) madl_mode <= 1'b1;
+         if (inst_reg == 8'h7e) madl_mode <= 1'b0;
+       end
+@@ -1070,9 +1075,26 @@
+   end
+ 
+   always @ (posedge clkc or negedge resetb) begin
+-    if                 (!resetb) page_reg <= 4'b0000;
+-    else if (cpu_ce) if (ld_page && ld_ctrl) page_reg <= page_sel;
++    if (!resetb) begin
++      page_reg        <= `MAIN_PG;
++      page_is_main    <= 1'b1;
++      page_is_ed      <= 1'b0;
++      page_is_dd      <= 1'b0;
++      page_is_fd      <= 1'b0;
++      page_is_cb      <= 1'b0;
++      page_is_index   <= 1'b0;
++      page_is_indexcb <= 1'b0;
++    end else if (cpu_ce && ld_page && ld_ctrl) begin
++      page_reg        <= page_sel;
++      page_is_main    <= (page_sel == `MAIN_PG);
++      page_is_ed      <= (page_sel == `ED_PAGE);
++      page_is_dd      <= (page_sel == `DD_PAGE);
++      page_is_fd      <= (page_sel == `FD_PAGE);
++      page_is_cb      <= (page_sel == `CB_PAGE);
++      page_is_index   <= (page_sel == `DD_PAGE) || (page_sel == `FD_PAGE);
++      page_is_indexcb <= (page_sel == `DDCB_PG) || (page_sel == `FDCB_PG);
+     end
++  end
+ 
+   /*****************************************************************************************/
+   /*                                                                                       */
+@@ -1324,18 +1346,18 @@
+   wire cb_mem_r = (inst_reg[2:0] == 3'b110);
+   wire cb_rmw = cb_mem_r && (inst_reg[7:6] != 2'b01); // BIT is read-only
+   wire rrd_rld = (inst_reg == 8'h67 || inst_reg == 8'h6f);
+-  wire index_page = (page_reg == `DD_PAGE || page_reg == `FD_PAGE);
+-  wire index_cb_page = (page_reg == `DDCB_PG || page_reg == `FDCB_PG);
+-  wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
++  wire index_page = (page_is_index);
++  wire index_cb_page = (page_is_indexcb);
++  wire indirect24 = data_long && (page_is_main) &&
+                     (state_reg == `sADR2);
+   // LD (HL),n launches its write in OF1B, not ADR2.
+   wire indirect_hl = data_long && addsel_reg[`AD_HL] &&
+                      (((state_reg == `sADR2) &&
+-                       (((page_reg == `MAIN_PG) &&
++                       (((page_is_main) &&
+                          (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
+-                        ((page_reg == `CB_PAGE) && cb_mem_r) ||
+-                        ((page_reg == `ED_PAGE) && rrd_rld))) ||
+-                      ((page_reg == `MAIN_PG) &&
++                        ((page_is_cb) && cb_mem_r) ||
++                        ((page_is_ed) && rrd_rld))) ||
++                      ((page_is_main) &&
+                        (state_reg == `sOF1B) && ld_mem_n));
+   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
+                      (inst_reg == 8'h02 || inst_reg == 8'h0a);
+@@ -1358,9 +1380,9 @@
+   // This adds no address state or register. BIT and normal reads must
+   // not select it when RD2B launches the following instruction fetch.
+   wire rmw_hl = addsel_reg[`AD_HL] &&
+-                (((page_reg == `MAIN_PG) && incdec_mem_r) ||
+-                 ((page_reg == `CB_PAGE) && cb_rmw) ||
+-                 ((page_reg == `ED_PAGE) && rrd_rld));
++                (((page_is_main) && incdec_mem_r) ||
++                 ((page_is_cb) && cb_rmw) ||
++                 ((page_is_ed) && rrd_rld));
+   wire rmw_index = addsel_reg[`AD_ALU] &&
+                    ((index_page && incdec_mem_r) ||
+                     (index_cb_page && cb_rmw));

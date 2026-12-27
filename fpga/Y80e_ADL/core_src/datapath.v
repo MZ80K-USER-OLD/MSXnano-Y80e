@@ -193,6 +193,11 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   reg          word_sel, word_op;                          /* 16-bit operation             */
   reg          xhlt_reg;                                   /* halt exit                    */
   reg    [3:0] page_reg /* synthesis syn_preserve=1 */;
+  // N9: decode address/transfer page classes on the SAME edge as page_reg.
+  // These are derived control bits, not additional architectural state.
+  // Keep the encoded page for CONTROL/MACHINE and the IX/IY bit selection.
+  reg page_is_main, page_is_ed, page_is_dd, page_is_fd, page_is_cb;
+  reg page_is_index, page_is_indexcb;
   reg    [7:0] inst_reg;                                   /* instruction register         */
   reg    [7:0] m_aa_reg, m_ff_reg, a_aa_reg, a_ff_reg;
   // N1: native register pairs. Preserve byte write enables and the
@@ -273,14 +278,9 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   reg op_block;
   reg op_abs_main;
   reg op_abs_ed;
-  // N8: include the common indirect opcodes in both page-class
-  // predecodes at fetch time. This replaces three raw flags with two.
-  reg op_ind_ed_all;
-  reg op_ind_index_all;
-  wire op_ind_common_d = (((data_in & 8'hc7) == 8'h07 &&
-                           data_in[5:4] != 2'b11) ||
-                          data_in == 8'h37 || data_in == 8'h3e ||
-                          data_in == 8'h3f);
+  reg op_ind_common;
+  reg op_ind_ed;
+  reg op_ind_index;
   reg op_jpu;
   reg op_jpc;
   reg op_abs_a;
@@ -292,9 +292,9 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // stack byte cycle. Width-prefixed CALL/RET/RST and interrupt returns
   // need mixed-mode frame handling and are deliberately excluded.
   wire native_ctrl = adl_mode && !prefix_valid;
-  wire ctrl_call = native_ctrl && page_reg == `MAIN_PG && op_call;
-  wire ctrl_rst = native_ctrl && page_reg == `MAIN_PG && op_rst;
-  wire ctrl_ret = native_ctrl && page_reg == `MAIN_PG && op_ret;
+  wire ctrl_call = native_ctrl && page_is_main && op_call;
+  wire ctrl_rst = native_ctrl && page_is_main && op_rst;
+  wire ctrl_ret = native_ctrl && page_is_main && op_ret;
   wire ctrl_push = ctrl_call || ctrl_rst;
   // A single extra-cycle flag is shared by long PUSH, POP, EX (SP),
   // native CALL, RET and RST.
@@ -302,13 +302,13 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // POP repeats RD2A/B. EX repeats both RD2A/B and WR2A/B.
   // N7c: decode the stack instruction pages in parallel. The page
   // signal is late on the N7b2a address-launch critical path.
-  wire stack_main_page = page_reg == `MAIN_PG;
-  wire stack_index_page = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
+  wire stack_main_page = page_is_main;
+  wire stack_index_page = page_is_index;
   wire stack_page = stack_main_page || stack_index_page;
   // v050e12: native LEA/PEA use the existing IX/IY signed-displacement
   // low-word path. PEA adds the same third stack cycle as PUSH rr.
-  wire lea24 = native_ctrl && page_reg == `ED_PAGE && op_lea;
-  wire pea24 = native_ctrl && page_reg == `ED_PAGE && op_pea;
+  wire lea24 = native_ctrl && page_is_ed && op_lea;
+  wire pea24 = native_ctrl && page_is_ed && op_pea;
   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
   // Decode opcode classes before page qualification. CALL/RET/RST
   // keep the native-only guard; DD/FD use only their index classes.
@@ -323,7 +323,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                     (stack_index_page && op_pop_index));
   wire stack_ex = data_long && stack_page && op_ex_sp;
   // AF has a zero dummy upper byte, not an upper architectural register.
-  wire stack_af = page_reg == `MAIN_PG && inst_reg[5:4] == 2'b11 &&
+  wire stack_af = page_is_main && inst_reg[5:4] == 2'b11 &&
                   (stack_push || stack_pop) && !ctrl_push && !ctrl_ret;
   reg stack_third;
   reg [7:0] stack_ex_upper;
@@ -367,7 +367,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire [23:0] iy_long = iy24_reg;
   // v050e11: native ADL memory-block transfer/compare (ED A0/A1/A8/A9,
   // B0/B1/B8/B9). I/O block and width-prefix semantics are separate.
-  wire block24 = native_ctrl && page_reg == `ED_PAGE && op_block;
+  wire block24 = native_ctrl && page_is_ed && op_block;
   wire block_count_cycle = block24 && (state_reg == `sRD1A || state_reg == `sRD2A);
   wire block_bc_last = (bc_long == 24'd1);
   wire block_bc_wr = block_count_cycle && ld_regf;
@@ -404,10 +404,10 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
        (!inst_reg[3] && (alua_reg == `ALUA_ONE))) &&
       ((alub_reg == `ALUB_HL) || (alub_reg == `ALUB_DE));
   wire [7:0] upper_arith_data = adder_full[23:16];
-  wire rr_math_kind = ((((page_reg == `MAIN_PG) || (page_reg == `DD_PAGE) ||
-                       (page_reg == `FD_PAGE)) &&
+  wire rr_math_kind = ((((page_is_main) || (page_is_dd) ||
+                       (page_is_fd)) &&
                        opcode_pair[12] && opcode_pair[6] && opcode_pair[1]) ||
-                     ((page_reg == `ED_PAGE) && opcode_pair[13] &&
+                     ((page_is_ed) && opcode_pair[13] &&
                        !inst_reg[2] && opcode_pair[2]));
   wire rr_math_wr = data_long && (state_reg == `sIF1B) && !wait_st && rr_math_kind;
   wire rr_math_carry = carry24;
@@ -416,18 +416,14 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                            (rr_math_a[7] ^ rr_math_result[7]);
 
   // Absolute word transfers: BC/DE/HL/IX/IY and SPS/SPL.
-  wire rr_ed_page = page_reg == `ED_PAGE;
   assign abs_rr_opcode = (stack_page && op_abs_main) ||
-                         (rr_ed_page && op_abs_ed);
+                         (page_is_ed && op_abs_ed);
   // Extended register indirect LD, 10 forms in each of ED/DD/FD.
   // DD/FD 31/37/3E/3F select the opposite/same index register.
   // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
-  // N8: the raw ED and DD/FD classes are already complete; select
-  // each with its page, without an opcode-class MUX or common OR.
-  wire ind_rr_index = stack_index_page;
-  wire ind_rr_opcode = native_ctrl &&
-                       ((rr_ed_page && op_ind_ed_all) ||
-                        (ind_rr_index && op_ind_index_all));
+  wire ind_rr_index = page_is_index;
+  wire ind_rr_opcode = native_ctrl && (page_is_ed || ind_rr_index) &&
+                       (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
   wire ind_rr_read = !inst_reg[3];
   wire ind_rr_to_iy = ind_rr_index ?
       (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) : !inst_reg[0];
@@ -435,20 +431,10 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // The hardware write/read selector below no longer depends on it.
   wire [2:0] ind_rr_dest = inst_reg[5:4] != 2'b11 ? {1'b0, inst_reg[5:4]} :
       (ind_rr_to_iy ? 3'd4 : 3'd3);
-  // N8: absolute and indirect classes are disjoint for every opcode.
-  // Both flags and inst_reg are sampled on the same CE/ld_inst edge;
-  // reset clears both classes. Decode direction/state before combining
-  // the page-qualified requests instead of muxing direction after them.
-  // Reuse the existing WR2B/RD2B compares from stack control.
-  wire rr_abs_phase = (inst_reg[3] && stack_rd2b) ||
-                      (!inst_reg[3] && stack_wr2b);
-  wire rr_ind_phase = (ind_rr_read && stack_rd2b) ||
-                      (!ind_rr_read && stack_wr2b);
-  wire rr_read_req = (abs_rr_opcode && inst_reg[3]) ||
-                     (ind_rr_opcode && ind_rr_read);
-  assign abs_rr_loop = data_long && !abs_rr_third &&
-                      ((abs_rr_opcode && rr_abs_phase) ||
-                       (ind_rr_opcode && rr_ind_phase));
+  wire rr_xfer_read = ind_rr_opcode ? ind_rr_read : inst_reg[3];
+  assign abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third &&
+                      ((rr_xfer_read && (state_reg == `sRD2B)) ||
+                       (!rr_xfer_read && (state_reg == `sWR2B)));
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) abs_rr_third <= 1'b0;
     else if (cpu_ce && ld_ctrl) begin
@@ -458,30 +444,30 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
         abs_rr_third <= 1'b0;
     end
   end
-  wire upper_mem_wr = abs_rr_third && rr_read_req &&
-                      stack_rd2b && ld_ctrl;
+  wire upper_mem_wr = abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read &&
+                      (state_reg == `sRD2B) && ld_ctrl;
   // Shared upper-byte transfer mux: BC/DE/HL/IX/IY/SPL, and dummy AF.
-  wire abs_sp_opcode = page_reg == `ED_PAGE && inst_reg[5:4] == 2'b11 &&
+  wire abs_sp_opcode = page_is_ed && inst_reg[5:4] == 2'b11 &&
                        abs_rr_opcode;
-  wire imm_sp_opcode = page_reg == `MAIN_PG && inst_reg == 8'h31;
+  wire imm_sp_opcode = page_is_main && inst_reg == 8'h31;
   // v050e12c: one transfer destination decoder for the third-byte
   // immediate, memory and stack operations. SP stays in its own block.
   wire [2:0] abs_rr_dest = ind_rr_opcode ? ind_rr_dest :
-                           (page_reg == `DD_PAGE) ? 3'd3 :
-                           (page_reg == `FD_PAGE) ? 3'd4 :
+                           (page_is_dd) ? 3'd3 :
+                           (page_is_fd) ? 3'd4 :
                            (abs_sp_opcode || (imm_sp_opcode && ld_imm24)) ? 3'd5 :
                            stack_af ? 3'd6 :
-                           (page_reg == `ED_PAGE || stack_push || stack_pop || ld_imm24) ?
+                           (page_is_ed || stack_push || stack_pop || ld_imm24) ?
                            {1'b0, inst_reg[5:4]} : 3'd2;
   // N7b2: decode the third-byte transfer into one-hot enables directly.
   // Eliminate the encoder -> equality decoder on the hardware path.
   // Priority is unchanged: indirect, DD, FD, SP, AF (no upper byte),
   // opcode pair field, default HL. In particular a normal field of
   // 2'b11 selects IX (legacy encoded 3), not SPL.
-  wire xfer_dd = (page_reg == `DD_PAGE);
-  wire xfer_fd = (page_reg == `FD_PAGE);
+  wire xfer_dd = (page_is_dd);
+  wire xfer_fd = (page_is_fd);
   wire xfer_sp_req = abs_sp_opcode || (imm_sp_opcode && ld_imm24);
-  wire xfer_field_req = (page_reg == `ED_PAGE) || stack_push || stack_pop || ld_imm24;
+  wire xfer_field_req = (page_is_ed) || stack_push || stack_pop || ld_imm24;
   wire xfer_normal = !ind_rr_opcode && !xfer_dd && !xfer_fd;
   wire xfer_base = xfer_normal && !xfer_sp_req && !stack_af;
   wire xfer_take_ind_pair = ind_rr_opcode && (inst_reg[5:4] != 2'b11);
@@ -508,8 +494,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       ({8{rr_transfer_sel[4]}} & iyu_reg) |
       ({8{rr_transfer_sel[5]}} & spl_reg[23:16]);
   wire upper_step_valid = upper_step_wr &&
-                          (((page_reg == `MAIN_PG) && !opcode_pair[11]) ||
-                           (((page_reg == `DD_PAGE) || (page_reg == `FD_PAGE)) &&
+                          (((page_is_main) && !opcode_pair[11]) ||
+                           (((page_is_dd) || (page_is_fd)) &&
                             opcode_pair[10]));
   // v050e12b: select data by instruction class, not by the late
   // write pulse. These classes are mutually exclusive for a given page
@@ -691,13 +677,13 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
                     cflg_en) && !wait_st;
   wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
-                   (page_reg == `ED_PAGE) && ld_ctrl && !wait_st;
+                   (page_is_ed) && ld_ctrl && !wait_st;
   // Native conditional JP consumes the third immediate even if false.
   // CALL consumes it before starting any stack write.
-  wire jp_abs = (page_reg == `MAIN_PG) &&
+  wire jp_abs = (page_is_main) &&
                 (op_jpu || (native_ctrl && op_jpc));
   wire ctrl_indirect = native_ctrl && stack_page && inst_reg == 8'he9;
-  wire ctrl_rel = native_ctrl && page_reg == `MAIN_PG &&
+  wire ctrl_rel = native_ctrl && page_is_main &&
                   (inst_reg == 8'h10 || inst_reg == 8'h18 ||
                    (inst_reg & 8'he7) == 8'h20);
   // A signed byte can cross a 64 KiB boundary only from 00xx/FFxx.
@@ -745,9 +731,9 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       ({8{pc_bank_default && adl_mode && pc_bank_step}} & pc_inc_bank) |
       ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
       ({8{pc_bank_default && !adl_mode}} & mbase);
-  wire abs_mem24 = imm_long && ((page_reg == `MAIN_PG && op_abs_a) || abs_rr_opcode);
+  wire abs_mem24 = imm_long && ((page_is_main && op_abs_a) || abs_rr_opcode);
   wire ld_imm24 = data_long && imm_long &&
-                  ((page_reg == `MAIN_PG && op_ldimm_main) ||
+                  ((page_is_main && op_ldimm_main) ||
                    (ind_rr_index && op_ldimm_index));
   wire imm3_kind = ((jp_abs || ctrl_call) && imm_long) || ld_imm24 || abs_mem24;
   wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
@@ -771,7 +757,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       prefix_imm_long <= 1'b0;
       prefix_pending <= 1'b0;
     end else if (cpu_ce && ld_ctrl) begin
-      if (state_reg == `sDEC2 && page_reg == `ED_PAGE && !wait_st) begin
+      if (state_reg == `sDEC2 && page_is_ed && !wait_st) begin
         if (inst_reg == 8'h7d) madl_mode <= 1'b1;
         if (inst_reg == 8'h7e) madl_mode <= 1'b0;
       end
@@ -1041,8 +1027,9 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_block <= 1'b0;
       op_abs_main <= 1'b0;
       op_abs_ed <= 1'b0;
-      op_ind_ed_all <= 1'b0;
-      op_ind_index_all <= 1'b0;
+      op_ind_common <= 1'b0;
+      op_ind_ed <= 1'b0;
+      op_ind_index <= 1'b0;
       op_jpu <= 1'b0;
       op_jpc <= 1'b0;
       op_abs_a <= 1'b0;
@@ -1075,8 +1062,9 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_block <= ((data_in & 8'he6) == 8'ha0);
       op_abs_main <= (data_in == 8'h22 || data_in == 8'h2a);
       op_abs_ed <= ((data_in & 8'hc7) == 8'h43);
-      op_ind_ed_all <= op_ind_common_d || (data_in == 8'h36);
-      op_ind_index_all <= op_ind_common_d || (data_in == 8'h31);
+      op_ind_common <= (((data_in & 8'hc7) == 8'h07 && data_in[5:4] != 2'b11) || data_in == 8'h37 || data_in == 8'h3e || data_in == 8'h3f);
+      op_ind_ed <= (data_in == 8'h36);
+      op_ind_index <= (data_in == 8'h31);
       op_jpu <= (data_in == 8'hc3);
       op_jpc <= ((data_in & 8'hc7) == 8'hc2);
       op_abs_a <= (data_in == 8'h32 || data_in == 8'h3a);
@@ -1087,9 +1075,26 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   end
 
   always @ (posedge clkc or negedge resetb) begin
-    if                 (!resetb) page_reg <= 4'b0000;
-    else if (cpu_ce) if (ld_page && ld_ctrl) page_reg <= page_sel;
+    if (!resetb) begin
+      page_reg        <= `MAIN_PG;
+      page_is_main    <= 1'b1;
+      page_is_ed      <= 1'b0;
+      page_is_dd      <= 1'b0;
+      page_is_fd      <= 1'b0;
+      page_is_cb      <= 1'b0;
+      page_is_index   <= 1'b0;
+      page_is_indexcb <= 1'b0;
+    end else if (cpu_ce && ld_page && ld_ctrl) begin
+      page_reg        <= page_sel;
+      page_is_main    <= (page_sel == `MAIN_PG);
+      page_is_ed      <= (page_sel == `ED_PAGE);
+      page_is_dd      <= (page_sel == `DD_PAGE);
+      page_is_fd      <= (page_sel == `FD_PAGE);
+      page_is_cb      <= (page_sel == `CB_PAGE);
+      page_is_index   <= (page_sel == `DD_PAGE) || (page_sel == `FD_PAGE);
+      page_is_indexcb <= (page_sel == `DDCB_PG) || (page_sel == `FDCB_PG);
     end
+  end
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -1341,18 +1346,18 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire cb_mem_r = (inst_reg[2:0] == 3'b110);
   wire cb_rmw = cb_mem_r && (inst_reg[7:6] != 2'b01); // BIT is read-only
   wire rrd_rld = (inst_reg == 8'h67 || inst_reg == 8'h6f);
-  wire index_page = (page_reg == `DD_PAGE || page_reg == `FD_PAGE);
-  wire index_cb_page = (page_reg == `DDCB_PG || page_reg == `FDCB_PG);
-  wire indirect24 = data_long && (page_reg == `MAIN_PG) &&
+  wire index_page = (page_is_index);
+  wire index_cb_page = (page_is_indexcb);
+  wire indirect24 = data_long && (page_is_main) &&
                     (state_reg == `sADR2);
   // LD (HL),n launches its write in OF1B, not ADR2.
   wire indirect_hl = data_long && addsel_reg[`AD_HL] &&
                      (((state_reg == `sADR2) &&
-                       (((page_reg == `MAIN_PG) &&
+                       (((page_is_main) &&
                          (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
-                        ((page_reg == `CB_PAGE) && cb_mem_r) ||
-                        ((page_reg == `ED_PAGE) && rrd_rld))) ||
-                      ((page_reg == `MAIN_PG) &&
+                        ((page_is_cb) && cb_mem_r) ||
+                        ((page_is_ed) && rrd_rld))) ||
+                      ((page_is_main) &&
                        (state_reg == `sOF1B) && ld_mem_n));
   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
                      (inst_reg == 8'h02 || inst_reg == 8'h0a);
@@ -1375,9 +1380,9 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // This adds no address state or register. BIT and normal reads must
   // not select it when RD2B launches the following instruction fetch.
   wire rmw_hl = addsel_reg[`AD_HL] &&
-                (((page_reg == `MAIN_PG) && incdec_mem_r) ||
-                 ((page_reg == `CB_PAGE) && cb_rmw) ||
-                 ((page_reg == `ED_PAGE) && rrd_rld));
+                (((page_is_main) && incdec_mem_r) ||
+                 ((page_is_cb) && cb_rmw) ||
+                 ((page_is_ed) && rrd_rld));
   wire rmw_index = addsel_reg[`AD_ALU] &&
                    ((index_page && incdec_mem_r) ||
                     (index_cb_page && cb_rmw));

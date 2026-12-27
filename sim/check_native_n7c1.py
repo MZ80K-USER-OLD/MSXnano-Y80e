@@ -60,6 +60,12 @@ for page,native,long,third in product(range(16),range(2),range(2),range(2)):
     for bits in product(range(2),repeat=len(flags)):
         e=dict(zip(flags,bits))
         e.update(page_reg=page,native_ctrl=native,data_long=long,stack_third=third)
+        # N9: model the same-edge page decode, proven separately.
+        e.update(page_is_main=page==main, page_is_ed=page==ed,
+                 page_is_dd=page==dd, page_is_fd=page==fd,
+                 page_is_index=page in (dd,fd),
+                 page_is_cb=page==macros['CB_PAGE'],
+                 page_is_indexcb=page in (macros['DDCB_PG'],macros['FDCB_PG']))
         call,rst,ret,push_m,pop_m,push_i,pop_i,ex,pea=bits
         stack_page=page in (main,dd,fd)
         ctrl_push=native and page==main and (call or rst)
