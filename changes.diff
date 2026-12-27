@@ -1,66 +1,43 @@
---- a/fpga/Y80e_ADL/core_src/aluout.v
-+++ b/fpga/Y80e_ADL/core_src/aluout.v
-@@ -43,33 +43,43 @@
-   wire        one_nxt, par_nxt, sign_nxt, zero_nxt;
-   wire [23:0] data_bus;
- 
--  wire        cry_nxt, hcar_nxt;
--  wire [15:0] alu_result;
-+  reg         cry_nxt, hcar_nxt;
-+  reg  [15:0] alu_result;
- 
-   /*****************************************************************************************/
-   /*                                                                                       */
--  /* N7b2: decode the ALU unit once and combine the result in parallel.                      */
-+  /* alu function unit combination                                                         */
-   /*                                                                                       */
-   /*****************************************************************************************/
--  wire take_logic = (unit_sel == 2'b00);
--  wire take_math  = (unit_sel == 2'b01);
--  wire take_shift = (unit_sel == 2'b10);
--  wire take_mult  = (unit_sel == 2'b11);
-+  always @ (unit_sel or adder_out or logic_out or shft_out or mult_out) begin
-+    casex (unit_sel)
-+      2'b01:   alu_result = adder_out[15:0];
-+      2'b10:   alu_result = {8'h00, shft_out};
-+      2'b11:   alu_result = mult_out;
-+      default: alu_result = logic_out;
-+      endcase
-+    end
- 
--  assign alu_result =
--      ({16{take_logic}} & logic_out) |
--      ({16{take_math}}  & adder_out[15:0]) |
--      ({16{take_shift}} & {8'h00, shft_out}) |
--      ({16{take_mult}}  & mult_out);
-+  /*****************************************************************************************/
-+  /*                                                                                       */
-+  /* alu flag outputs                                                                      */
-+  /*                                                                                       */
-+  /*****************************************************************************************/
-+  always @ (unit_sel or adder_c or logic_c or shft_c) begin
-+    casex (unit_sel)
-+      2'b01:   cry_nxt = adder_c;
-+      2'b1x:   cry_nxt = shft_c;
-+      default: cry_nxt = logic_c;
-+      endcase
-+    end
- 
--  // The original 2'b1x carry case includes MLT. Preserve that result
--  // even when the instruction does not write flags. The upper byte
--  // remains independent of the ALU function selector and hi_byte.
--  assign cry_nxt = (take_logic & logic_c) |
--                   (take_math & adder_c) |
--                   ((take_shift | take_mult) & shft_c);
--  assign hcar_nxt = (take_logic & logic_hc) |
--                    (take_math & adder_hc);
-+  always @ (unit_sel or adder_hc or logic_hc) begin
-+    casex (unit_sel)
-+      2'b01:   hcar_nxt = adder_hc;
-+      2'b1x:   hcar_nxt = 1'b0;
-+      default: hcar_nxt = logic_hc;
-+      endcase
-+    end
- 
-   assign one_nxt  = ~|alu_result[7:1] && alu_result[0];
-   assign par_nxt  = ~^alu_result[7:0];
+--- a/fpga/Y80e_ADL/core_src/datapath.v
++++ b/fpga/Y80e_ADL/core_src/datapath.v
+@@ -689,15 +689,8 @@
+                      (!(|pc_reg[15:8]) && !pc_rel_low_sum[8]) :
+                      ((&pc_reg[15:8]) && pc_rel_low_sum[8]);
+   wire [7:0] pc_rel_adjusted = din0_reg[7] ? pc_dec_bank : pc_inc_bank;
+-  // Choose among the three existing bank candidates with one-hot
+-  // controls. No serial direction MUX before the boundary MUX.
+-  wire pc_rel_take_dec = pc_rel_wrap && din0_reg[7];
+-  wire pc_rel_take_inc = pc_rel_wrap && !din0_reg[7];
+-  wire pc_rel_take_base = !pc_rel_wrap;
+-  wire [7:0] pc_rel_bank =
+-      ({8{pc_rel_take_dec}} & pc_dec_bank) |
+-      ({8{pc_rel_take_inc}} & pc_inc_bank) |
+-      ({8{pc_rel_take_base}} & pc_reg[23:16]);
++  wire [7:0] pc_rel_bank = pc_rel_wrap ?
++                           pc_rel_adjusted : pc_reg[23:16];
+   // Repeating block instructions exit through PCA/PCO. At ordinary
+   // completion the PC is unchanged; on an early interrupt/DMA exit
+   // the legacy sequencer rewinds it by two bytes. Use the same bank
+@@ -1447,18 +1440,11 @@
+   wire [15:0] addr_plus2 = addr_plus2_base + 16'd2;
+   wire stack_addr24 = stack_push_addr || stack_pop_base || stack_ex_base ||
+                       stack_plus1_addr || stack_plus2_addr;
+-  // N7c: preserve the old decrement > increment > hold priority,
+-  // but put it on one-bit requests and use parallel bank data gates.
+-  // A +2 crosses at FFFE/FFFF; +1 crosses at FFFF; -1 at 0000.
+-  wire stack_bank_take_dec = stack_push_addr && spl_low_wrap_dec;
+-  wire stack_bank_req_inc = (stack_plus1_addr && spl_low_wrap_inc) ||
+-                            (stack_plus2_addr && (&spl_reg[15:1]));
+-  wire stack_bank_take_inc = !stack_bank_take_dec && stack_bank_req_inc;
+-  wire stack_bank_take_base = !stack_bank_take_dec && !stack_bank_req_inc;
+   wire [7:0] stack_addr_bank =
+-      ({8{stack_bank_take_dec}} & spl_dec_bank) |
+-      ({8{stack_bank_take_inc}} & spl_inc_bank) |
+-      ({8{stack_bank_take_base}} & spl_reg[23:16]);
++      (stack_push_addr && spl_low_wrap_dec) ? spl_dec_bank :
++      ((stack_plus1_addr && spl_low_wrap_inc) ||
++       (stack_plus2_addr && (&spl_reg[15:1]))) ? spl_inc_bank :
++      spl_reg[23:16];
+   // The block address ALU already selects old HL/DE with PASS or
+   // next HL/DE with ADD. Use its registered B selector and the same
+   // upper data candidate; do not apply the block bank to PC fetches.

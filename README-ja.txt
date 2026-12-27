@@ -1,70 +1,72 @@
-v0.5.0n7b2a — Restore original ALUOUT case-based selection
-基準: v0.5.0n7b2（全31 COM PASS、Place Option=0、Gowin実機確認済み）
-上書き前にN7b2をGit Commitして保存する（Commit報告は未確認）。
+v0.5.0n7c1 — Restore PC/SP bank MUX, retain parallel stack decode
 
-【目的と変更】
-オリジナルY80/Y80eのALUOUTはunit_selをcasexで選択する。
-N7b2の明示AND-OR方式ではALUOUT LUTが174→265と増加した。
-そのためALUOUTだけを実機確認済みN7b1とバイト単位で完全一致する
-内容へ戻し、N7b2のDATAPATHをそのまま残す単独比較実験を行う。
-変更RTLはfpga/Y80e_ADL/core_src/aluout.vの1本のみ。
-低16bitの論理/加減算/シフト/MLT選択、carry/half-carryを従来casexに戻す。
-24bit上位レーンの独立選択（算術、LEA、EX、メモリ）を維持する。
-ALUOUTファイル全体はN7b1と一致。N7b2のDATAPATH（転送先
-ワンホット直接選択/メモリ書き込みデータAND-OR）と完全一致。
-そのほか、マイクロシーケンス、PC/SP、24bit演算器、DSP乗算器、
-ADL幅プリフィクス、CE/WAIT、CPU実行クロック、ラッパー、VDP、
-SDRAM、SDC、Gowin設定、非ADL版、COM/ASM/RUNNOW.BATは無変更。
-新規レジスタ、新規COMなし。
+基準: v0.5.0n7c (実機31 ADLテスト全PASS、Z80BENCH正常動作)
+比較用の安定基準版: v0.5.0n7b2a。
+
+【目的】
+N7cではCPU Fmax 57.669→55.184MHz、CPU最小Setup +1.178→+0.397ns
+となった。ただしメモリアドレス下位16bitのSetup余裕は
++1.178→+1.994ns、I/Oアドレスも+1.256→+1.994nsに改善した。
+上位8bitアドレスだけは+2.294→+0.397nsに低下した。
+N7c1では並列スタックデコードをそのまま残し、PC/SP上位バンクの
+AND-OR選択だけを実機確認済みN7b2aの優先MUX式に戻す。
+合成・配置配線差があるためFmax改善は保証できない。
+
+【変更内容】
+対象はfpga/Y80e_ADL/core_src/datapath.vのみ。
+- pc_rel_bank: N7b2aの式をそのまま復元。
+- stack_addr_bank: N7b2aの式をそのまま復元。
+- N7cで追加した二つのバンク選択用ワンホット制御は削除。
+- stack_loop並列デコード、MAIN/DD/FDページ判定、各命令種別、
+  状態判定はN7cそのまま。PEA/EX/ネイティブ制御の条件も維持。
+- PC/SPの境界検出、8bitバンク加減算、24bit Address ALU、
+  16bit共有+2加算器、レジスタ書込み、CPU CE/WAIT、
+  命令のサイクル数、アドレス最終AND-OR、ALUOUT、DSP、
+  SDC、Gowin設定、VDP、SDRAM、非ADL版、テスト全ファイルは変更なし。
+- 新規COM/新規レジスタなし。
+N7b2aと比較したRTL差分は、N7cのスタックデコード1箇所だけ。
 
 【適用手順】
-1. N7b2をGit Commit。
-2. ZIP中fpga/Y80e_ADL/core_src/aluout.vだけを同一パスへ上書き。
-   changes.diffは確認用。上書きとdiff適用の両方を行わない。
-3. ADL版をGowinでビルド。Place Option=0、Include Path/SDCは従来設定。
-4. 既存SDカードで実機確認、Timing Report/impl ZIP取得。
-simは任意の検証用で、Gowinプロジェクトに追加しない。
+1. N7cを比較実験用としてCommitまたは別途保存（N7b2aのCommitは保持）。
+2. ZIP内fpga/Y80e_ADL/core_src/datapath.vを同一パスへ上書き。
+   changes.diffはN7cからの差分確認用。上書きとdiff適用を重複しない。
+3. Gowin ADL版をビルド（Place Option=0、SDC・Include Pathは従来）。
+4. 既存SDカードでMSX-DOS起動、RUNNOW.BATの31本すべてPASS、
+   SofaRun・Space Manbow・Z80BENCH (SofaRun経由)を確認。
+   BATに含まれるCOMを個別に重複実行する必要はない。
+5. Timing Report/impl ZIPを取得。合成後のFmax/Setup/回路規模を評価。
 
 【ローカル検証】
-変更前後のFPGAソースを比較し、ALUOUTのみ変更を確認。
-ALUOUT SHA256: 878a64db049fcf80cd2244f38b413ea8083ffad5de3016ca30bf33c05dde1414
-DATAPATH SHA256: f15c3c07d0f70212555632966ff26e7b69f49fe8c569277600fbfb895cd05e4b
-ALUOUTはN7b1、DATAPATHはN7b2と同一。テスト全ファイルも同一。
-N7b1のPC/Address ALU/バンク/アドレス選択式51232件と、
-N7b2の転送ガード/転送先/メモリ書込要求/書込データ選択式66752件の
-二値比較を再実行し、合計117984件PASS。
-ALUOUTは元のファイルへ完全復元したことをSHA256とバイト比較で確認。
-Icarus Verilog/vvp未設置のためRTLシミュレーション未実施。
-sim/run_native_n7b2a.shは既存31本COMと旧式比較モニターで実行する任意の検証。
-二値比較および復元確認は合成や実機検証の代替にはならない。
+N7b2aのバンク選択箇所2つと完全一致することをバイト比較で確認。
+N7c1とN7b2aの差分が並列スタックデコード1箇所だけと確認。
+変更後の式を取り出して二値評価:
+スタック命令/状態/ページ/追加サイクル262144件、
+PC相対バンク1024件、SPバンク8192件、合計271360件PASS。
+既存PC/Address ALU/バンク/アドレス選択51232件PASS。
+合計322592件PASS。
+FPGAファイルはdatapath.vのみ変更。テスト全ファイルはバイト一致。
+zipのchanges.diffをN7cの元ファイルに試験適用し、同一結果を確認。
+Icarus Verilog/vvp未設置のためRTLシミュレーションは行っていない。
+sim/run_native_n7c1.shは任意のIcarus Verilog環境用。Gowinへ追加しない。
+二値式比較は実機・合成・RTLシミュレーションの代替ではない。
 
-【比較基準（Place Option=0）】
-                      N7b1          N7b2
-CPU Fmax             57.455MHz     56.069MHz
-CPU最小Setup          +1.114ns      +0.683ns
-CPUコアLUT             3667           3583
-ALUOUT LUT              174            265
-CPUコアALU               63             63
-CPUコアRegister          574            574
-全体Logic              14329          14347
-全体LUT                12638          12656
-全体CLS                 9011           8999
-CPU同一54MHzのSetup/Hold違反0。
-N7b2最遅: page_reg[2]→EXTINT→MACHINE→フラグ制御→a_ff_reg[2]/CE。
-N7b2の全体Setup/Hold違反端点9/54（別クロック経路）。
-ALUOUTのLUTが元の規模へ戻るか、Fmax/CLS/CPUコアLUTが改善するか
-比較する。合成と配置配線の最適化で全体の数値は変化しうるため
-単純に91 LUT削減される保証はない。
+【比較基準: Place Option=0】
+                              N7b2a     N7c
+CPU Fmax (MHz)               57.669   55.184
+CPU Setup余裕 (ns)            1.178    0.397
+下位16bit addr Setup (ns)     1.178    1.994
+上位8bit addr Setup (ns)      2.294    0.397
+CPUコアLUT                     3505     3551
+CPUコアALU                       63       63
+CPUコアRegister                 574      574
+全体Logic                     14205    14258
+全体LUT                       12514    12567
+全体CLS                        8984     9043
+CPU同一54MHz Setup/Hold違反      0/0      0/0
+全体Setup/Hold違反端点         4/23    51/54
 
-【実機検証】
-既存31テスト。特にALU・MLT・CB・IX/IYと、
-RUNNOW.BAT全31本PASS、ADL13Bの3回連続、DOS復帰、
-SofaRun、Space Manbow、Z80BENCH（SofaRun経由）を確認する。
-Timing Report/impl ZIP取得。
-
-【残工程】
-N7b2a評価 → N7c PC/SPアドレス更新/境界補正回路の整理
-→ N8 命令/状態デコード・フラグCEの高速化
-→ N9 24bitネイティブ最終統合 → N10以降 eZ80仕様照合・残機能実装
-→ 互換性/性能/全体タイミング最終検証。
-VDP/SDRAM最適化はCPU実験と分離する。
+【残り工程】
+N7c1評価 → N8 命令/状態デコード・フラグCE高速化 →
+N9 24bitネイティブ最終統合 → N10以降 eZ80仕様監査・残機能実装 →
+最終互換性/性能/タイミング評価。
+N7c1で有意な改善がなければ、N7b2aを基準にN8へ進む。

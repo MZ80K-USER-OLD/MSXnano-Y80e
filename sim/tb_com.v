@@ -518,6 +518,40 @@ module tb_com;
    end
  end
  `endif
+ `ifdef NATIVE_N7C_MONITOR
+ // Independent N7b2a equations evaluated against the live DUT.
+ wire n7c_old_page = dut.page_reg == `MAIN_PG ||
+                      dut.page_reg == `DD_PAGE || dut.page_reg == `FD_PAGE;
+ wire n7c_old_push = dut.DATAPATH.pea24 ||
+     (dut.data_long && n7c_old_page &&
+      (dut.DATAPATH.ctrl_push || (dut.page_reg == `MAIN_PG ?
+       dut.DATAPATH.op_push_main : dut.DATAPATH.op_push_index)));
+ wire n7c_old_pop = dut.data_long && n7c_old_page &&
+     (dut.DATAPATH.ctrl_ret || (dut.page_reg == `MAIN_PG ?
+      dut.DATAPATH.op_pop_main : dut.DATAPATH.op_pop_index));
+ wire n7c_old_ex = dut.data_long && n7c_old_page && dut.DATAPATH.op_ex_sp;
+ wire n7c_old_loop = !dut.DATAPATH.stack_third &&
+     ((n7c_old_push && dut.state_reg == `sWR1B) ||
+      ((n7c_old_pop || n7c_old_ex) && dut.state_reg == `sRD2B) ||
+      (n7c_old_ex && dut.state_reg == `sWR2B));
+ wire [7:0] n7c_old_pc_bank = dut.DATAPATH.pc_rel_wrap ?
+     dut.DATAPATH.pc_rel_adjusted : dut.DATAPATH.pc_reg[23:16];
+ wire [7:0] n7c_old_stack_bank =
+     (dut.DATAPATH.stack_push_addr && dut.DATAPATH.spl_low_wrap_dec) ?
+       dut.DATAPATH.spl_dec_bank :
+     ((dut.DATAPATH.stack_plus1_addr && dut.DATAPATH.spl_low_wrap_inc) ||
+      (dut.DATAPATH.stack_plus2_addr && (&dut.DATAPATH.spl_reg[15:1]))) ?
+       dut.DATAPATH.spl_inc_bank : dut.DATAPATH.spl_reg[23:16];
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   if ({dut.DATAPATH.stack_push,dut.DATAPATH.stack_pop,dut.DATAPATH.stack_ex,
+        dut.DATAPATH.stack_loop} !== {n7c_old_push,n7c_old_pop,n7c_old_ex,n7c_old_loop})
+     $fatal(1,"N7c stack decode mismatch");
+   if (dut.DATAPATH.pc_rel_bank !== n7c_old_pc_bank)
+     $fatal(1,"N7c PC relative bank mismatch");
+   if (dut.DATAPATH.stack_addr_bank !== n7c_old_stack_bank)
+     $fatal(1,"N7c stack address bank mismatch");
+ end
+ `endif
  `ifdef NATIVE_N6_MONITOR
  // Compare the new boundary detector with the actual N5 ALU carry
  // in every enabled cycle. The old selector conditions are retained.

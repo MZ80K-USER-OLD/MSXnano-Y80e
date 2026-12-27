@@ -295,27 +295,50 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // native CALL, RET and RST.
   // PUSH repeats WR1A/B before the final low-byte write.
   // POP repeats RD2A/B. EX repeats both RD2A/B and WR2A/B.
-  wire stack_page = page_reg == `MAIN_PG || page_reg == `DD_PAGE ||
-                    page_reg == `FD_PAGE;
+  // N7c: decode the stack instruction pages in parallel. The page
+  // signal is late on the N7b2a address-launch critical path.
+  wire stack_main_page = page_reg == `MAIN_PG;
+  wire stack_index_page = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
+  wire stack_page = stack_main_page || stack_index_page;
   // v050e12: native LEA/PEA use the existing IX/IY signed-displacement
   // low-word path. PEA adds the same third stack cycle as PUSH rr.
   wire lea24 = native_ctrl && page_reg == `ED_PAGE && op_lea;
   wire pea24 = native_ctrl && page_reg == `ED_PAGE && op_pea;
   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
-  wire stack_push = pea24 || (data_long && stack_page &&
-                    (ctrl_push || (page_reg == `MAIN_PG ? op_push_main : op_push_index)));
-  wire stack_pop = data_long && stack_page &&
-                   (ctrl_ret || (page_reg == `MAIN_PG ? op_pop_main : op_pop_index));
+  // Decode opcode classes before page qualification. CALL/RET/RST
+  // keep the native-only guard; DD/FD use only their index classes.
+  wire stack_main_push_op = op_push_main ||
+                           (native_ctrl && (op_call || op_rst));
+  wire stack_main_pop_op = op_pop_main || (native_ctrl && op_ret);
+  wire stack_push = pea24 || (data_long &&
+                    ((stack_main_page && stack_main_push_op) ||
+                     (stack_index_page && op_push_index)));
+  wire stack_pop = data_long &&
+                   ((stack_main_page && stack_main_pop_op) ||
+                    (stack_index_page && op_pop_index));
   wire stack_ex = data_long && stack_page && op_ex_sp;
   // AF has a zero dummy upper byte, not an upper architectural register.
   wire stack_af = page_reg == `MAIN_PG && inst_reg[5:4] == 2'b11 &&
                   (stack_push || stack_pop) && !ctrl_push && !ctrl_ret;
   reg stack_third;
   reg [7:0] stack_ex_upper;
+  // N7c: form opcode/state requests independently of the late page
+  // selection, then combine in parallel. Do not add a pipeline stage;
+  // the original third-byte repeat and transaction timing are retained.
+  wire stack_wr1b = state_reg == `sWR1B;
+  wire stack_rd2b = state_reg == `sRD2B;
+  wire stack_wr2b = state_reg == `sWR2B;
+  wire stack_main_extra = (stack_main_push_op && stack_wr1b) ||
+                          (stack_main_pop_op && stack_rd2b);
+  wire stack_index_extra = (op_push_index && stack_wr1b) ||
+                           (op_pop_index && stack_rd2b);
+  wire stack_ex_extra = op_ex_sp && (stack_rd2b || stack_wr2b);
   assign stack_loop = !stack_third &&
-                      ((stack_push && state_reg == `sWR1B) ||
-                       ((stack_pop || stack_ex) && state_reg == `sRD2B) ||
-                       (stack_ex && state_reg == `sWR2B));
+                      ((pea24 && stack_wr1b) ||
+                       (data_long &&
+                        ((stack_main_page && stack_main_extra) ||
+                         (stack_index_page && stack_index_extra) ||
+                         (stack_page && stack_ex_extra))));
   wire stack_read_upper = stack_third && state_reg == `sRD2B;
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
