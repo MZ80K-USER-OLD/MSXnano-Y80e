@@ -636,4 +636,61 @@ module tb_com;
      $fatal(1,"N7b1 address launch mux mismatch");
  end
  `endif
+ `ifdef NATIVE_N7B2_MONITOR
+ // Check the new actual combinational outputs against N7b1 equations.
+ // Do not require a consuming write pulse; check every CPU enabled edge.
+ wire [1:0] n7b2_unit = dut.DATAPATH.ALUOUT.unit_sel;
+ wire [15:0] n7b2_alu_old =
+     n7b2_unit == 2'b01 ? dut.DATAPATH.ALUOUT.adder_out[15:0] :
+     n7b2_unit == 2'b10 ? {8'h00,dut.DATAPATH.ALUOUT.shft_out} :
+     n7b2_unit == 2'b11 ? dut.DATAPATH.ALUOUT.mult_out :
+                          dut.DATAPATH.ALUOUT.logic_out;
+ wire n7b2_c_old =
+     n7b2_unit == 2'b01 ? dut.DATAPATH.ALUOUT.adder_c :
+     n7b2_unit[1] ? dut.DATAPATH.ALUOUT.shft_c : dut.DATAPATH.ALUOUT.logic_c;
+ wire n7b2_hc_old =
+     n7b2_unit == 2'b01 ? dut.DATAPATH.ALUOUT.adder_hc :
+     n7b2_unit[1] ? 1'b0 : dut.DATAPATH.ALUOUT.logic_hc;
+ wire [7:0] n7b2_inst = dut.DATAPATH.inst_reg;
+ wire [2:0] n7b2_ind_old = n7b2_inst[5:4] != 2'b11 ? {1'b0,n7b2_inst[5:4]} :
+     ((dut.DATAPATH.ind_rr_index ?
+       (dut.DATAPATH.page_reg[0] ^ (n7b2_inst == 8'h31 || n7b2_inst == 8'h3e)) :
+       !n7b2_inst[0]) ? 3'd4 : 3'd3);
+ wire [2:0] n7b2_dest_old =
+     dut.DATAPATH.ind_rr_opcode ? n7b2_ind_old :
+     dut.DATAPATH.page_reg == `DD_PAGE ? 3'd3 :
+     dut.DATAPATH.page_reg == `FD_PAGE ? 3'd4 :
+     (dut.DATAPATH.abs_sp_opcode || (dut.DATAPATH.imm_sp_opcode && dut.DATAPATH.ld_imm24)) ? 3'd5 :
+     dut.DATAPATH.stack_af ? 3'd6 :
+     (dut.DATAPATH.page_reg == `ED_PAGE || dut.DATAPATH.stack_push ||
+      dut.DATAPATH.stack_pop || dut.DATAPATH.ld_imm24) ? {1'b0,n7b2_inst[5:4]} : 3'd2;
+ wire [5:0] n7b2_transfer_old = 6'b000001 << n7b2_dest_old;
+ wire [7:0] n7b2_mem_old =
+     (dut.DATAPATH.pea24 && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ?
+       dut.DATAPATH.addr_bank_result :
+     (dut.DATAPATH.ctrl_push && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ?
+       dut.DATAPATH.pc_reg[23:16] :
+     ((dut.DATAPATH.abs_rr_third && dut.state_reg == `sWR2A) ||
+      (dut.DATAPATH.stack_push && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ||
+      (dut.DATAPATH.stack_ex && dut.DATAPATH.stack_third && dut.state_reg == `sWR2A)) ?
+       dut.DATAPATH.abs_rr_store_upper :
+     (dut.DATAPATH.do_ctl[0] ? dut.DATAPATH.data_bus[15:8] : dut.DATAPATH.data_bus[7:0]);
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   if (!$isunknown({n7b2_unit,n7b2_alu_old}) &&
+       dut.DATAPATH.ALUOUT.alu_result !== n7b2_alu_old)
+     $fatal(1,"N7b2 ALU result mismatch");
+   if (!$isunknown({n7b2_unit,n7b2_c_old}) &&
+       dut.DATAPATH.ALUOUT.cry_nxt !== n7b2_c_old)
+     $fatal(1,"N7b2 ALU carry mismatch");
+   if (!$isunknown({n7b2_unit,n7b2_hc_old}) &&
+       dut.DATAPATH.ALUOUT.hcar_nxt !== n7b2_hc_old)
+     $fatal(1,"N7b2 ALU half carry mismatch");
+   if (!$isunknown(n7b2_transfer_old) &&
+       dut.DATAPATH.rr_transfer_sel !== n7b2_transfer_old)
+     $fatal(1,"N7b2 one-hot transfer mismatch");
+   if (!$isunknown(n7b2_mem_old) &&
+       dut.DATAPATH.dout_mem_data !== n7b2_mem_old)
+     $fatal(1,"N7b2 memory write data mismatch");
+ end
+ `endif
 endmodule

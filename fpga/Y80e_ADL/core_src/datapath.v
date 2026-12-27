@@ -397,9 +397,12 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   wire ind_rr_opcode = native_ctrl && (page_reg == `ED_PAGE || ind_rr_index) &&
                        (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
   wire ind_rr_read = !inst_reg[3];
+  wire ind_rr_to_iy = ind_rr_index ?
+      (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) : !inst_reg[0];
+  // Retain the encoded destination as a simulation/debug observation.
+  // The hardware write/read selector below no longer depends on it.
   wire [2:0] ind_rr_dest = inst_reg[5:4] != 2'b11 ? {1'b0, inst_reg[5:4]} :
-      ((ind_rr_index ? (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) :
-                        !inst_reg[0]) ? 3'd4 : 3'd3);
+      (ind_rr_to_iy ? 3'd4 : 3'd3);
   wire rr_xfer_read = ind_rr_opcode ? ind_rr_read : inst_reg[3];
   assign abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third &&
                       ((rr_xfer_read && (state_reg == `sRD2B)) ||
@@ -428,13 +431,33 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                            stack_af ? 3'd6 :
                            (page_reg == `ED_PAGE || stack_push || stack_pop || ld_imm24) ?
                            {1'b0, inst_reg[5:4]} : 3'd2;
+  // N7b2: decode the third-byte transfer into one-hot enables directly.
+  // Eliminate the encoder -> equality decoder on the hardware path.
+  // Priority is unchanged: indirect, DD, FD, SP, AF (no upper byte),
+  // opcode pair field, default HL. In particular a normal field of
+  // 2'b11 selects IX (legacy encoded 3), not SPL.
+  wire xfer_dd = (page_reg == `DD_PAGE);
+  wire xfer_fd = (page_reg == `FD_PAGE);
+  wire xfer_sp_req = abs_sp_opcode || (imm_sp_opcode && ld_imm24);
+  wire xfer_field_req = (page_reg == `ED_PAGE) || stack_push || stack_pop || ld_imm24;
+  wire xfer_normal = !ind_rr_opcode && !xfer_dd && !xfer_fd;
+  wire xfer_base = xfer_normal && !xfer_sp_req && !stack_af;
+  wire xfer_take_ind_pair = ind_rr_opcode && (inst_reg[5:4] != 2'b11);
+  wire xfer_take_ind_index = ind_rr_opcode && (inst_reg[5:4] == 2'b11);
+  wire xfer_take_field = xfer_base && xfer_field_req;
+  wire xfer_take_pair = xfer_take_ind_pair || xfer_take_field;
+  wire xfer_take_default = xfer_base && !xfer_field_req;
   wire [5:0] rr_transfer_sel;
-  genvar transfer_i;
-  generate
-    for (transfer_i=0; transfer_i<6; transfer_i=transfer_i+1) begin : gen_rr_transfer_sel
-      assign rr_transfer_sel[transfer_i] = (abs_rr_dest == transfer_i);
-    end
-  endgenerate
+  assign rr_transfer_sel[0] = xfer_take_pair && (inst_reg[5:4] == 2'b00);
+  assign rr_transfer_sel[1] = xfer_take_pair && (inst_reg[5:4] == 2'b01);
+  assign rr_transfer_sel[2] = (xfer_take_pair && (inst_reg[5:4] == 2'b10)) ||
+                              xfer_take_default;
+  assign rr_transfer_sel[3] = (!ind_rr_opcode && xfer_dd) ||
+                              (xfer_take_ind_index && !ind_rr_to_iy) ||
+                              (xfer_take_field && (inst_reg[5:4] == 2'b11));
+  assign rr_transfer_sel[4] = (!ind_rr_opcode && !xfer_dd && xfer_fd) ||
+                              (xfer_take_ind_index && ind_rr_to_iy);
+  assign rr_transfer_sel[5] = xfer_normal && xfer_sp_req;
   wire [7:0] abs_rr_store_upper =
       ({8{rr_transfer_sel[0]}} & bc_long[23:16]) |
       ({8{rr_transfer_sel[1]}} & de_long[23:16]) |
@@ -916,6 +939,25 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   assign ld_dout_io   = do_ctl[1] && !wait_st;
   assign ld_dout_mem  = do_ctl[2] && !wait_st;
 
+  // N7b2: priority decode the memory write data before gating the byte.
+  // Third-byte PEA, CALL/RST and register transfers precede the legacy
+  // upper/lower word choice. Preserve overlapping requests exactly.
+  wire dout_req_pea = pea24 && !stack_third && state_reg == `sWR1A;
+  wire dout_req_pc = ctrl_push && !stack_third && state_reg == `sWR1A;
+  wire dout_req_rr = (abs_rr_third && state_reg == `sWR2A) ||
+                     (stack_push && !stack_third && state_reg == `sWR1A) ||
+                     (stack_ex && stack_third && state_reg == `sWR2A);
+  wire dout_take_pea = dout_req_pea;
+  wire dout_take_pc = !dout_req_pea && dout_req_pc;
+  wire dout_take_rr = !dout_req_pea && !dout_req_pc && dout_req_rr;
+  wire dout_take_word = !(dout_req_pea || dout_req_pc || dout_req_rr);
+  wire [7:0] dout_mem_data =
+      ({8{dout_take_pea}} & addr_bank_result) |
+      ({8{dout_take_pc}} & pc_reg[23:16]) |
+      ({8{dout_take_rr}} & abs_rr_store_upper) |
+      ({8{dout_take_word && do_ctl[0]}} & data_bus[15:8]) |
+      ({8{dout_take_word && !do_ctl[0]}} & data_bus[7:0]);
+
   always @ (posedge clkc or negedge resetb) begin
     if (!resetb) begin
       din0_reg     <= 8'h00;
@@ -930,15 +972,7 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
           !stack_read_upper) din1_reg <= data_in;
       if (ld_dout_io)  dout_io_reg  <= data_bus[7:0];
       if (ld_dout_mem)
-        dout_mem_reg <= (pea24 && !stack_third && state_reg == `sWR1A) ?
-                        addr_bank_result :
-                        (ctrl_push && !stack_third && state_reg == `sWR1A) ?
-                        pc_reg[23:16] :
-                        ((abs_rr_third && state_reg == `sWR2A) ||
-                         (stack_push && !stack_third && state_reg == `sWR1A) ||
-                         (stack_ex && stack_third && state_reg == `sWR2A)) ?
-                        abs_rr_store_upper :
-                        ((do_ctl[0]) ? data_bus[15:8] : data_bus[7:0]);
+        dout_mem_reg <= dout_mem_data;
       end
     end
 
