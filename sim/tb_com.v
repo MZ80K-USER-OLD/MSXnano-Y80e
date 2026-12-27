@@ -518,6 +518,44 @@ module tb_com;
    end
  end
  `endif
+ `ifdef NATIVE_N8_MONITOR
+ // Reference old opcode qualification directly from the captured byte.
+ wire [7:0] n8_op = dut.inst_reg;
+ wire n8_abs_main = n8_op == 8'h22 || n8_op == 8'h2a;
+ wire n8_abs_ed = (n8_op & 8'hc7) == 8'h43;
+ wire n8_common = (((n8_op & 8'hc7) == 8'h07 &&
+                     n8_op[5:4] != 2'b11) || n8_op == 8'h37 ||
+                     n8_op == 8'h3e || n8_op == 8'h3f);
+ wire n8_idx = dut.page_reg == `DD_PAGE || dut.page_reg == `FD_PAGE;
+ wire n8_abs = ((dut.page_reg == `MAIN_PG || n8_idx) && n8_abs_main) ||
+                (dut.page_reg == `ED_PAGE && n8_abs_ed);
+ wire n8_ind = dut.DATAPATH.native_ctrl &&
+               (dut.page_reg == `ED_PAGE || n8_idx) &&
+               (n8_common || (n8_idx ? n8_op == 8'h31 : n8_op == 8'h36));
+ wire n8_read = n8_ind ? !n8_op[3] : n8_op[3];
+ wire n8_loop = dut.data_long && (n8_abs || n8_ind) &&
+                !dut.DATAPATH.abs_rr_third &&
+               ((n8_read && dut.state_reg == `sRD2B) ||
+                (!n8_read && dut.state_reg == `sWR2B));
+ wire n8_upper = dut.DATAPATH.abs_rr_third && (n8_abs || n8_ind) &&
+                 n8_read && dut.state_reg == `sRD2B && dut.DATAPATH.ld_ctrl;
+ wire n8_flag = (dut.DATAPATH.sflg_en || dut.DATAPATH.zflg_en ||
+                 (|dut.DATAPATH.hflg_ctl) || (|dut.DATAPATH.pflg_ctl) ||
+                 (|dut.DATAPATH.nflg_ctl) || dut.DATAPATH.cflg_en) &&
+                 !dut.DATAPATH.wait_st;
+ wire n8_ff = (dut.DATAPATH.ld_regf && dut.DATAPATH.wr_addr[`WR_FF]) || n8_flag;
+ always @(posedge clkc) if (resetb && cpu_ce) begin
+   if (n8_abs && n8_ind) $fatal(1,"N8 opcode classes overlap");
+   if ({dut.DATAPATH.abs_rr_opcode,dut.DATAPATH.ind_rr_opcode,
+        dut.DATAPATH.abs_rr_loop,dut.DATAPATH.upper_mem_wr} !==
+       {n8_abs,n8_ind,n8_loop,n8_upper})
+     $fatal(1,"N8 memory transfer decode mismatch");
+   if ({dut.DATAPATH.ld_flag,dut.DATAPATH.ld_m_ff,dut.DATAPATH.ld_a_ff} !==
+       {n8_flag,(n8_ff && !dut.DATAPATH.alt_af_reg),
+                (n8_ff && dut.DATAPATH.alt_af_reg)})
+     $fatal(1,"N8 flag CE mismatch");
+ end
+ `endif
  `ifdef NATIVE_N7C_MONITOR
  // Independent N7b2a equations evaluated against the live DUT.
  wire n7c_old_page = dut.page_reg == `MAIN_PG ||

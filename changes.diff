@@ -1,43 +1,37 @@
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -689,15 +689,8 @@
-                      (!(|pc_reg[15:8]) && !pc_rel_low_sum[8]) :
-                      ((&pc_reg[15:8]) && pc_rel_low_sum[8]);
-   wire [7:0] pc_rel_adjusted = din0_reg[7] ? pc_dec_bank : pc_inc_bank;
--  // Choose among the three existing bank candidates with one-hot
--  // controls. No serial direction MUX before the boundary MUX.
--  wire pc_rel_take_dec = pc_rel_wrap && din0_reg[7];
--  wire pc_rel_take_inc = pc_rel_wrap && !din0_reg[7];
--  wire pc_rel_take_base = !pc_rel_wrap;
--  wire [7:0] pc_rel_bank =
--      ({8{pc_rel_take_dec}} & pc_dec_bank) |
--      ({8{pc_rel_take_inc}} & pc_inc_bank) |
--      ({8{pc_rel_take_base}} & pc_reg[23:16]);
-+  wire [7:0] pc_rel_bank = pc_rel_wrap ?
-+                           pc_rel_adjusted : pc_reg[23:16];
-   // Repeating block instructions exit through PCA/PCO. At ordinary
-   // completion the PC is unchanged; on an early interrupt/DMA exit
-   // the legacy sequencer rewinds it by two bytes. Use the same bank
-@@ -1447,18 +1440,11 @@
-   wire [15:0] addr_plus2 = addr_plus2_base + 16'd2;
-   wire stack_addr24 = stack_push_addr || stack_pop_base || stack_ex_base ||
-                       stack_plus1_addr || stack_plus2_addr;
--  // N7c: preserve the old decrement > increment > hold priority,
--  // but put it on one-bit requests and use parallel bank data gates.
--  // A +2 crosses at FFFE/FFFF; +1 crosses at FFFF; -1 at 0000.
--  wire stack_bank_take_dec = stack_push_addr && spl_low_wrap_dec;
--  wire stack_bank_req_inc = (stack_plus1_addr && spl_low_wrap_inc) ||
--                            (stack_plus2_addr && (&spl_reg[15:1]));
--  wire stack_bank_take_inc = !stack_bank_take_dec && stack_bank_req_inc;
--  wire stack_bank_take_base = !stack_bank_take_dec && !stack_bank_req_inc;
-   wire [7:0] stack_addr_bank =
--      ({8{stack_bank_take_dec}} & spl_dec_bank) |
--      ({8{stack_bank_take_inc}} & spl_inc_bank) |
--      ({8{stack_bank_take_base}} & spl_reg[23:16]);
-+      (stack_push_addr && spl_low_wrap_dec) ? spl_dec_bank :
-+      ((stack_plus1_addr && spl_low_wrap_inc) ||
-+       (stack_plus2_addr && (&spl_reg[15:1]))) ? spl_inc_bank :
-+      spl_reg[23:16];
-   // The block address ALU already selects old HL/DE with PASS or
-   // next HL/DE with ADD. Use its registered B selector and the same
-   // upper data candidate; do not apply the block bank to PC fetches.
+@@ -688,14 +688,8 @@
+       end
+     end
+ 
+-  // N8: combine raw flag-update and explicit F-register write
+-  // requests before the common WAIT/AF-bank CE qualification.
+-  // Keep ld_flag for the flag-data selection, with its original guard.
+-  wire flag_update_req = sflg_en || zflg_en || |hflg_ctl || |pflg_ctl ||
+-                         |nflg_ctl || cflg_en;
+-  wire flag_write_req = flag_update_req ||
+-                        (wr_addr[`WR_REG] && wr_addr[`WR_FF]);
+-  assign ld_flag = flag_update_req && !wait_st;
++  assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
++                    cflg_en) && !wait_st;
+   wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
+                    (page_reg == `ED_PAGE) && ld_ctrl && !wait_st;
+   // Native conditional JP consumes the third immediate even if false.
+@@ -812,7 +806,7 @@
+   assign de_reg_in    = (ex_dehl_reg) ? hl_reg_out : data_bus;
+ 
+   assign ld_m_aa =   ld_regf && wr_addr[`WR_AA] && !alt_af_reg;
+-  assign ld_m_ff = flag_write_req && !wait_st && !alt_af_reg;
++  assign ld_m_ff = ((ld_regf && wr_addr[`WR_FF]) || ld_flag) && !alt_af_reg;
+   assign ld_m_bb =   ld_regf && wr_addr[`WR_BB] && !alt_bnk_reg;
+   assign ld_m_cc =   ld_regf && wr_addr[`WR_CC] && !alt_bnk_reg;
+   assign ld_m_dd =   ld_regf && wr_addr[`WR_DD] && !alt_bnk_reg;
+@@ -820,7 +814,7 @@
+   assign ld_m_hh =   ld_regf && wr_addr[`WR_HH] && !alt_bnk_reg;
+   assign ld_m_ll =   ld_regf && wr_addr[`WR_LL] && !alt_bnk_reg;
+   assign ld_a_aa =   ld_regf && wr_addr[`WR_AA] &&  alt_af_reg;
+-  assign ld_a_ff = flag_write_req && !wait_st &&  alt_af_reg;
++  assign ld_a_ff = ((ld_regf && wr_addr[`WR_FF]) || ld_flag) &&  alt_af_reg;
+   assign ld_a_bb =   ld_regf && wr_addr[`WR_BB] &&  alt_bnk_reg;
+   assign ld_a_cc =   ld_regf && wr_addr[`WR_CC] &&  alt_bnk_reg;
+   assign ld_a_dd =   ld_regf && wr_addr[`WR_DD] &&  alt_bnk_reg;

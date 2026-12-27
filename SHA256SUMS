@@ -1,0 +1,9 @@
+0e671cb2b44063cd636d21e5b17b540604fd8f0ad4c0e0caec1e96870b6b7d3f  ./README-ja.txt
+1e78c55ebdfb280077d27eec47b14be481eeb146f22dc08fbfd6d23148f807ee  ./changes.diff
+459ae77baf66e2a5db9dc7e80a1dadcf4195f62585731ba06c97d9ff7a090c6d  ./fpga/Y80e_ADL/core_src/datapath.v
+2ffeba16ed3c893cbe9dc0bfe86e3951214741997c1b99a64247430e4588650a  ./sim/check_native_n7b1.py
+782cc095026bcbf7e81cf6127fa0d273763dec103da919182523205aae6d0ff0  ./sim/check_native_n7c1.py
+32e086dbf12e1bf97394753001910d77eb5348f0c848405228776db5e82c0586  ./sim/check_native_n8a.py
+3f82f7987aacdfc290fda19b4d5fe4ae376d07dac5947b9cc36ca8ae47e1a6a0  ./sim/results_n8a.txt
+c56865d35acbe4d2f06f2276dc7c9270f71f1084f1226fb0c3383be89d85a1ca  ./sim/run_native_n8a.sh
+6452181419792794fa15ed4520c29e646379adf8eda1f9aa62f0a7bf1f2c8b82  ./sim/tb_com.v

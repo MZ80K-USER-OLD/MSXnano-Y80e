@@ -273,9 +273,14 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   reg op_block;
   reg op_abs_main;
   reg op_abs_ed;
-  reg op_ind_common;
-  reg op_ind_ed;
-  reg op_ind_index;
+  // N8: include the common indirect opcodes in both page-class
+  // predecodes at fetch time. This replaces three raw flags with two.
+  reg op_ind_ed_all;
+  reg op_ind_index_all;
+  wire op_ind_common_d = (((data_in & 8'hc7) == 8'h07 &&
+                           data_in[5:4] != 2'b11) ||
+                          data_in == 8'h37 || data_in == 8'h3e ||
+                          data_in == 8'h3f);
   reg op_jpu;
   reg op_jpc;
   reg op_abs_a;
@@ -411,14 +416,18 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
                            (rr_math_a[7] ^ rr_math_result[7]);
 
   // Absolute word transfers: BC/DE/HL/IX/IY and SPS/SPL.
+  wire rr_ed_page = page_reg == `ED_PAGE;
   assign abs_rr_opcode = (stack_page && op_abs_main) ||
-                         (page_reg == `ED_PAGE && op_abs_ed);
+                         (rr_ed_page && op_abs_ed);
   // Extended register indirect LD, 10 forms in each of ED/DD/FD.
   // DD/FD 31/37/3E/3F select the opposite/same index register.
   // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
-  wire ind_rr_index = page_reg == `DD_PAGE || page_reg == `FD_PAGE;
-  wire ind_rr_opcode = native_ctrl && (page_reg == `ED_PAGE || ind_rr_index) &&
-                       (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
+  // N8: the raw ED and DD/FD classes are already complete; select
+  // each with its page, without an opcode-class MUX or common OR.
+  wire ind_rr_index = stack_index_page;
+  wire ind_rr_opcode = native_ctrl &&
+                       ((rr_ed_page && op_ind_ed_all) ||
+                        (ind_rr_index && op_ind_index_all));
   wire ind_rr_read = !inst_reg[3];
   wire ind_rr_to_iy = ind_rr_index ?
       (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) : !inst_reg[0];
@@ -426,10 +435,20 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
   // The hardware write/read selector below no longer depends on it.
   wire [2:0] ind_rr_dest = inst_reg[5:4] != 2'b11 ? {1'b0, inst_reg[5:4]} :
       (ind_rr_to_iy ? 3'd4 : 3'd3);
-  wire rr_xfer_read = ind_rr_opcode ? ind_rr_read : inst_reg[3];
-  assign abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third &&
-                      ((rr_xfer_read && (state_reg == `sRD2B)) ||
-                       (!rr_xfer_read && (state_reg == `sWR2B)));
+  // N8: absolute and indirect classes are disjoint for every opcode.
+  // Both flags and inst_reg are sampled on the same CE/ld_inst edge;
+  // reset clears both classes. Decode direction/state before combining
+  // the page-qualified requests instead of muxing direction after them.
+  // Reuse the existing WR2B/RD2B compares from stack control.
+  wire rr_abs_phase = (inst_reg[3] && stack_rd2b) ||
+                      (!inst_reg[3] && stack_wr2b);
+  wire rr_ind_phase = (ind_rr_read && stack_rd2b) ||
+                      (!ind_rr_read && stack_wr2b);
+  wire rr_read_req = (abs_rr_opcode && inst_reg[3]) ||
+                     (ind_rr_opcode && ind_rr_read);
+  assign abs_rr_loop = data_long && !abs_rr_third &&
+                      ((abs_rr_opcode && rr_abs_phase) ||
+                       (ind_rr_opcode && rr_ind_phase));
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) abs_rr_third <= 1'b0;
     else if (cpu_ce && ld_ctrl) begin
@@ -439,8 +458,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
         abs_rr_third <= 1'b0;
     end
   end
-  wire upper_mem_wr = abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read &&
-                      (state_reg == `sRD2B) && ld_ctrl;
+  wire upper_mem_wr = abs_rr_third && rr_read_req &&
+                      stack_rd2b && ld_ctrl;
   // Shared upper-byte transfer mux: BC/DE/HL/IX/IY/SPL, and dummy AF.
   wire abs_sp_opcode = page_reg == `ED_PAGE && inst_reg[5:4] == 2'b11 &&
                        abs_rr_opcode;
@@ -1022,9 +1041,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_block <= 1'b0;
       op_abs_main <= 1'b0;
       op_abs_ed <= 1'b0;
-      op_ind_common <= 1'b0;
-      op_ind_ed <= 1'b0;
-      op_ind_index <= 1'b0;
+      op_ind_ed_all <= 1'b0;
+      op_ind_index_all <= 1'b0;
       op_jpu <= 1'b0;
       op_jpc <= 1'b0;
       op_abs_a <= 1'b0;
@@ -1057,9 +1075,8 @@ module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width
       op_block <= ((data_in & 8'he6) == 8'ha0);
       op_abs_main <= (data_in == 8'h22 || data_in == 8'h2a);
       op_abs_ed <= ((data_in & 8'hc7) == 8'h43);
-      op_ind_common <= (((data_in & 8'hc7) == 8'h07 && data_in[5:4] != 2'b11) || data_in == 8'h37 || data_in == 8'h3e || data_in == 8'h3f);
-      op_ind_ed <= (data_in == 8'h36);
-      op_ind_index <= (data_in == 8'h31);
+      op_ind_ed_all <= op_ind_common_d || (data_in == 8'h36);
+      op_ind_index_all <= op_ind_common_d || (data_in == 8'h31);
       op_jpu <= (data_in == 8'hc3);
       op_jpc <= ((data_in & 8'hc7) == 8'hc2);
       op_abs_a <= (data_in == 8'h32 || data_in == 8'h3a);
