@@ -1,83 +1,59 @@
-Y80e ADL テスト一括セット v0.5.0e4 用 + 将来実装用
-2026-12-19
+Y80e ADL 先行テスト一括パック（N11a～N12予定）
+================================================
+目的：SDカードへのコピーをまとめて済ませる。CPU RTLは変更しない。
 
-全 COM を SD カードにコピーしておいて構いません。
-今すぐ実機で実行するのは、v0.5.0e4 のファーム書き込み後に以下10本だけ。
-ADL01, ADL02, ADL03, ADL04, ADL05, ADL06, ADL07, ADL08B, ADL09, ADL09S。
-RUNNOW.BAT はこの10本のみ呼び出す。まず個別実行推奨。
-ADL10以降は先行作成した将来のテストで、実行する命令が未実装のうちは
-実行しないこと。未実装の命令はFAILだけでなく暴走やフリーズも起こりうる。
-PASS/FAIL のほか DOS プロンプト復帰を確認。フリーズ時はリセット。
-全テストは MSX-DOS 上で MBASE=00、通常 IM1、MADL=0 の起動直後を想定。
-私有RAMを破壊的に使用するため、私有RAMに重要なデータを残さないこと。
-末尾の番号/英字はテストIDであり、今後のバージョン番号とは別。
-追加命令の実装範囲が確定した段階で、対応するCOMを順に解禁する。
+【準備】
+ZIP内のCOM 43本とBAT 5本を、MSX-DOSからアクセスする同じフォルダにコピー。
+SOURCEはPC上で保管用（SDにコピーする必要なし）。
+既存36本のCOMおよびRUNNOW.BATはN11a配布版とバイト単位で同一。
+既存のN10bでは35本まで実機PASS。N11aのADL26Rは実機未確認。
 
-実機解禁済（今回の新しいRTLシミュレーションでPASS、実機は未確認）:
-ADL01   JP.LIL/SIS
-ADL02   MBASE read
-ADL03   MBASE write
-ADL04   private RAM read/write/execute
-ADL05   MBASE switch/restore
-ADL06   24-bit PC 64KB boundary
-ADL07   FFFF slot isolation
-ADL08B  LD A,(HL/BC/DE), LD (HL/BC/DE),A
-ADL09   IX/IY indexed A read/write, d=0,+127,-128, carry, borrow
-ADL09S  short/long suffix and legacy Z80 indexed read/write
+【実行段階】
+RUNNOW.BAT   36本：N11a以降。現在のN11a用。
+RUN11B.BAT   37本：I16（ED C7 / ED D7）実装確認後。
+RUN11C.BAT   38本：MADL・RETI.L/RETN.L実装確認後。
+RUN11D.BAT   39本：混在CALL/RET.L実装確認後。
+RUNFINAL.BAT 39本：上記のすべてが実装された段階の総合回帰。
+N11b/c/dという段階名は今後の実装予定。実際の配布時に実行対象を指定する。
+先行COMを現在のCPUで試すと誤動作やフリーズする場合がある。
+後続BATをRUNNOW.BATに改名しないこと。
 
-今後用（実機未解禁; 対応の実装後に実行）:
-ADL10   HL/IX/IY 一般8bitレジスタ間接、即値書き込み
-ADL11   BC/DE/HL/IX/IYの24bit INC/DEC
-ADL11A  24bit ADD/ADC/SBC (HL/IX/IY)
-ADL11F  ADC/SBC 24bit Z/S/PV/C flags、結果の3byte検証（ADL12必要）
-ADL12   3byte絶対メモリ LD (nn),rr と LD rr,(nn)
-ADL13   (HL)/(IX+d)/(IY+d) ALU、CP、INC/DECメモリ
-ADL13B  CB/DDCB/FDCB: RLC, BIT, SET, RES
-ADL14   EX DE,HL / EXX 上位byteを含む交換
-ADL15   LD SPL,nn、3byte PUSH/POP、64KB境界
-ADL15X  LD SP,HL/IX/IY、LD SP,(nn)、LD (nn),SP、EX (SP),rr
-ADL16J  24bit条件JP、JP (HL/IX/IY)
-ADL16R  JR正負変位でPCの64KB境界を横断
-ADL16C  native 24bit CALL/RET、非ゼロ上位PCのreturn address検証
-ADL16F  条件CALL/RET（成立・不成立）
-ADL17   LDIR/LDDR、転送元・転送先64KB境界
-ADL17C  CPIR/CPDR、Z/ポインタ、LDIのBC 24bit借り
-ADL18   LEA BC/DE/HL/IX/IY,IX/IY+d
-ADL18M  MLT BC/DE/HLの16bit結果
-ADL18P  PEA IX/IY+d と3byte POP
-ADL19   eZ80追加命令 LD rr,(HL/IX+d/IY+d)、LD (HL/IX+d/IY+d),rr
-ADL20S  LD HL,nnのSIS/SIL/LIS/LIL幅（未定義上位byteは比較しない）
-ADL20C  CALL.SIL/CALL.LIS + RET.L、02h/03hモードマーカー
-ADL21R  ADL RST 全8ベクタ、3byte return address
-ADL22I  ADL IM1、VDP割り込み、RETI
-ADL22V  ADL IM2、全vector値に対応するテーブル、I復帰、RETI
-ADL22N  ADL NMI、RETN。外部NMI入力を操作する手段がある場合のみ。
-ADL23A  MADL=1でADL中のIM1、RETI.L、03h marker
-ADL23Z  MADL=1でZ80中のIM1、RETI.L、02h marker
+【先行追加（7本）】
+ADL27I：Iレジスタ16bit。ED C7/D7、Z80/ADL双方、従来のLD I,A/LD A,I。
+ADL27V：MADL=0、ADL IM2実割込み、24bitベクタ・復帰PC/SPL。
+ADL27B：MADL=0、ADL LDIR中のIM2実割込み、復帰PC・転送の先頭末尾。
+ADL28V：MADL=1、ADL起点IM2実割込み、モードバイト01、復帰PC/SPL。
+ADL28S：MADL=1、Z80起点IM2実割込み、モードバイト00、SPL/モード復帰。
+ADL28R：人工フレームによるRETI.L/RETN.L、モード02/03、SPL復帰。
+ADL28C：CALL.SIS/SIL/LIS/LILとRET.L、フレーム・SPS/SPL復帰。
 
-注意（ADL21R以降）:
-MBASE=FF をED6Eで確認後にのみ、私有bank00のRST/IRQ/NMIベクタへ書き込む。
-MBASE一致時にMSX空間、それ以外は私有RAMという現在のラッパー仕様が必須。
-ADL22I/V, ADL23A/Z はVDPの垂直割込みが発生する環境でのみ試験する。
-VDP status0 (port99h) を読みIRQを解除する。実機のVDP状態及びIRQ配線が必要。
-ADL22N は外部NMI入力を実際に発生させる必要があり、該当機能がない構成は対象外。
-HALTで永久待ちせずカウント付きポーリングを採用。未実装CPUではタイムアウトの
-処理そのものが機能しないこともあり、この限りではない。
-IRQ試験は終了処理でDI、IM1、RSMIX、MBASE=00に戻してDOSへ復帰。
-IM2はIを退避し復元する。NMIは意図しないタイミングで入力しないこと。
+【実割込み系：個別実行のみ】
+N11b以降、対応実装を確認したら最初にADL27Vを単独で実行。
+正常復帰を確認後、ADL27Bを単独で実行。
+MADL対応後はADL28V、ADL28Sを一つずつ実行。
+通常の回帰BATにはこの4本を含めない。異常時に連続実行しないため。
+IRQはVDPの周期割込みを利用。ステータス0が選択され、VDP IRQが有効な
+通常のMSX-DOS環境（MBASE=0、IM1、MADL=0）を前提とする。
+専用IM2テーブル01:8000～01:8101を全て02hで埋め、ベクタ値に依存せず
+02:0202の専用ISRへ到達させる。RAMバンク1～4を作業領域として使用。
+既存プログラムのデータをこれらのバンクに保持している状態では実行しない。
+EI中はHALTを使用せず、有限ループ／有限LDIRを使用。
+正常な経路ではIM1、I、SPL、MADL=0へ戻してからDOSに復帰する。
+NO_IRQ：割込み未観測。CPUの故障を一意に示すものではない。
+NO_MID_IRQ：LDIR中に割込みが観測できず、その項目の検証未成立。
+未対応CPU、誤った割込みベクタ、RET/スタックの不具合では
+フリーズする可能性がある。再起動が必要になることがある。
 
-検証状況:
-ADL01-09S: v050e4実RTL Icarus Verilog PASS。
-ADL10-23Z: 作成したテストコードの期待値・分岐・帰還を限定的なPython参照モデルで
-確認した段階。RTL/Gowin/実機での検証ではない。
-割込み5本は参照モデルが人工的にイベントを注入した検証のみ。
-実際のIRQ/NMI、VDPとの結線、アービトレーション、タイミングは未確認。
-必要に応じて実機検証でテストの改善・追加が発生する可能性がある。
-標準eZ80全命令の網羅的な適合性テストではない。
+【今後の未収録検証】
+固定割込みベクタ0038h/0066h、RST、外部で供給するIM0命令、NMIは
+MSX-DOSの既存BIOS領域との競合、外部割込み入力の制約がある。
+専用RTLシミュレーション/検証用ROM/ハードウェア治具を用いて検証する。
+追加の機能や不具合が見つかった場合は新規テストを作成する可能性あり。
+今回のパックで現時点に計画済みの通常COMを先行準備した。
 
-SOURCE 内:
-各COMのASM、生成スクリプト、限定参照モデルと検証ログ。
-旧ADL08 (Bなし) は含めない。
-SHA256SUMS.TXT は全COMのハッシュ。
-参照仕様: Zilog eZ80 CPU User Manual UM007715-0415
-https://www.zilog.com/docs/UM0077.pdf
+【生成検証】
+新規7本はSOURCE/generate_future.pyで生成。
+ASMのDB/DWを独立に再解決したバイト列と各COMが完全一致。
+既存36本とRUNNOW.BATはN11a配布版と完全一致。
+全BATのCRLF、8.3名、参照先存在を確認。
+将来命令のRTLシミュレーション・Gowin実機検証はまだ実施していない。

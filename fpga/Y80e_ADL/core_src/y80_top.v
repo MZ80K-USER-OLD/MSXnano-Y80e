@@ -122,7 +122,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire rd_nxt_raw;
   assign rd_nxt = ((abs_rr_loop || stack_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
   // Shared, already predecoded instruction classes from DATAPATH.
-  wire ctrl_call, ctrl_rst, imm3_kind, width_opcode;
+  wire ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode;
   wire width_dec = state_reg == `sDEC1 && width_opcode;
   wire jp_extra = state_reg == `sOF2B && !jp_third && imm3_kind;
   wire [`STATE_IDX:0] state_nxt_raw;
@@ -148,7 +148,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire   [`ALUB_IDX:0] alub_sel_raw;
   assign wr_addr = (jp_extra && ctrl_call) ? `WREG_NUL : wr_addr_raw;
   assign alub_sel = (stack_loop && state_reg == `sWR1B &&
-                     (ctrl_call || ctrl_rst)) ? `ALUB_PCH : alub_sel_raw;
+                     (ctrl_call || ctrl_rst || ctrl_irq)) ? `ALUB_PCH : alub_sel_raw;
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -209,7 +209,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst),
+  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq),
                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
                       .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_fetch_addr(mem_addr_out), .mem_fetch_valid(ftch_tran && mem_tran), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),

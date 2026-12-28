@@ -524,7 +524,7 @@ module tb_com;
  always @(negedge clkc) if (resetb) begin
    if ({dut.DATAPATH.page_is_main, dut.DATAPATH.page_is_ed,
         dut.DATAPATH.page_is_dd, dut.DATAPATH.page_is_fd,
-        dut.DATAPATH.page_is_cb, dut.DATAPATH.page_is_index,
+        dut.DATAPATH.page_is_cb, dut.DATAPATH.page_is_intr, dut.DATAPATH.page_is_index,
         dut.DATAPATH.page_is_indexcb} !==
        {(dut.page_reg == `MAIN_PG), (dut.page_reg == `ED_PAGE),
         (dut.page_reg == `DD_PAGE), (dut.page_reg == `FD_PAGE),
@@ -538,13 +538,13 @@ module tb_com;
  // Independent N7b2a equations evaluated against the live DUT.
  wire n7c_old_page = dut.page_reg == `MAIN_PG ||
                       dut.page_reg == `DD_PAGE || dut.page_reg == `FD_PAGE;
- wire n7c_old_push = dut.DATAPATH.pea24 ||
+ wire n7c_old_push = dut.DATAPATH.ctrl_irq || dut.DATAPATH.pea24 ||
      (dut.data_long && n7c_old_page &&
       (dut.DATAPATH.ctrl_push || (dut.page_reg == `MAIN_PG ?
        dut.DATAPATH.op_push_main : dut.DATAPATH.op_push_index)));
- wire n7c_old_pop = dut.data_long && n7c_old_page &&
+ wire n7c_old_pop = dut.DATAPATH.ctrl_iret || (dut.data_long && n7c_old_page &&
      (dut.DATAPATH.ctrl_ret || (dut.page_reg == `MAIN_PG ?
-      dut.DATAPATH.op_pop_main : dut.DATAPATH.op_pop_index));
+      dut.DATAPATH.op_pop_main : dut.DATAPATH.op_pop_index)));
  wire n7c_old_ex = dut.data_long && n7c_old_page && dut.DATAPATH.op_ex_sp;
  wire n7c_old_loop = !dut.DATAPATH.stack_third &&
      ((n7c_old_push && dut.state_reg == `sWR1B) ||
@@ -718,7 +718,7 @@ module tb_com;
  wire [7:0] n7b2_mem_old =
      (dut.DATAPATH.pea24 && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ?
        dut.DATAPATH.addr_bank_result :
-     (dut.DATAPATH.ctrl_push && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ?
+     ((dut.DATAPATH.ctrl_push || dut.DATAPATH.ctrl_irq) && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ?
        dut.DATAPATH.pc_reg[23:16] :
      ((dut.DATAPATH.abs_rr_third && dut.state_reg == `sWR2A) ||
       (dut.DATAPATH.stack_push && !dut.DATAPATH.stack_third && dut.state_reg == `sWR1A) ||

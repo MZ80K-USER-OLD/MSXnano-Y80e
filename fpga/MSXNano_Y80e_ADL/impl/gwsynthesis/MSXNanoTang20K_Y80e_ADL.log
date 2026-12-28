@@ -684,8 +684,8 @@ Running technical mapping ...
 [80%] Tech-Mapping Phase 3 completed
 [90%] Tech-Mapping Phase 4 completed
 WARN  (NL0002) : The module "scc_wave_mul" instantiated to "u_mul" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\src\ocm\scc_wave2.vhd":394)
-WARN  (NL0002) : The module "alu_log" instantiated to "ALULOG" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1305)
-WARN  (NL0002) : The module "alu_shft" instantiated to "ALUSHFT" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1315)
+WARN  (NL0002) : The module "alu_log" instantiated to "ALULOG" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1316)
+WARN  (NL0002) : The module "alu_shft" instantiated to "ALUSHFT" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\Y80e_ADL\core_src\datapath.v":1326)
 WARN  (NL0002) : The module "PINFILTER" instantiated to "dn2" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_adl.v":255)
 WARN  (NL0002) : The module "denoise" instantiated to "dn4" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_adl.v":295)
 WARN  (NL0002) : The module "monostable" instantiated to "mono" is swept in optimizing("D:\users\HeroineFactory\Documents\GIT\MSXnano_y80e\fpga\top_adl.v":1483)
