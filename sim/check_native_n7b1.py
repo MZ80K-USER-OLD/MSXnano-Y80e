@@ -89,7 +89,7 @@ for rr,ex,pop,loop in itertools.product(range(2),repeat=4):
         assert get('addr_reg_in[15:0]',env)==(data[idx_lo] if idx_lo is not None else any(data[5:]))*0xffff
         cases+=1
 print(f'PASS address launch: {cases:,} exhaustive binary select/data combinations')
-assert 'pc_reg <= {pc_bank_write, data_bus};' in rtl
+assert 'pc_reg <= {pc_bank_write, pc_low_write};' in rtl
 assert 'assign addr_sum = adda_full + addr_b_operand;' in rtl
 assert "addr_bank_base + (addr_bank_dec ? 8'hff : 8'h01)" in rtl
 print('NOTE: evaluated extracted RTL equations in a binary model; simulator/timing not executed.')

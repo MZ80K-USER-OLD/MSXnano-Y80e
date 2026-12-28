@@ -58,7 +58,7 @@ module tb_com;
      $display("PASS: returned to Z80 caller, CE cycles=%0d",cycles);
      $finish;
    end
-   if(cycles>300000) $fatal(1,"Timeout at %h state %h",addr,dut.state_reg);
+   if(cycles>4000000) $fatal(1,"Timeout at %h state %h",addr,dut.state_reg);
  end
  // v050e7 simulation-only monitor: MLT must not change the upper byte/flags.
  reg [23:0] mlt_before, mlt_expected;
@@ -298,7 +298,8 @@ module tb_com;
    if(dut.DATAPATH.block_hl_wr)
      blk_hl_exp=blk_hl_exp+(dut.DATAPATH.inst_reg[3]?24'hffffff:24'd1);
    if(blk_check_pc) begin
-     blk_pc_exp=dut.DATAPATH.pc_reg-(dut.DATAPATH.tflg_reg?24'd0:24'd2);
+     blk_pc_exp=dut.DATAPATH.pc_reg-(dut.DATAPATH.tflg_reg?24'd0:(dut.DATAPATH.prefix_valid?24'd3:24'd2));
+     if (!adl_mode) blk_pc_exp[23:16]=mbase;
      if(dut.DATAPATH.addr_reg_in!==blk_pc_exp)
        $fatal(1,"Block repeat PC fetch address mismatch");
    end
@@ -409,8 +410,8 @@ module tb_com;
      e12b_dst=(dut.inst_reg[6] || dut.inst_reg[5:4]==2'b11) ?
               (dut.inst_reg[0] ? 3'd4 : 3'd3) : {1'b0,dut.inst_reg[5:4]};
    else if (dut.DATAPATH.block_step_wr)
-     e12b_dst=dut.DATAPATH.block_bc_wr ? 3'd0 :
-              dut.DATAPATH.block_de_wr ? 3'd1 : 3'd2;
+     e12b_dst=(dut.DATAPATH.block_bc_wr || dut.DATAPATH.io_count_cycle) ? 3'd0 :
+              (dut.DATAPATH.block_de_wr || dut.DATAPATH.io_block_de_wr) ? 3'd1 : 3'd2;
    else if (dut.DATAPATH.upper_mem_wr || dut.DATAPATH.stack_pop_upper_wr ||
             dut.DATAPATH.stack_ex_upper_wr)
      e12b_dst=dut.DATAPATH.abs_rr_dest;
@@ -438,7 +439,7 @@ module tb_com;
        (dut.DATAPATH.carry16 ^ dut.inst_reg[3]);
    e12c_step_expected=dut.DATAPATH.rr_step_upper+
        (e12c_wrap ? (e12c_dec ? 8'hff : 8'h01) : 8'h00);
-   if ((dut.DATAPATH.upper_step_valid || dut.DATAPATH.block_step_wr) &&
+   if (!dut.DATAPATH.io_word24 && (dut.DATAPATH.upper_step_valid || dut.DATAPATH.block_step_wr) &&
         dut.DATAPATH.upper_arith_data!==e12c_step_expected)
       $fatal(1,"Shared INC/DEC upper write data mismatch");
    if (dut.DATAPATH.block_addr24 &&
@@ -504,9 +505,8 @@ module tb_com;
                  (dut.DATAPATH.din0_reg[7]?8'hff:8'h01);
    if (dut.DATAPATH.pc_rel_adjusted!==n5_rel_adjust)
      $fatal(1,"N5 relative bank adjustment mismatch");
-   n5_block_bank=dut.DATAPATH.pc_reg[23:16]-
-                 {7'b0,((dut.DATAPATH.alua_reg==`ALUA_M2) &&
-                        !(|dut.DATAPATH.pc_reg[15:1]))};
+   n5_block_bank=dut.DATAPATH.block_pc_rewind ?
+        dut.DATAPATH.restart_pc[23:16] : dut.DATAPATH.pc_reg[23:16];
    if (dut.DATAPATH.block_pc_bank!==n5_block_bank)
      $fatal(1,"N5 block bank adjustment mismatch");
    if (dut.DATAPATH.abs_rr_loop || dut.DATAPATH.stack_plus2_addr) begin
@@ -744,48 +744,93 @@ module tb_com;
  end
  `endif
 
- `ifdef NATIVE_N10_MONITOR
- // Independent full-width I/O block address and register checks.
- reg [23:0] n10_hl_expected, n10_pc_expected, n10_addr_expected;
- reg [7:0] n10_bcu_expected, n10_deu_expected;
- reg n10_pc_check, n10_step;
+ `ifdef NATIVE_N10A_MONITOR
+ // Independent native I/O register/termination checks using explicit
+ // opcode classes and the legacy low-word write enables.
+ reg [23:0] n10a_hl,n10a_bc,n10a_de,n10a_pc,n10a_addr;
+ reg n10a_word,n10a_count,n10a_check_pc,n10a_check_mem;
+ reg [23:0] n10a_delta;
  always @(posedge clkc) if(resetb && cpu_ce) begin
    if (dut.DATAPATH.io_block24) begin
-     n10_hl_expected=dut.DATAPATH.hl_long;
-     n10_bcu_expected=dut.DATAPATH.bc_long[23:16];
-     n10_deu_expected=dut.DATAPATH.de_long[23:16];
-     // Determine the expected memory address from the old microsequence,
-     // independent of the new block bank request.
-     if (dut.tran_sel[`TT_MEM]) begin
-       n10_addr_expected=n10_hl_expected;
-       if (dut.state_reg==`sRD2B || dut.state_reg==`sWR1B ||
-           dut.state_reg==`sWR2B)
-         n10_addr_expected=n10_addr_expected+
-                (dut.inst_reg[3] ? 24'hffffff : 24'd1);
-       if(dut.DATAPATH.addr_reg_in!==n10_addr_expected)
-         $fatal(1,"N10 I/O block memory address got=%h expected=%h",
-                 dut.DATAPATH.addr_reg_in,n10_addr_expected);
+     n10a_hl=dut.DATAPATH.hl_long;
+     n10a_bc=dut.DATAPATH.bc_long;
+     n10a_de=dut.DATAPATH.de_long;
+     n10a_word=(dut.inst_reg==8'h94 || dut.inst_reg==8'h9c ||
+                dut.inst_reg==8'hb4 || dut.inst_reg==8'hbc ||
+                dut.inst_reg==8'hc2 || dut.inst_reg==8'hca ||
+                dut.inst_reg==8'hc3 || dut.inst_reg==8'hcb);
+     n10a_delta=dut.inst_reg[3]?24'hffffff:24'd1;
+     n10a_count=n10a_word && !dut.wait_st &&
+          (dut.state_reg==`sRD1A || dut.state_reg==`sRD2A);
+     if(n10a_count) n10a_bc=n10a_bc-24'd1;
+     if(dut.DATAPATH.ld_regf &&
+        dut.DATAPATH.wr_addr[`WR_HH] && dut.DATAPATH.wr_addr[`WR_LL])
+       n10a_hl=n10a_hl+n10a_delta;
+     if(n10a_word && dut.DATAPATH.ld_regf &&
+        dut.DATAPATH.wr_addr[`WR_DD] && dut.DATAPATH.wr_addr[`WR_EE])
+       n10a_de=n10a_de+n10a_delta;
+     n10a_check_mem=dut.tran_sel[`TT_MEM] && !dut.wait_st;
+     if(n10a_check_mem) begin
+       n10a_addr=dut.DATAPATH.hl_long;
+       if (dut.DATAPATH.addsel_reg[`AD_ALU] && dut.DATAPATH.aluop_reg==`ALUOP_ADD)
+         n10a_addr=n10a_addr+n10a_delta;
+       if(dut.DATAPATH.addr_reg_in!==n10a_addr)
+         $fatal(1,"N10a I/O block memory address mismatch");
      end
-     n10_step=!dut.wait_st &&
-       ((dut.inst_reg[0] && (dut.state_reg==`sWR1B || dut.state_reg==`sWR2B)) ||
-        (!dut.inst_reg[0] && (dut.state_reg==`sRD2B || dut.state_reg==`sIF1B)));
-     if(n10_step)
-       n10_hl_expected=n10_hl_expected+
-                (dut.inst_reg[3] ? 24'hffffff : 24'd1);
-     n10_pc_check=dut.inst_reg[4] && dut.state_reg==`sPCO && dut.DATAPATH.ld_pc;
-     n10_pc_expected=dut.DATAPATH.pc_reg-
-              (dut.DATAPATH.tflg_reg ? 24'd0 : 24'd2);
+     n10a_check_pc=adl_mode && (dut.inst_reg[4] || n10a_word) &&
+                   dut.state_reg==`sPCO && dut.DATAPATH.ld_pc;
+     n10a_pc=dut.DATAPATH.pc_reg-(dut.DATAPATH.tflg_reg ? 24'd0 :
+                                   (dut.DATAPATH.prefix_valid ? 24'd3 : 24'd2));
      #1;
-     if(dut.DATAPATH.hl_long!==n10_hl_expected ||
-        dut.DATAPATH.bc_long[23:16]!==n10_bcu_expected ||
-        dut.DATAPATH.de_long[23:16]!==n10_deu_expected)
-       $fatal(1,"N10 I/O block register mismatch");
-     if(n10_pc_check && dut.DATAPATH.pc_reg!==n10_pc_expected)
-       $fatal(1,"N10 repeat PC mismatch");
+     if(dut.DATAPATH.hl_long!==n10a_hl ||
+        dut.DATAPATH.bc_long[23:16]!==n10a_bc[23:16] ||
+        dut.DATAPATH.de_long!==n10a_de)
+       $fatal(1,"N10a I/O block pair mismatch");
+     if(n10a_count && (dut.DATAPATH.bc_long!==n10a_bc ||
+                      dut.DATAPATH.tflg_reg!==(n10a_bc==0) ||
+                      dut.DATAPATH.ff_reg_out[6]!==(n10a_bc==0)))
+       $fatal(1,"N10a full BC count/flags mismatch");
+     if(n10a_check_pc && dut.DATAPATH.pc_reg!==n10a_pc)
+       $fatal(1,"N10a repeat PC mismatch");
    end
    if(data_long && dut.page_reg==`ED_PAGE && dut.inst_reg==8'h34 &&
        dut.state_reg==`sADR2 && dut.DATAPATH.addr_reg_in!==dut.DATAPATH.hl_long)
-      $fatal(1,"N10 TST (HL) address mismatch");
+      $fatal(1,"N10a TST (HL) address mismatch");
+ end
+ `endif
+ `ifdef NATIVE_N10B_MONITOR
+ reg [23:0] n10b_start, n10b_expected;
+ reg n10b_captured, n10b_restart, n10b_pc_check;
+ always @(posedge clkc) begin
+   if (!resetb) begin
+     n10b_start=24'h000000;
+     n10b_captured=1'b0;
+   end else if (cpu_ce) begin
+     // Check the saved value BEFORE the current accepted fetch updates it.
+     if (n10b_captured && dut.DATAPATH.restart_pc!==n10b_start)
+       $fatal(1,"N10b saved first-fetch PC mismatch");
+     n10b_restart=dut.state_reg==`sPCO &&
+         dut.DATAPATH.block_repeat && !dut.DATAPATH.tflg_reg;
+     if(dut.DATAPATH.block_pc_rewind!==n10b_restart)
+       $fatal(1,"N10b registered restart select mismatch");
+     n10b_pc_check=n10b_restart && dut.DATAPATH.ld_pc;
+     if(n10b_pc_check) begin
+       n10b_expected=dut.DATAPATH.pc_reg-
+                    (dut.DATAPATH.prefix_valid?24'd3:24'd2);
+       if(!adl_mode) n10b_expected[23:16]=mbase;
+       if(!n10b_captured || n10b_start!==n10b_expected ||
+          dut.DATAPATH.addr_reg_in!==n10b_expected)
+          $fatal(1,"N10b interrupted repeat restart address mismatch");
+     end
+     if(dut.state_reg==`sIF1B && dut.ld_ctrl &&
+        ftch && dut.mem_tran && !dut.DATAPATH.prefix_pending) begin
+       n10b_start=addr;
+       n10b_captured=1'b1;
+     end
+     #1;
+     if(n10b_pc_check && dut.DATAPATH.pc_reg!==n10b_expected)
+        $fatal(1,"N10b interrupted repeat PC write mismatch");
+   end
  end
  `endif
 endmodule

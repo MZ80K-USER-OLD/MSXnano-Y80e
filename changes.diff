@@ -1,104 +1,152 @@
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -276,6 +276,7 @@
-   reg op_lea;
-   reg op_pea;
-   reg op_block;
-+  reg op_io_block; // N10: ED 82/83/8A/8B/92/93/9A/9B/A2/A3/AA/AB/B2/B3/BA/BB
-   reg op_abs_main;
-   reg op_abs_ed;
-   reg op_ind_common;
-@@ -368,6 +369,13 @@
-   // v050e11: native ADL memory-block transfer/compare (ED A0/A1/A8/A9,
-   // B0/B1/B8/B9). I/O block and width-prefix semantics are separate.
-   wire block24 = native_ctrl && page_is_ed && op_block;
-+  // N10: reuse word-ALU HL writes for standard and moving-port block I/O.
-+  // B/C remain byte registers. Prefix and extended RX/2 forms are separate.
-+  wire io_block24 = native_ctrl && page_is_ed && op_io_block;
-+  wire block_addr_class = block24 || io_block24;
-+  wire io_block_hl_wr = io_block24 && ld_regf &&
-+                        wr_addr[`WR_HH] && wr_addr[`WR_LL] &&
-+                        alub_reg[`AB_HL] && (aluop_reg == `ALUOP_ADD);
-   wire block_count_cycle = block24 && (state_reg == `sRD1A || state_reg == `sRD2A);
-   wire block_bc_last = (bc_long == 24'd1);
-   wire block_bc_wr = block_count_cycle && ld_regf;
-@@ -376,7 +384,7 @@
-   wire block_hl_wr = block24 && ld_regf &&
-                      ((!inst_reg[0] && (state_reg == `sWR1B || state_reg == `sWR2B)) ||
-                       (inst_reg[0] && state_reg == `sBLK2));
--  wire block_step_wr = block_bc_wr || block_de_wr || block_hl_wr;
-+  wire block_step_wr = block_bc_wr || block_de_wr || block_hl_wr || io_block_hl_wr;
-   // Early block boundary tests: BC decrements; HL/DE follow direction.
-   wire block_wrap =
-       (alub_reg[`AB_BC] && !(|bc_reg_out)) ||
-@@ -700,7 +708,7 @@
-   // completion the PC is unchanged; on an early interrupt/DMA exit
-   // the legacy sequencer rewinds it by two bytes. Use the same bank
-   // for the target fetch address and the PC register.
--  wire block_pc_target = block24 && inst_reg[4] && state_reg == `sPCO;
-+  wire block_pc_target = block_addr_class && inst_reg[4] && state_reg == `sPCO;
-   wire [7:0] block_pc_bank =
-       ((alua_reg == `ALUA_M2) && !(|pc_reg[15:1])) ? pc_dec_bank : pc_reg[23:16];
+@@ -6,7 +6,7 @@
+ /** data path module                                                  Rev 0.0  05/13/2012 **/
+ /**                                                                                       **/
+ /*******************************************************************************************/
+-module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_addr_bank, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
++module datapath (ctrl_call, ctrl_rst, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
+                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
+                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
+@@ -15,7 +15,9 @@
+                  wait_st, wr_addr, zflg_en, rreg_en, opcode_pair, opcode_prefix);
+ 
+   input cpu_ce;
+-  input [7:0] mem_addr_bank;   /* latched external memory address upper byte */
++  input [23:0] mem_fetch_addr; /* actual latched external memory address */
++  input        mem_fetch_valid; /* active memory instruction fetch */
++  wire [7:0] mem_addr_bank = mem_fetch_addr[23:16]; /* existing operand bank */
+   input         cflg_en;       /* carry flag control                                       */
+   input         clearb;        /* master (testing) reset                                   */
+   input         clkc;          /* main cpu clock                                           */
+@@ -234,6 +236,8 @@
+   wire [7:0] ixu_reg = ix24_reg[23:16];
+   wire [7:0] iyu_reg = iy24_reg[23:16];
+   reg   [23:0] pc_reg;                                     /* program counter              */
++  reg   [23:0] restart_pc; /* N10b: first opcode/prefix fetch address */
++  reg          block_pc_rewind; /* registered PCA -> PCO restart select */
+   // N5: one PC bank increment/decrement candidate, in parallel with
+   // the low-word increment. Short PC increments use the same low word.
+   wire [7:0] pc_inc_bank = pc_reg[23:16] + 8'd1;
+@@ -714,22 +718,42 @@
+   wire [7:0] pc_rel_adjusted = din0_reg[7] ? pc_dec_bank : pc_inc_bank;
+   wire [7:0] pc_rel_bank = pc_rel_wrap ?
+                            pc_rel_adjusted : pc_reg[23:16];
+-  // Repeating block instructions exit through PCA/PCO. At ordinary
+-  // completion the PC is unchanged; on an early interrupt/DMA exit
+-  // the legacy sequencer rewinds it by two bytes. Use the same bank
+-  // for the target fetch address and the PC register.
+-  // PC width follows persistent ADL even for a short/long data suffix.
+-  // RX always repeats; repeating 2 and ordinary block forms use bit 4.
++  // N10b: use the actual first opcode fetch address, not PC (which
++  // already advances in IF1A). IF1B is also used for width-prefix
++  // continuation, so prefix_pending excludes that subsequent byte.
++  // Ordinary ED/DD/FD/CB continuation takes IF2B/IF3B instead.
++  // mem_fetch_addr is the PRE-edge address latched by EXTINT.
++  wire restart_pc_capture = state_reg == `sIF1B && ld_ctrl &&
++                            mem_fetch_valid && !prefix_pending;
++  always @(posedge clkc or negedge resetb) begin
++    if (!resetb)
++      restart_pc <= 24'h000000;
++    else if (cpu_ce && restart_pc_capture)
++      restart_pc <= mem_fetch_addr;
++  end
++  // Repeating block instructions exit via PCA -> PCO. A complete
++  // repeat keeps PC; an early interrupt/DMA exit restores restart_pc.
++  // Register the early-exit selection alongside the existing ALU
++  // controls in PCA; do not introduce a late state->AMUX constant path.
+   wire block_repeat = page_is_ed && (op_block || op_io_block) &&
+                       (inst_reg[4] || op_io_word);
+-  wire block_pc_target = adl_mode && block_repeat && state_reg == `sPCO;
+-  // Prefix must also be refetched on an early repeat exit. Reuse -2
+-  // constant selection but encode -3 in its two low bits.
+-  wire block_rewind3 = prefix_valid && block_repeat && state_reg == `sPCO;
+-  wire [7:0] block_pc_bank =
+-      ((alua_reg == `ALUA_M2) &&
+-       (!(|pc_reg[15:1]) || (block_rewind3 && pc_reg[15:0] == 16'd2)))
+-          ? pc_dec_bank : pc_reg[23:16];
++  always @(posedge clkc or negedge resetb) begin
++    if (!resetb)
++      block_pc_rewind <= 1'b0;
++    else if (cpu_ce && ld_ctrl)
++      block_pc_rewind <= state_reg == `sPCA && block_repeat && !tflg_reg;
++  end
++  // Native normal completion still uses the current PC bank.
++  // Early exit selects the saved full address in BOTH ADL and Z80
++  // mode (short-mode fetch bank is already MBASE).
++  wire block_pc_target = (adl_mode && block_repeat && state_reg == `sPCO) ||
++                         block_pc_rewind;
++  wire [7:0] block_pc_bank = block_pc_rewind ? restart_pc[23:16] : pc_reg[23:16];
++  // Select only the low PC data lane here. The existing bank priority
++  // includes restart_pc above; do not add a feedback mux to all ALU users.
++  wire [15:0] pc_low_write =
++      ({16{!block_pc_rewind}} & data_bus) |
++      ({16{block_pc_rewind}} & restart_pc[15:0]);
    wire ctrl_target = ctrl_push && state_reg == `sWR2B;
-@@ -1025,6 +1033,7 @@
-       op_lea <= 1'b0;
-       op_pea <= 1'b0;
-       op_block <= 1'b0;
-+      op_io_block <= 1'b0;
-       op_abs_main <= 1'b0;
-       op_abs_ed <= 1'b0;
-       op_ind_common <= 1'b0;
-@@ -1060,6 +1069,7 @@
-       op_lea <= ((data_in & 8'hce) == 8'h02 || data_in == 8'h54 || data_in == 8'h55);
-       op_pea <= (data_in == 8'h65 || data_in == 8'h66);
-       op_block <= ((data_in & 8'he6) == 8'ha0);
-+      op_io_block <= ((data_in & 8'hc6) == 8'h82);
-       op_abs_main <= (data_in == 8'h22 || data_in == 8'h2a);
-       op_abs_ed <= ((data_in & 8'hc7) == 8'h43);
-       op_ind_common <= (((data_in & 8'hc7) == 8'h07 && data_in[5:4] != 2'b11) || data_in == 8'h37 || data_in == 8'h3e || data_in == 8'h3f);
-@@ -1356,7 +1366,7 @@
-                        (((page_is_main) &&
-                          (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
-                         ((page_is_cb) && cb_mem_r) ||
--                        ((page_is_ed) && rrd_rld))) ||
-+                        ((page_is_ed) && (rrd_rld || inst_reg == 8'h34)))) ||
-                       ((page_is_main) &&
-                        (state_reg == `sOF1B) && ld_mem_n));
-   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
-@@ -1397,16 +1407,16 @@
-                                 ((&adda_in[15:8]) && addr_carry8);
-   wire index_native_addr = addr_signed &&
-                           ((alua_reg == `ALUA_IX) || (alua_reg == `ALUA_IY));
--  // N7b: block24 is ED A0/A1/A8/A9/B0/B1/B8/B9 only.
-+  // N10: block_addr_class adds ED block I/O (HL only) to memory-block addressing.
-   // Index-memory/indirect-register banks are DD/FD/DDCB/FDCB;
-   // ED LEA/PEA opcode masks are disjoint from ED block. All three
-   // opcode flags are latched together and reset together.
-   // Thus one bank result serves the block and index/LEA/PEA consumers.
-   // Keep precomputed +/-1 parallel to the wrap decision (as in N7).
--  wire [7:0] addr_bank_base = block24 ? rr_step_upper : index_upper;
--  wire addr_bank_dec = block24 ? alua_reg[`AA_M1] : addb_in[7];
--  wire addr_bank_wrap = block24 ? (aluop_reg == `ALUOP_ADD && block_wrap) : index_wrap;
--  wire addr_bank_native = block24 ? block_native_addr : index_native_addr;
-+  wire [7:0] addr_bank_base = block_addr_class ? rr_step_upper : index_upper;
-+  wire addr_bank_dec = block_addr_class ? alua_reg[`AA_M1] : addb_in[7];
-+  wire addr_bank_wrap = block_addr_class ? (aluop_reg == `ALUOP_ADD && block_wrap) : index_wrap;
-+  wire addr_bank_native = block_addr_class ? block_native_addr : index_native_addr;
-   wire [7:0] addr_bank_adjusted = addr_bank_base + (addr_bank_dec ? 8'hff : 8'h01);
-   // N7b1: native sum has priority over the shared boundary fallback.
-   // Select the data in parallel; leave the +/-1 carry chain unchanged.
-@@ -1470,8 +1480,12 @@
-   // The block address ALU already selects old HL/DE with PASS or
-   // next HL/DE with ADD. Use its registered B selector and the same
-   // upper data candidate; do not apply the block bank to PC fetches.
--  wire block_addr24 = block24 && addsel_reg[`AD_ALU] &&
--                      (alub_reg[`AB_HL] || alub_reg[`AB_DE]);
-+  // I/O address BC/C must not take the HL bank. On input this
-+  // qualifies RD1B/RD2B; on output ADR2 and the continuing WR1B/WR2B.
-+  // PASS uses the old HL bank; ADD uses the same native +/-1 adder.
-+  wire block_addr24 = addsel_reg[`AD_ALU] &&
-+                      ((block_addr_class && alub_reg[`AB_HL]) ||
-+                       (block24 && alub_reg[`AB_DE]));
-   // v050e12a: priority only on the one-bit controls, not on each
-   // of the eight data bits. A lower-priority request is masked even
-   // if an earlier request is also true. Group repeated source bytes.
+   wire [7:0] ctrl_target_bank = ctrl_rst ? 8'h00 : jp_upper;
+   wire [7:0] ctrl_indirect_bank = rr_step_upper;
+@@ -932,7 +956,7 @@
+           pc_reg <= {adl_mode ? pc_seq_bank : mbase, pc_inc_low};
+         else
+           // Keep all upper-byte choices on the PC data path.
+-          pc_reg <= {pc_bank_write, data_bus};
++          pc_reg <= {pc_bank_write, pc_low_write};
+       end
+       if (ld_rr)
+         rr_reg  <= data_bus[15:8];
+@@ -1260,7 +1284,6 @@
+   /*                                                                                       */
+   /*****************************************************************************************/
+   aluamux AMUX ( .adda_in(adda_full), .alua_in(alua_full), .alua_reg(alua_reg),
+-                 .block_rewind3(block_rewind3),
+                  .aa_reg_out(aa_reg_out), .bit_mask(bit_mask), .daa_out(daa_out),
+                  .hl_reg_out(hl_long), .ii_reg(ii_reg), .int_addr(int_addr),
+                  .ix_reg(ix_long), .iy_reg(iy_long), .pc_reg(pc_reg[15:0]), .rr_reg(rr_reg),
+@@ -1369,7 +1392,11 @@
+       ({24{addr_take_b}} & addb_full);
+ 
+   assign addr_alu8 = (addsel_reg[`AD_ALU8]) ? {8'h00, adda_out[7:0]}   : 16'h0000;
+-  assign addr_alu = (addsel_reg[`AD_ALU]) ? adda_out   : 16'h0000;
++  // Block PCO has ADD_ALU in the legacy control table. Gate the
++  // arithmetic result off at the mux select, and use the same saved
++  // low PC as writeback. Remaining address lanes stay unchanged.
++  assign addr_alu = ({16{addsel_reg[`AD_ALU] && !block_pc_rewind}} & adda_out) |
++                    ({16{block_pc_rewind}} & restart_pc[15:0]);
+   assign addr_hl  = (addsel_reg[`AD_HL])  ? hl_reg_out : 16'h0000;
+   assign addr_pc  = (addsel_reg[`AD_PC])  ? pc_reg[15:0] : 16'h0000;
+   assign addr_sp  = (addsel_reg[`AD_SP])  ? sp_active  : 16'h0000;
+--- a/fpga/Y80e_ADL/core_src/aluamux.v
++++ b/fpga/Y80e_ADL/core_src/aluamux.v
+@@ -6,10 +6,9 @@
+ /** alu a input multiplexer module                                    Rev 0.0  06/13/2012 **/
+ /**                                                                                       **/
+ /*******************************************************************************************/
+-module aluamux (adda_in, alua_in, alua_reg, block_rewind3, aa_reg_out, bit_mask, daa_out, hl_reg_out,
++module aluamux (adda_in, alua_in, alua_reg, aa_reg_out, bit_mask, daa_out, hl_reg_out,
+                 ii_reg, int_addr, ix_reg, iy_reg, pc_reg, rr_reg, rst_addr, tmp_reg);
+ 
+-  input         block_rewind3;   /* mode prefix precedes repeated ED opcode */
+   input   [7:0] aa_reg_out;    /* a register output                                        */
+   input   [7:0] bit_mask;      /* bit mask for bit operations                              */
+   input   [7:0] daa_out;       /* daa constant                                             */
+@@ -33,7 +32,7 @@
+   wire [23:0] a_common =
+       ({24{alua_reg[`AA_ONE]}} & 24'h000001) |
+       ({24{alua_reg[`AA_M1]}}  & 24'hffffff) |
+-      ({24{alua_reg[`AA_M2]}}  & {22'h003fff, !block_rewind3, block_rewind3}) |
++      ({24{alua_reg[`AA_M2]}}  & 24'h00fffe) |
+       ({24{alua_reg[`AA_IX]}}  & ix_reg) |
+       ({24{alua_reg[`AA_IY]}}  & iy_reg) |
+       ({24{alua_reg[`AA_INT]}} & {8'h00, int_addr}) |
+--- a/fpga/Y80e_ADL/core_src/y80_top.v
++++ b/fpga/Y80e_ADL/core_src/y80_top.v
+@@ -211,7 +211,7 @@
+   /*****************************************************************************************/
+   datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst),
+                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
+-                      .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_addr_bank(mem_addr_out[23:16]), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
++                      .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_fetch_addr(mem_addr_out), .mem_fetch_valid(ftch_tran && mem_tran), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
+                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
+                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
+                       .inst_reg(inst_reg), .intr_reg(intr_reg), .page_reg(page_reg),
