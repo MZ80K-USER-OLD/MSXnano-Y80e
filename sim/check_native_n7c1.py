@@ -59,7 +59,7 @@ wr1=macros['sWR1B'];rd2=macros['sRD2B'];wr2=macros['sWR2B']
 for page,native,long,third in product(range(16),range(2),range(2),range(2)):
     for bits in product(range(2),repeat=len(flags)):
         e=dict(zip(flags,bits))
-        e.update(page_reg=page,native_ctrl=native,data_long=long,stack_third=third,ctrl_irq=False,ctrl_iret=False,mixed_irq=False,mixed_ret=False,mix_push_loop=False,mix_ret_adl=False)
+        e.update(page_reg=page,native_ctrl=native,data_long=long,stack_third=third,ctrl_irq=False,ctrl_iret=False,mixed_irq=False,mixed_ret=False,mix_push_loop=False,mix_ret_adl=False,mixed_call=False,mixed_rst=False,mixed_push=False,imm_long=False)
         # N9: model the same-edge page decode, proven separately.
         e.update(page_is_main=page==main, page_is_ed=page==ed,
                  page_is_dd=page==dd, page_is_fd=page==fd,
@@ -104,7 +104,7 @@ ns=0
 for bank,low,push,p1,p2 in product(range(256),(0,1,0xfffe,0xffff),range(2),range(2),range(2)):
     e=dict(spl_reg=bank<<16|low,spl_low_wrap_inc=low==0xffff,spl_low_wrap_dec=low==0,
            spl_inc_bank=(bank+1)&255,spl_dec_bank=(bank-1)&255,
-           stack_push_addr=push,stack_plus1_addr=p1,stack_plus2_addr=p2)
+           stack_push_addr=push,stack_plus1_addr=p1,stack_plus2_addr=p2,mixed_push=False,mixed_ret=False,stack_use_long=True)
     update(e,c)
     old=((bank-1)&255 if push and low==0 else
          (bank+1)&255 if (p1 and low==0xffff) or (p2 and low>=0xfffe) else bank)

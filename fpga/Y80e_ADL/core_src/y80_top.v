@@ -143,11 +143,12 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire im2_vec_end = ctrl_im2 && state_reg == `sRD2B && !im2_vec_loop;
   wire im2_prepare_pc = ctrl_im2 && state_reg == `sPCA;
   wire im2_commit_pc = ctrl_im2 && state_reg == `sPCO;
+  wire mix_ret_restart = mix_ret_head && !imm_long;
   assign state_nxt = im2_push_start ? `sWR1A :
                      im2_push_end ? `sADR1 :
                      im2_vec_loop ? `sRD2A :
                      im2_vec_end ? `sPCA :
-                     mix_ret_head ? `sRD1A :
+                     mix_ret_head ? (mix_ret_restart ? `sADR2 : `sRD1A) :
                      jp_extra ? `sOF2A :
                      stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :
                                    (state_reg == `sRD2B) ? `sRD2A : `sWR2A) :
@@ -163,13 +164,14 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   assign pc_sel = width_dec ? `PC_LD : (abs_rr_loop || stack_loop || im2_vec_loop) ? `PC_NUL : pc_sel_raw;
   assign tran_sel = (im2_push_start || im2_vec_loop) ? `TRAN_MEM :
                     im2_push_end ? `TRAN_IDL :
-                    im2_vec_end ? `TRAN_RSTVAL :
+                    (im2_vec_end || mix_ret_restart) ? `TRAN_RSTVAL :
                     jp_extra ? `TRAN_IF : (abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw;
   // CALL's original OF2A prepares SP-1 for the first stack write.
   // For the second immediate byte, prepare PC instead; only the
   // repeated OF2A may prepare SP-1 (taken CALL) or PC (not taken).
   assign add_sel = (im2_accept || im2_prepare_pc) ? `ADD_ALU :
-                   (jp_extra || (ctrl_call && !jp_third &&
+                   mix_ret_restart ? `ADD_SP :
+                   (jp_extra || (ctrl_call && imm_long && !jp_third &&
                                  state_reg == `sOF2A)) ? `ADD_PC : add_sel_raw;
   wire   [`TFLG_IDX:0] tflg_ctl;                           /* temp flag control            */
   wire   [`WREG_IDX:0] wr_addr, wr_addr_raw;

@@ -145,7 +145,7 @@ module tb_com;
    end
  endfunction
  always @(posedge clkc) if(resetb && cpu_ce) begin
-   if(dut.DATAPATH.stack_addr24) begin
+   if(dut.DATAPATH.stack_addr24 && dut.DATAPATH.stack_use_long && !dut.mix_ret_restart) begin
      if(dut.DATAPATH.stack_push_addr)
        stack_expected_addr=dut.DATAPATH.spl_reg-24'd1;
      else if(dut.DATAPATH.stack_plus2_addr)
@@ -198,7 +198,7 @@ module tb_com;
        (dut.DATAPATH.alua_reg==`ALUA_M1 || dut.DATAPATH.alua_reg==`ALUA_ONE)) begin
    step_expected_spl=dut.DATAPATH.spl_reg;
    step_expected_sps=dut.DATAPATH.sp_reg;
-   if(data_long)
+   if(dut.DATAPATH.stack_use_long)
      step_expected_spl=step_expected_spl+
          (dut.DATAPATH.alua_reg==`ALUA_M1 ? 24'hffffff : 24'd1);
    else
@@ -223,7 +223,7 @@ module tb_com;
      if(dut.DATAPATH.sp_reg!==ctl_sps || dut.DATAPATH.spl_reg!==ctl_frame_sp)
        $fatal(1,"CALL immediate fetch altered stack");
    end
-   if(dut.DATAPATH.ctrl_push && dut.state_reg==`sWR1A &&
+   if(dut.DATAPATH.ctrl_push && !dut.DATAPATH.mixed_push && dut.state_reg==`sWR1A &&
       !dut.DATAPATH.stack_third) begin
      ctl_push_active=1;
      // WR1A starts after the first decrement, before the upper-byte write.
@@ -245,7 +245,7 @@ module tb_com;
            $fatal(1,"CALL/RST return-byte order mismatch");
      ctl_push_active=0;
    end
-   if(dut.DATAPATH.ctrl_ret && dut.state_reg==`sRD1A) begin
+   if(dut.DATAPATH.ctrl_ret && !dut.DATAPATH.mixed_ret && dut.state_reg==`sRD1A) begin
      ctl_ret_active=1;
      ctl_frame_sp=dut.DATAPATH.spl_reg;
      ctl_sps=dut.DATAPATH.sp_reg;

@@ -1,70 +1,68 @@
-v0.5.0n11c — MADL mixed-mode interrupt entry and RETI.LIL / RETN.LIL
-==================================================================
-基準: v0.5.0n11b3（ユーザーGit Commit済み）
-対象: ADL版CPUのみ。非ADL版、SDRAM、VDP、MBASEマッピング、Gowin
-プロジェクト、SDC/MCP、クロック/CE、ALU演算器は変更しない。
+v0.5.0n11d — Mixed-mode CALL / RET / RST, split SPS/SPL
+=======================================================
+基準: v0.5.0n11c。N11cで実機38本 + 割込み4本 PASS。
+対象はADL版CPUのみ。非ADL版、wrapper、SDRAM、VDP、Gowin設定、
+Include Path、SDC/MCP、クロック/CEを変更しない。
 
 【仕様・実装】
-Zilog eZ80 CPU User Manual UM007715-0415, Table 19/20/21/23/24
+Zilog eZ80 CPU User Manual UM007715-0415
 https://www.zilog.com/docs/UM0077.pdf
-* MADL=1でIM1/IM2/NMIを受理したとき、元のADL状態を保存して
-  ADLへ切り替える。内部的にはINTA完了時に切り替え、最初の
-  スタックアクセスからSPLと24bitアドレスを使う。
-* 降順にPC上位（ADL起点のみ）、中位、下位、モードバイトをpush。
-  最終SPLのメモリ並び（昇順）:
-  Z80起点IM2: [00, PCL, PCH]、ADL起点IM2: [01, PCL, PCH, PCU]
-  Z80起点IM1/NMI: [02, PCL, PCH]、ADL起点IM1/NMI: [03, PCL, PCH, PCU]
-  SPSは変更しない。IM1=000038h、NMI=000066h、IM2=I[15:0]:外部ベクタ
-  から読み込んだ24bit PCへ移行。
-* ADL起点RETI.LIL(5B ED 4D)/RETN.LIL(5B ED 45):
-  SPLからモードバイトを先にpopし、bit0に応じてPCを2/3バイトpop。
-  bit0=0ならMBASE:PC[15:0]へ、1なら24bit PCへ復帰。
-  MADL自体は変更しない。RETNのIEF復帰は既存制御を使用。
-* MADL=0のZ80/ADL割込みと通常のPUSH/POP/CALL/RET/EXを維持。
-  ADLの無修飾RETI/RETNはMADLに関係なく3バイトpop。
-  通常のRETI通知を追加のRD2B反復時のみ抑止し、最終バイトで発行。
-* 既存WR1A/B、WR2A/B、RD1A/B、RD2A/B、PCA/PCOを再利用。
-  新しい状態番号、24bit加算器、スタック専用加算器は追加しない。
-  追加状態保持は5bit（IRQ起点1、push段階2、return読込済1、復帰ADL1）。
-* RETI.LIS/RETN.LIS（Z80起点のSPS/SPL分割復帰）と混在CALL/RET/RST、
-  ADL/MADLにおけるIM0は未実装。次工程で扱う。
+CALLは幅prefixの第2指定がターゲットのアドレス幅。RSTは第1指定。
+実装対象の正規のモード/命令prefix組合せ：
+                 CALL       RST       RET
+ Z80 -> Z80      40         40        49
+ Z80 -> ADL      52         49        5B
+ ADL -> Z80      49         52        49
+ ADL -> ADL      5B         5B        5B
+ RET prefixは呼び出された側のモードに対応する。
+ CALL / RSTは実行前のADLをモードバイトのbit0に保存。
+ short target: SPSにPCH/PCL、SPLにPCU(ADL起点のみ)と02/03。
+ long target: SPLにPCU(ADL起点のみ)/PCH/PCL/02または03。
+ 以上は降順のpush順。SPSは16bit wrap/MBASE、SPLは24bit wrap。
+ 最終マーカー書込完了でADL切替。短いターゲットはMBASE、
+ 長いRSTはbank 00。長いCALLは即値上位バイトを使用。
+ RET.LIS/RETI.LIS/RETN.LIS: SPLのマーカーと必要なPCUを読み、
+ SPSに切り替えてPCL/PCHをpop。RET.LIL/RETI.LIL/RETN.LILは
+ SPLから全てをpop。復帰先のADLはマーカーbit0で決定。
+ 条件付きCALL/RETは既存条件判定を維持し、不成立時は
+ スタック更新・ADL切替なし。非修飾命令とN11c割込みを維持。
+ 既存のスタック加減算/境界検出/上位byte保存とWR/RDシーケンスを
+ 再利用。追加24bit加算器、追加状態番号なし。新增保持はsplit RET
+ のPCU読込済1bit。N11cのpush phase 2bitを共用。
+ split RETのheader後だけ、SPS/SPLが確定してからADR2で次読出。
+ そのためマーカー/PCUごとに1内部CEの追加（通常命令は対象外）。
+ MBASE比較による既存アドレスデコーダは変更不要。
 
-【適用手順】
-1. N11b3コミット済みを確認。BASE_SHA256SUMSは基準RTLの照合用。
+【適用】
+1. N11cをCommit。BASE_SHA256SUMSの2ファイルで基準確認可能。
 2. fpga/Y80e_ADL/core_src/datapath.v と y80_top.v を上書き。
    changes.diffは同じ変更の参照用。上書きとdiff適用を併用しない。
-   sim/とtests/は任意の検証資料、Gowin登録は不要。
-3. Gowinは従来と同じPlace Option=0でビルド。既存Include Path・
-   SDC/MCPを維持。Timing Reportで54MHz CPUのsetup/holdと資源量を比較。
-4. SDカードには先行配布済みのADL28R/V/S.COM、RUN11C.BATを使用。
-   tests/の同名ファイルは既配布版と完全同一（再配布用）。
-   未配置の場合のみコピー。新規COM/BATはない。
+   sim/とtests/のGowin登録は不要。
+3. Gowin Place Option=0でビルド。警告、CPU54MHzのsetup/hold、
+   CPU Fmax、Logic/CLS/BSRAMを確認。
+4. SDカードの先行配布済みRUN11D.BATとADL28C.COMを使用。
+   今回の同梱ファイルは先行版と同一で、未配置時のみコピー。
+   RUN11DはRUN11Cの38本 + ADL28C = 39本。ADL28Cの単独実行不要。
+5. RUN11Dの39本がPASS/DOS復帰。ADL28V/28S/27V/27Bはバッチ外
+   なので各単独でPASS/DOS復帰を確認。
+6. SofaRun/Space Manbow起動とプレイ、Timing Reportを取得。
+   Z80BENCHは性能測定工程まで不要。
 
-【実機検証】
-- ADL28Rの4ケースはRUN11C.BATに含まれるため個別の二重実行不要。
-- RUN11C.BAT: RUN11Bの37本 + ADL28R = 38本。全PASS・DOS復帰。
-- ADL28V、ADL28S: MADL=1 IM2のADL起点/Z80起点の各実割込み。
-  それぞれ単独実行してPASSとDOSプロンプト復帰を確認。
-- ADL27V、ADL27B: MADL=0 IM2割込み・ブロック反復の退行確認。
-  RUN11Cに含まれないため別々に実行。
-- SofaRun・Space Manbowの起動/プレイ、Timing Report取得。
-  Z80BENCHは今回は不要。
-- FAIL・フリーズ・DOS復帰失敗なら停止し、表示内容を記録して再起動。
-  IM1/NMIの混在割込みは今回RTLに含むが、現時点の実機COMはIM2のみ。
-  次の総合割込み監査でIM1/NMIを含めて検証する。
+【ローカル検証範囲】
+sim/VALIDATION_N11D.txt参照。実RTLの制御表、抽出式、3,888個の
+混在フレーム独立モデルとN11cまでの静的回帰はPASS。
+新規CPU単体tb_mixed_control.vは24ケース（CALL/RST/条件付き/
+不成立/合成した割込み復帰フレーム、MBASE非ゼロ、境界跨ぎ）。
+run_native_n11d.shは既存リポジトリsim/とtests/に展開して利用。
+Icarus等がないためRTLコンパイル・RTLシミュレーション・Gowin・
+実機は未実施。ADL28C実機COMの直接検証範囲は4種類のCALL/RET
+ と両SPの復元、SPLフレーム。RST・条件付き・split RETI/RETNは
+ CPU単体テスト（未実行）の対象で、実機検証済みとは扱わない。
+非正規prefix組合せ、全IM0、例外的なWAIT/DMA/IRQ介入と命令網羅
+ は後続工程で監査。N11cに戻せるよう必ず基準Commitを確保。
 
-【ローカル検査】
-sim/VALIDATION_N11C.txtに結果。静的RTL制御表照合、式の二値モデル、
-786,432個のフレーム独立モデル、既存parallel_case監査。
-N7b1/N7c1用の既存静的チェッカーは混在制御無効入力を加えただけ。
-新しいtb_madl_irq.vはIM1/IM2/NMI×Z80/ADL起点の6ケース用。
-Icarus Verilog等が未インストールのためRTLコンパイルとシミュレーション、
-Gowin合成、タイミング、実機検証は未実施。モデルPASSは実機PASSではない。
-run_native_n11c.shは既存リポジトリのsim/とtests/に展開して用いる。
-
-【今後の工程】
-N11c: 今回のGowin・実機・タイミング確認とCommit。
-N11d: 混在CALL/RET/RSTとRETI.LIS/RETN.LIS、SPS/SPL切替。
-N11e: IM0対応、NMI/IM1/IM2全モードと境界・割込み復帰監査。
-N12: 全命令対応範囲、互換性・性能・回路面積・Fmax・制約の総合評価。
-正式版: 対応命令・仕様・未検証事項を整理。
+【残工程】
+N11d: 今回のGowin・実機・Timing評価とCommit。
+N11e: IM0対応範囲確定、MADL/NMI/IM1/IM2/IM0の総合監査。
+N12: 命令セット網羅、Z80互換、性能比較、面積・Fmax、制約。
+正式版: 仕様・未検証事項・リリース整理。

@@ -1,253 +1,271 @@
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -6,7 +6,7 @@
- /** data path module                                                  Rev 0.0  05/13/2012 **/
- /**                                                                                       **/
- /*******************************************************************************************/
--module datapath (ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
-+module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
-                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
-                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
-                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
-@@ -78,6 +78,7 @@
-   output reg jp_third;
-   output abs_rr_loop, abs_rr_opcode, stack_loop;
-   output ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode;
-+  output mix_ret_head;
-   reg abs_rr_third;
-   reg [7:0] jp_upper;
-   output reg [7:0] mbase;
-@@ -88,7 +89,9 @@
-       adl_mode <= 1'b0;
-       mbase <= 8'h00;
+@@ -91,6 +91,7 @@
      end else if (cpu_ce) begin
--      if (jp_commit && prefix_valid) adl_mode <= data_long;
-+      if (mix_irq_accept) adl_mode <= 1'b1;
-+      else if (mix_ret_commit) adl_mode <= mix_ret_adl;
-+      else if (jp_commit && prefix_valid) adl_mode <= data_long;
+       if (mix_irq_accept) adl_mode <= 1'b1;
+       else if (mix_ret_commit) adl_mode <= mix_ret_adl;
++      else if (mix_call_commit) adl_mode <= mix_dest_long;
+       else if (jp_commit && prefix_valid) adl_mode <= data_long;
        if (mb_write) mbase <= aa_reg_out;
      end
-   end
-@@ -296,17 +299,41 @@
-   reg op_width;
- 
-   // Native ADL control transfers share the existing long stack cycle.
--  // N11a: native IM1/NMI and unprefixed RETI/RETN (MADL=0) use it too.
--  // N11b: external native IM2 (MADL=0) also pushes a 3-byte PC.
--  // MADL=1 still requires the subsequent mixed-frame implementation.
-+  // N11c: MADL interrupt entry uses the native stack and vector paths.
-+  // IM0 remains outside this implementation.
+@@ -264,7 +265,7 @@
+   // v050e9: separate Z80 SPS and ADL SPL. Only the selected pointer
+   // is written. Short operations do not modify SPL.
+   reg [23:0] spl_reg;
+-  wire [15:0] sp_active = data_long ? spl_reg[15:0] : sp_reg;
++  wire [15:0] sp_active = stack_use_long ? spl_reg[15:0] : sp_reg;
+   wire [7:0] spl_inc_bank = spl_reg[23:16] + 8'd1;
+   wire [7:0] spl_dec_bank = spl_reg[23:16] - 8'd1;
+   wire spl_low_wrap_inc = &spl_reg[15:0];
+@@ -302,8 +303,15 @@
+   // N11c: MADL interrupt entry uses the native stack and vector paths.
+   // IM0 remains outside this implementation.
    wire native_ctrl = adl_mode && !prefix_valid;
-   wire ctrl_call = native_ctrl && page_is_main && op_call;
-   wire ctrl_rst = native_ctrl && page_is_main && op_rst;
+-  wire ctrl_call = native_ctrl && page_is_main && op_call;
+-  wire ctrl_rst = native_ctrl && page_is_main && op_rst;
++  // CALL suffix encodes caller width in bit 3 and target width in bit 4.
++  // RST uses the normal first (operand) suffix for target width.
++  wire mixed_call = prefix_valid && page_is_main && op_call;
++  wire mixed_rst = prefix_valid && page_is_main && op_rst;
++  wire mixed_push = mixed_call || mixed_rst;
++  wire mix_dest_long = mixed_call ? imm_long : data_long;
++  wire ctrl_call = (native_ctrl && page_is_main && op_call) || mixed_call;
++  wire ctrl_rst = (native_ctrl && page_is_main && op_rst) || mixed_rst;
++  wire mix_call_commit = mixed_push && state_reg == `sWR2B && ld_ctrl && !wait_st;
    // INTR page is set by the accepted INTA, independently of opcode.
--  // All supported ADL interrupts have no mode byte in MADL=0.
--  wire ctrl_im2 = adl_mode && !madl_mode && page_is_intr && vector_int;
--  wire ctrl_irq = adl_mode && !madl_mode && page_is_intr &&
-+  // For MADL=1, ADL is set on that same edge; no need to add MADL
-+  // to the stack/vector path selection.
-+  wire ctrl_im2 = adl_mode && page_is_intr && vector_int;
-+  wire ctrl_irq = adl_mode && page_is_intr &&
-                   (vector_int || nmi_reg || imd1_reg);
-+  // Capture the interrupted mode BEFORE entering ADL, at INTA.
-+  // SPL and 24-bit bus are then active from the first stack access,
-+  // including when the interrupted code was running in Z80 mode.
-+  wire mix_irq_accept = madl_mode && state_reg == `sINTA && ld_ctrl &&
-+                         (vector_int || nmi_reg || imd1_reg);
-+  wire mixed_irq = madl_mode && ctrl_irq;
-+  reg mix_irq_origin_adl;
-+  reg [1:0] mix_push_phase;
-+  // Phase 0/1/2 writes PCU/PCH/PCL. Short origin begins at phase 1.
-+  // The original WR2A/B sequence then writes the mode byte and
-+  // launches either the fixed vector or the IM2 vector read.
-+  wire mix_push_loop = mixed_irq && state_reg == `sWR1B &&
-+                       mix_push_phase != 2'd2;
-+  always @(posedge clkc or negedge resetb) begin
-+    if (!resetb) begin
-+      mix_irq_origin_adl <= 1'b0;
-+      mix_push_phase <= 2'd0;
-+    end else if (cpu_ce && ld_ctrl) begin
-+      if (mix_irq_accept) begin
-+        mix_irq_origin_adl <= adl_mode;
-+        mix_push_phase <= adl_mode ? 2'd0 : 2'd1;
-+      end else if (mix_push_loop) mix_push_phase <= mix_push_phase + 2'd1;
-+    end
-+  end
+   // For MADL=1, ADL is set on that same edge; no need to add MADL
+   // to the stack/vector path selection.
+@@ -318,11 +326,23 @@
+   wire mixed_irq = madl_mode && ctrl_irq;
+   reg mix_irq_origin_adl;
+   reg [1:0] mix_push_phase;
+-  // Phase 0/1/2 writes PCU/PCH/PCL. Short origin begins at phase 1.
+-  // The original WR2A/B sequence then writes the mode byte and
+-  // launches either the fixed vector or the IM2 vector read.
+-  wire mix_push_loop = mixed_irq && state_reg == `sWR1B &&
+-                       mix_push_phase != 2'd2;
++  // Phase 0/1/2 writes PCU/PCH/PCL on a long destination stack.
++  // A short destination writes PCH/PCL on SPS, then (ADL origin
++  // only) PCU on SPL in phase 3. The final WR2 cycle writes the
++  // marker on SPL in every case. Reuse the IRQ phase counter.
++  wire mix_frame_push = mixed_irq || mixed_push;
++  wire mix_push_start = (mixed_call && state_reg == `sOF2B &&
++                         (!imm_long || jp_third) && addsel_reg[`AD_ALU]) ||
++                        (mixed_rst && state_reg == `sADR2);
++  wire mix_push_loop = mix_frame_push && state_reg == `sWR1B &&
++                       (mix_push_phase < 2'd2 ||
++                        (mixed_push && !mix_dest_long && adl_mode &&
++                         mix_push_phase == 2'd2));
++  // The first SP-1 comes from the target stack. WR1A/B computes
++  // the *next* write address and commits that pointer, not the
++  // pointer belonging to the data byte currently being written.
++  wire mix_push_long = mix_dest_long ||
++      (state_reg == `sWR1A || state_reg == `sWR1B) && mix_push_phase >= 2'd2;
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+       mix_irq_origin_adl <= 1'b0;
+@@ -331,7 +351,9 @@
+       if (mix_irq_accept) begin
+         mix_irq_origin_adl <= adl_mode;
+         mix_push_phase <= adl_mode ? 2'd0 : 2'd1;
+-      end else if (mix_push_loop) mix_push_phase <= mix_push_phase + 2'd1;
++      end else if (mix_push_start)
++        mix_push_phase <= (adl_mode && mix_dest_long) ? 2'd0 : 2'd1;
++      else if (mix_push_loop) mix_push_phase <= mix_push_phase + 2'd1;
+     end
+   end
    // Use the existing RD2A/B cycle twice. On the second RD2B the
-   // third byte is captured in the shared RET/EX upper-byte register.
-   reg im2_vec_third;
-@@ -325,7 +352,28 @@
+@@ -352,29 +374,42 @@
    wire i16_read = page_is_ed && inst_reg == 8'hd7;
    wire i16_hlu_clear = i16_read && data_long &&
                         state_reg == `sIF1B && ld_regf;
--  wire ctrl_iret = native_ctrl && !madl_mode && page_is_ed && op_iret;
-+  // RETI.LIL / RETN.LIL in ADL: first pop the mode byte from SPL,
-+  // then two or three PC bytes from SPL. Bit 0 is ADL in both
-+  // IM2's 00/01 and IM1/NMI's 02/03 frames.
-+  // RETI.LIS / RETN.LIS (split SPS/SPL) are deferred to N11d.
-+  wire mixed_ret = adl_mode && prefix_valid && data_long && imm_long &&
-+                   page_is_ed && op_iret;
-+  reg mix_ret_seen, mix_ret_adl;
-+  assign mix_ret_head = mixed_ret && !mix_ret_seen && state_reg == `sRD1B;
-+  wire mix_ret_commit = mixed_ret && state_reg == `sPCA && ld_ctrl && !wait_st;
-+  always @(posedge clkc or negedge resetb) begin
-+    if (!resetb) begin
-+      mix_ret_seen <= 1'b0;
-+      mix_ret_adl <= 1'b0;
-+    end else if (cpu_ce && ld_ctrl) begin
-+      if (mixed_ret && state_reg == `sDEC2) mix_ret_seen <= 1'b0;
-+      else if (mix_ret_head) begin
-+        mix_ret_seen <= 1'b1;
-+        mix_ret_adl <= data_in[0];
-+      end
-+    end
-+  end
-+  wire ctrl_iret = (native_ctrl && page_is_ed && op_iret) || mixed_ret;
-   wire ctrl_ret = (native_ctrl && page_is_main && op_ret) || ctrl_iret;
+-  // RETI.LIL / RETN.LIL in ADL: first pop the mode byte from SPL,
+-  // then two or three PC bytes from SPL. Bit 0 is ADL in both
+-  // IM2's 00/01 and IM1/NMI's 02/03 frames.
+-  // RETI.LIS / RETN.LIS (split SPS/SPL) are deferred to N11d.
+-  wire mixed_ret = adl_mode && prefix_valid && data_long && imm_long &&
+-                   page_is_ed && op_iret;
+-  reg mix_ret_seen, mix_ret_adl;
+-  assign mix_ret_head = mixed_ret && !mix_ret_seen && state_reg == `sRD1B;
++  // RET.LIS/LIL and RETI/RETN.LIS/LIL pop the mode byte from SPL.
++  // LIS pops optional PCU on SPL, then PCL/PCH on SPS. LIL pops
++  // all bytes on SPL. A short-return header uses ADR2 to launch
++  // the next read only AFTER the pointer selection has settled.
++  wire mixed_ret = prefix_valid && data_long &&
++                   ((page_is_main && op_ret) || (page_is_ed && op_iret));
++  reg mix_ret_seen, mix_ret_adl, mix_ret_upper_seen;
++  wire mix_ret_marker = mixed_ret && !mix_ret_seen && state_reg == `sRD1B;
++  wire mix_ret_upper = mixed_ret && !imm_long && mix_ret_seen &&
++                       mix_ret_adl && !mix_ret_upper_seen && state_reg == `sRD1B;
++  assign mix_ret_head = mix_ret_marker || mix_ret_upper;
+   wire mix_ret_commit = mixed_ret && state_reg == `sPCA && ld_ctrl && !wait_st;
++  wire mix_ret_long = imm_long || !mix_ret_seen ||
++                      (mix_ret_adl && !mix_ret_upper_seen);
++  wire stack_use_long = mixed_push ? mix_push_long :
++                        mixed_ret ? mix_ret_long : data_long;
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+       mix_ret_seen <= 1'b0;
+       mix_ret_adl <= 1'b0;
++      mix_ret_upper_seen <= 1'b0;
+     end else if (cpu_ce && ld_ctrl) begin
+-      if (mixed_ret && state_reg == `sDEC2) mix_ret_seen <= 1'b0;
+-      else if (mix_ret_head) begin
++      // Clear at the real instruction decode, not on ADR2 re-entry.
++      if (prefix_valid && (state_reg == `sDEC1 || state_reg == `sDEC2)) begin
++        mix_ret_seen <= 1'b0;
++        mix_ret_upper_seen <= 1'b0;
++      end else if (mix_ret_marker) begin
+         mix_ret_seen <= 1'b1;
+         mix_ret_adl <= data_in[0];
+-      end
++      end else if (mix_ret_upper)
++        mix_ret_upper_seen <= 1'b1;
+     end
+   end
+-  wire ctrl_iret = (native_ctrl && page_is_ed && op_iret) || mixed_ret;
+-  wire ctrl_ret = (native_ctrl && page_is_main && op_ret) || ctrl_iret;
++  wire ctrl_iret = (native_ctrl && page_is_ed && op_iret) ||
++                   (mixed_ret && page_is_ed);
++  wire ctrl_ret = (native_ctrl && page_is_main && op_ret) || ctrl_iret || mixed_ret;
    wire ctrl_push = ctrl_call || ctrl_rst;
    // A single extra-cycle flag is shared by long PUSH, POP, EX (SP),
-@@ -370,21 +418,21 @@
-   wire stack_index_extra = (op_push_index && stack_wr1b) ||
-                            (op_pop_index && stack_rd2b);
+   // native CALL, RET and RST.
+@@ -395,10 +430,10 @@
+   wire stack_main_push_op = op_push_main ||
+                            (native_ctrl && (op_call || op_rst));
+   wire stack_main_pop_op = op_pop_main || (native_ctrl && op_ret);
+-  wire stack_push = ctrl_irq || pea24 || (data_long &&
++  wire stack_push = ctrl_irq || mixed_push || pea24 || (data_long &&
+                     ((stack_main_page && stack_main_push_op) ||
+                      (stack_index_page && op_push_index)));
+-  wire stack_pop = ctrl_iret || (data_long &&
++  wire stack_pop = ctrl_iret || mixed_ret || (data_long &&
+                    ((stack_main_page && stack_main_pop_op) ||
+                     (stack_index_page && op_pop_index)));
+   wire stack_ex = data_long && stack_page && op_ex_sp;
+@@ -420,7 +455,7 @@
    wire stack_ex_extra = op_ex_sp && (stack_rd2b || stack_wr2b);
--  assign stack_loop = !stack_third &&
--                      ((ctrl_irq && stack_wr1b) ||
--                       (ctrl_iret && stack_rd2b) ||
-+  assign stack_loop = mix_push_loop || (!stack_third &&
-+                      ((ctrl_irq && !mixed_irq && stack_wr1b) ||
-+                       (ctrl_iret && (!mixed_ret || mix_ret_adl) && stack_rd2b) ||
+   assign stack_loop = mix_push_loop || (!stack_third &&
+                       ((ctrl_irq && !mixed_irq && stack_wr1b) ||
+-                       (ctrl_iret && (!mixed_ret || mix_ret_adl) && stack_rd2b) ||
++                       ((ctrl_iret && !mixed_ret || mixed_ret && imm_long && mix_ret_adl) && stack_rd2b) ||
                         (pea24 && stack_wr1b) ||
                         (data_long &&
                          ((stack_main_page && stack_main_extra) ||
-                          (stack_index_page && stack_index_extra) ||
--                         (stack_page && stack_ex_extra))));
-+                         (stack_page && stack_ex_extra)))));
-   wire stack_read_upper = stack_third && state_reg == `sRD2B;
-   always @(posedge clkc or negedge resetb) begin
-     if (!resetb) begin
+@@ -432,12 +467,12 @@
        stack_third <= 1'b0;
        stack_ex_upper <= 8'h00;
      end else if (cpu_ce && ld_ctrl) begin
--      if (stack_loop) stack_third <= 1'b1;
-+      if (stack_loop && !mixed_irq) stack_third <= 1'b1;
+-      if (stack_loop && !mixed_irq) stack_third <= 1'b1;
++      if (stack_loop && !mix_frame_push) stack_third <= 1'b1;
        else if (stack_third && (state_reg == `sWR1B ||
                                 state_reg == `sRD2B ||
                                 state_reg == `sWR2B))
-@@ -809,7 +857,8 @@
-   wire [7:0] pc_bank_write =
-       ({8{pc_bank_take[4]}} & block_pc_bank) |
-       ({8{pc_bank_take[3]}} & ctrl_target_bank) |
--      ({8{pc_bank_take[2]}} & stack_ex_upper) |
-+      ({8{pc_bank_take[2] && !(mixed_ret && !mix_ret_adl)}} & stack_ex_upper) |
-+      ({8{pc_bank_take[2] && mixed_ret && !mix_ret_adl}} & mbase) |
-       ({8{pc_bank_take[1]}} & ctrl_indirect_bank) |
-       ({8{pc_bank_take[0]}} & pc_rel_bank) |
-       ({8{pc_bank_default && adl_mode && pc_bank_step}} & pc_inc_bank) |
-@@ -1062,17 +1111,27 @@
+         stack_third <= 1'b0;
+-      if (((stack_ex || ctrl_ret) && stack_read_upper) || im2_vec_upper)
++      if (((stack_ex || ctrl_ret) && stack_read_upper) || im2_vec_upper || mix_ret_upper)
+         stack_ex_upper <= data_in;
+     end
+   end
+@@ -835,7 +870,8 @@
+       ({16{block_pc_rewind}} & restart_pc[15:0]);
+   wire ctrl_target = ((ctrl_push || (ctrl_irq && !ctrl_im2)) &&
+                       state_reg == `sWR2B) || (ctrl_im2 && state_reg == `sPCO);
+-  wire [7:0] ctrl_target_bank = ctrl_im2 ? stack_ex_upper :
++  wire [7:0] ctrl_target_bank = (mixed_push && !mix_dest_long) ? mbase :
++                                    ctrl_im2 ? stack_ex_upper :
+                                     (ctrl_rst || ctrl_irq) ? 8'h00 : jp_upper;
+   wire [7:0] ctrl_indirect_bank = rr_step_upper;
+   // N7b1: decode priority once, then gate each PC bank in parallel.
+@@ -1050,7 +1086,7 @@
+         rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && !dmar_reg && !wait_st};
+ `endif
+       if (ld_sp) begin
+-        if (data_long) begin
++        if (stack_use_long) begin
+           spl_reg[15:0] <= data_bus;
+           // v050e9a: the SP step is always +/-1. Reuse the existing
+           // stack address boundary detectors and precomputed bank values.
+@@ -1111,16 +1147,16 @@
    // Third-byte PEA, CALL/RST and register transfers precede the legacy
    // upper/lower word choice. Preserve overlapping requests exactly.
    wire dout_req_pea = pea24 && !stack_third && state_reg == `sWR1A;
--  wire dout_req_pc = (ctrl_push || ctrl_irq) && !stack_third && state_reg == `sWR1A;
-+  wire dout_req_pc = (ctrl_push || (ctrl_irq && !mixed_irq)) &&
-+                     !stack_third && state_reg == `sWR1A;
-+  wire dout_mix_payload = mixed_irq && state_reg == `sWR1A;
-+  wire dout_mix_pcu = dout_mix_payload && mix_push_phase == 2'd0;
-+  wire dout_mix_pch = dout_mix_payload && mix_push_phase == 2'd1;
-+  wire dout_mix_pcl = dout_mix_payload && mix_push_phase == 2'd2;
-+  wire dout_mix_mode = mixed_irq && state_reg == `sWR2A;
-+  wire dout_req_mix = dout_mix_payload || dout_mix_mode;
+-  wire dout_req_pc = (ctrl_push || (ctrl_irq && !mixed_irq)) &&
++  wire dout_req_pc = (ctrl_push || ctrl_irq) && !mix_frame_push &&
+                      !stack_third && state_reg == `sWR1A;
+-  wire dout_mix_payload = mixed_irq && state_reg == `sWR1A;
+-  wire dout_mix_pcu = dout_mix_payload && mix_push_phase == 2'd0;
++  wire dout_mix_payload = mix_frame_push && state_reg == `sWR1A;
++  wire dout_mix_pcu = dout_mix_payload && (mix_push_phase == 2'd0 || mix_push_phase == 2'd3);
+   wire dout_mix_pch = dout_mix_payload && mix_push_phase == 2'd1;
+   wire dout_mix_pcl = dout_mix_payload && mix_push_phase == 2'd2;
+-  wire dout_mix_mode = mixed_irq && state_reg == `sWR2A;
++  wire dout_mix_mode = mix_frame_push && state_reg == `sWR2A;
+   wire dout_req_mix = dout_mix_payload || dout_mix_mode;
    wire dout_req_rr = (abs_rr_third && state_reg == `sWR2A) ||
--                     (stack_push && !stack_third && state_reg == `sWR1A) ||
-+                     (stack_push && !mixed_irq && !stack_third && state_reg == `sWR1A) ||
+-                     (stack_push && !mixed_irq && !stack_third && state_reg == `sWR1A) ||
++                     (stack_push && !mix_frame_push && !stack_third && state_reg == `sWR1A) ||
                       (stack_ex && stack_third && state_reg == `sWR2A);
    wire dout_take_pea = dout_req_pea;
    wire dout_take_pc = !dout_req_pea && dout_req_pc;
-   wire dout_take_rr = !dout_req_pea && !dout_req_pc && dout_req_rr;
--  wire dout_take_word = !(dout_req_pea || dout_req_pc || dout_req_rr);
-+  wire dout_take_word = !(dout_req_pea || dout_req_pc || dout_req_rr || dout_req_mix);
-   wire [7:0] dout_mem_data =
-       ({8{dout_take_pea}} & addr_bank_result) |
--      ({8{dout_take_pc}} & pc_reg[23:16]) |
-+      ({8{dout_take_pc || dout_mix_pcu}} & pc_reg[23:16]) |
-+      ({8{dout_mix_pch}} & pc_reg[15:8]) |
-+      ({8{dout_mix_pcl}} & pc_reg[7:0]) |
-+      ({8{dout_mix_mode}} & {6'b000000, !vector_int, mix_irq_origin_adl}) |
+@@ -1131,7 +1167,8 @@
+       ({8{dout_take_pc || dout_mix_pcu}} & pc_reg[23:16]) |
+       ({8{dout_mix_pch}} & pc_reg[15:8]) |
+       ({8{dout_mix_pcl}} & pc_reg[7:0]) |
+-      ({8{dout_mix_mode}} & {6'b000000, !vector_int, mix_irq_origin_adl}) |
++      ({8{dout_mix_mode}} & {6'b000000, !mixed_irq || !vector_int,
++                             mixed_irq ? mix_irq_origin_adl : adl_mode}) |
        ({8{dout_take_rr}} & abs_rr_store_upper) |
        ({8{dout_take_word && do_ctl[0]}} & data_bus[15:8]) |
        ({8{dout_take_word && !do_ctl[0]}} & data_bus[7:0]);
-@@ -1085,7 +1144,7 @@
-       dout_mem_reg <= 8'h00;
-       end
-     else if (cpu_ce) begin
--      if (di_ctl[0])   din0_reg     <= data_in;
-+      if (di_ctl[0] && !mix_ret_head) din0_reg <= data_in;
-       if (di_ctl[1] && !(jp_third && state_reg == `sOF2B) &&
-           !(abs_rr_third && state_reg == `sRD2B) &&
-           !stack_read_upper && !im2_vec_upper) din1_reg <= data_in;
+@@ -1619,7 +1656,7 @@
+   wire stack_push_addr = stack_push &&
+                          (state_reg == `sADR2 || state_reg == `sWR1B ||
+                           (ctrl_irq && state_reg == `sINTB) ||
+-                          (ctrl_call && jp_third && state_reg == `sOF2B &&
++                          (ctrl_call && (!imm_long || jp_third) && state_reg == `sOF2B &&
+                            addsel_reg[`AD_ALU]));
+   wire stack_pop_base = stack_pop && state_reg == `sADR2;
+   wire stack_ex_base = stack_ex &&
+@@ -1648,6 +1685,7 @@
+   wire stack_addr24 = stack_push_addr || stack_pop_base || stack_ex_base ||
+                       stack_plus1_addr || stack_plus2_addr;
+   wire [7:0] stack_addr_bank =
++      ((mixed_push || mixed_ret) && !stack_use_long) ? mbase :
+       (stack_push_addr && spl_low_wrap_dec) ? spl_dec_bank :
+       ((stack_plus1_addr && spl_low_wrap_inc) ||
+        (stack_plus2_addr && (&spl_reg[15:1]))) ? spl_inc_bank :
 --- a/fpga/Y80e_ADL/core_src/y80_top.v
 +++ b/fpga/Y80e_ADL/core_src/y80_top.v
-@@ -80,7 +80,7 @@
-   wire          rd_brst;                                   /* burst read                   */
-   wire          rd_frst;                                   /* first clock of read          */
-   wire          rd_nxt;                                    /* read trans next              */
--  wire          reti_nxt, reti_tran;                       /* reti transaction             */
-+  wire          reti_nxt, reti_nxt_raw, reti_tran;                       /* reti transaction             */
-   wire          rreg_en;                                   /* update refresh register      */
-   wire          sflg_en;                                   /* sign flag control            */
-   wire          sign_bit;                                  /* sign flag                    */
-@@ -118,7 +118,7 @@
-   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
-   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
-   wire jp_third, prefix_pending;
--  wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop;
-+  wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop, mix_ret_head;
-   wire rd_nxt_raw;
-   assign rd_nxt = ((abs_rr_loop || stack_loop || im2_vec_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
-   // Shared, already predecoded instruction classes from DATAPATH.
-@@ -137,7 +137,7 @@
-   // N11b native IM2: push PC first (as with IM1), then read the
-   // vector. After the middle byte repeat RD2A/B, then run PCA/PCO
-   // to assemble and fetch the full ISR PC. No new state encoding.
--  wire im2_accept = adl_mode && !madl_mode && vector_int && state_reg == `sINTA;
-+  wire im2_accept = (adl_mode || madl_mode) && vector_int && state_reg == `sINTA;
-   wire im2_push_start = ctrl_im2 && state_reg == `sINTB;
-   wire im2_push_end = ctrl_im2 && state_reg == `sWR2B;
+@@ -143,11 +143,12 @@
    wire im2_vec_end = ctrl_im2 && state_reg == `sRD2B && !im2_vec_loop;
-@@ -147,6 +147,7 @@
+   wire im2_prepare_pc = ctrl_im2 && state_reg == `sPCA;
+   wire im2_commit_pc = ctrl_im2 && state_reg == `sPCO;
++  wire mix_ret_restart = mix_ret_head && !imm_long;
+   assign state_nxt = im2_push_start ? `sWR1A :
                       im2_push_end ? `sADR1 :
                       im2_vec_loop ? `sRD2A :
                       im2_vec_end ? `sPCA :
-+                     mix_ret_head ? `sRD1A :
+-                     mix_ret_head ? `sRD1A :
++                     mix_ret_head ? (mix_ret_restart ? `sADR2 : `sRD1A) :
                       jp_extra ? `sOF2A :
                       stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :
                                     (state_reg == `sRD2B) ? `sRD2A : `sWR2A) :
-@@ -155,9 +156,10 @@
-   // Do not resample pending IRQ/NMI during native vector reads.
-   // A new NMI is still held by the existing input latch.
-   assign pc_sel_raw = im2_commit_pc ? `PC_LD :
--                      (im2_push_end || (ctrl_im2 &&
-+                      (mix_ret_head || im2_push_end || (ctrl_im2 &&
-                        (state_reg == `sRD1B || state_reg == `sRD2B))) ?
-                       `PC_NUL : pc_sel_ctl;
-+  assign reti_nxt = reti_nxt_raw && !stack_loop;
+@@ -163,13 +164,14 @@
    assign pc_sel = width_dec ? `PC_LD : (abs_rr_loop || stack_loop || im2_vec_loop) ? `PC_NUL : pc_sel_raw;
    assign tran_sel = (im2_push_start || im2_vec_loop) ? `TRAN_MEM :
                      im2_push_end ? `TRAN_IDL :
-@@ -226,7 +228,7 @@
-                       .ld_inta(ld_inta), .ld_page(ld_page), .ld_wait(ld_wait),
-                       .nflg_ctl(nflg_ctl), .output_inh(output_inh), .page_sel(page_sel),
-                       .pc_sel(pc_sel_ctl), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
--                      .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt), .rreg_en(rreg_en), .sflg_en(sflg_en),
-+                      .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt_raw), .rreg_en(rreg_en), .sflg_en(sflg_en),
-                       .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
-                       .wr_addr(wr_addr_raw), .wr_frst(wr_frst), .zflg_en(zflg_en),
-                       .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
-@@ -240,7 +242,7 @@
-   /* data path module                                                                      */
-   /*                                                                                       */
-   /*****************************************************************************************/
--  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
-+  datapath DATAPATH ( .mix_ret_head(mix_ret_head), .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
-                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
-                       .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_fetch_addr(mem_addr_out), .mem_fetch_valid(ftch_tran && mem_tran), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
-                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
+-                    im2_vec_end ? `TRAN_RSTVAL :
++                    (im2_vec_end || mix_ret_restart) ? `TRAN_RSTVAL :
+                     jp_extra ? `TRAN_IF : (abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw;
+   // CALL's original OF2A prepares SP-1 for the first stack write.
+   // For the second immediate byte, prepare PC instead; only the
+   // repeated OF2A may prepare SP-1 (taken CALL) or PC (not taken).
+   assign add_sel = (im2_accept || im2_prepare_pc) ? `ADD_ALU :
+-                   (jp_extra || (ctrl_call && !jp_third &&
++                   mix_ret_restart ? `ADD_SP :
++                   (jp_extra || (ctrl_call && imm_long && !jp_third &&
+                                  state_reg == `sOF2A)) ? `ADD_PC : add_sel_raw;
+   wire   [`TFLG_IDX:0] tflg_ctl;                           /* temp flag control            */
+   wire   [`WREG_IDX:0] wr_addr, wr_addr_raw;
