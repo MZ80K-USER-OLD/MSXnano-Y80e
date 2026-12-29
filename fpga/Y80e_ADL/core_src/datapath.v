@@ -341,8 +341,9 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
   // The first SP-1 comes from the target stack. WR1A/B computes
   // the *next* write address and commits that pointer, not the
   // pointer belonging to the data byte currently being written.
-  wire mix_push_long = mix_dest_long ||
-      (state_reg == `sWR1A || state_reg == `sWR1B) && mix_push_phase >= 2'd2;
+  // N11d1: phase[1] is live only during WR1A/B. Clear the phase
+  // on the final WR1B advance so the SP mux need not decode state_reg.
+  wire mix_push_long = mix_dest_long || mix_push_phase[1];
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       mix_irq_origin_adl <= 1'b0;
@@ -354,6 +355,8 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
       end else if (mix_push_start)
         mix_push_phase <= (adl_mode && mix_dest_long) ? 2'd0 : 2'd1;
       else if (mix_push_loop) mix_push_phase <= mix_push_phase + 2'd1;
+      else if (mix_frame_push && state_reg == `sWR1B)
+        mix_push_phase <= 2'd0;
     end
   end
   // Use the existing RD2A/B cycle twice. On the second RD2B the
@@ -1453,7 +1456,17 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
 
   alu_shft ALUSHFT ( .shft_c(shft_c), .shft_out(shft_out), .alub_in(alub_in[7:0]),
                      .aluop_reg(aluop_reg[`AOP_IDX:0]), .carry_bit(carry_bit) );
-  wire [15:0] mult_out = alub_in[15:8] * alub_in[7:0];
+  // N11d1: MLT uses only the low word of BC/DE/HL or the
+  // width-selected SP. The registered one-hot B selects already
+  // identify the operand. Do not route the mixed CALL/RET stack
+  // selector or the general B mux/byte replicator through the DSP.
+  wire [15:0] mlt_operand =
+      ({16{alub_reg[`AB_BC]}} & bc_reg_out) |
+      ({16{alub_reg[`AB_DE]}} & de_reg_out) |
+      ({16{alub_reg[`AB_HL]}} & hl_reg_out) |
+      ({16{alub_reg[`AB_SP] && !data_long}} & sp_reg) |
+      ({16{alub_reg[`AB_SP] &&  data_long}} & spl_reg[15:0]);
+  wire [15:0] mult_out = mlt_operand[15:8] * mlt_operand[7:0];
   aluout   ALUOUT  ( .cry_nxt(cry_nxt), .data_bus(data_bus24), .hcar_nxt(hcar_nxt),
                      .one_nxt(one_nxt), .par_nxt(par_nxt), .sign_nxt(sign_nxt),
                      .zero_nxt(zero_nxt), .adder_c(adder_c), .adder_hc(adder_hc),

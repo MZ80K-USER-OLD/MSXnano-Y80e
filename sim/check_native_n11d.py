@@ -87,6 +87,8 @@ def phase_push(origin,dest,sp0,sps0,mbase,pc):
         if not ev('mix_push_loop',e):break
         e['mix_push_phase']=(e['mix_push_phase']+1)&3
     e['state_reg']=m['sWR2A']
+    e['mix_push_phase']=0 # phase cleared at final WR1B advance (N11d1)
+    assert ev('mix_push_long',e)==dest
     assert ev('dout_mix_mode',e) and nxt
     push(nxt,2|origin)
     return sp,sps,mem,order

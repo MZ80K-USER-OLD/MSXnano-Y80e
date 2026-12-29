@@ -1,68 +1,67 @@
-v0.5.0n11d — Mixed-mode CALL / RET / RST, split SPS/SPL
-=======================================================
-基準: v0.5.0n11c。N11cで実機38本 + 割込み4本 PASS。
-対象はADL版CPUのみ。非ADL版、wrapper、SDRAM、VDP、Gowin設定、
-Include Path、SDC/MCP、クロック/CEを変更しない。
+v0.5.0n11d1 — Preserve dual ALU datapath; isolate mixed stack timing from MLT
+==============================================================================
+基準: v0.5.0n11d (RUN11D 39本 + 別途IRQ 4本実機PASS)。
+N11d Place Option=0: CPU Fmax 51.212MHz, setup slack -1.008ns,
+setup違反64。Option=2: 48.379MHz, -2.151ns, 94。
+54MHzのCPU制約を保ち、まずN11dのタイミング改善を優先する。
 
-【仕様・実装】
-Zilog eZ80 CPU User Manual UM007715-0415
-https://www.zilog.com/docs/UM0077.pdf
-CALLは幅prefixの第2指定がターゲットのアドレス幅。RSTは第1指定。
-実装対象の正規のモード/命令prefix組合せ：
-                 CALL       RST       RET
- Z80 -> Z80      40         40        49
- Z80 -> ADL      52         49        5B
- ADL -> Z80      49         52        49
- ADL -> ADL      5B         5B        5B
- RET prefixは呼び出された側のモードに対応する。
- CALL / RSTは実行前のADLをモードバイトのbit0に保存。
- short target: SPSにPCH/PCL、SPLにPCU(ADL起点のみ)と02/03。
- long target: SPLにPCU(ADL起点のみ)/PCH/PCL/02または03。
- 以上は降順のpush順。SPSは16bit wrap/MBASE、SPLは24bit wrap。
- 最終マーカー書込完了でADL切替。短いターゲットはMBASE、
- 長いRSTはbank 00。長いCALLは即値上位バイトを使用。
- RET.LIS/RETI.LIS/RETN.LIS: SPLのマーカーと必要なPCUを読み、
- SPSに切り替えてPCL/PCHをpop。RET.LIL/RETI.LIL/RETN.LILは
- SPLから全てをpop。復帰先のADLはマーカーbit0で決定。
- 条件付きCALL/RETは既存条件判定を維持し、不成立時は
- スタック更新・ADL切替なし。非修飾命令とN11c割込みを維持。
- 既存のスタック加減算/境界検出/上位byte保存とWR/RDシーケンスを
- 再利用。追加24bit加算器、追加状態番号なし。新增保持はsplit RET
- のPCU読込済1bit。N11cのpush phase 2bitを共用。
- split RETのheader後だけ、SPS/SPLが確定してからADR2で次読出。
- そのためマーカー/PCUごとに1内部CEの追加（通常命令は対象外）。
- MBASE比較による既存アドレスデコーダは変更不要。
+【変更点】
+1. 通常ALU (ALUMATH/ALULOG/ALUSHFT/ALUOUT) と24bit Address ALU
+   (addr_sum/addr_alu_full) を従来通り別演算回路として維持。
+   AMUX/BMUX、ALU加算器、Address ALU、データ書戻しの構成は変更なし。
+   オリジナルY80同様に並行した処理が可能な構成を維持する。
+2. 混在CALL/RST/IRQのpush phaseを最終WR1Bの進行時にクリア。
+   stack_use_longの経路にあったstate_regの比較を外し、
+   mix_dest_long または mix_push_phase[1] による選択に簡素化。
+   CE/WAITによる停止時はphaseを保持する。
+   フレーム、状態番号、実行サイクル数、FFの追加なし。
+3. MLT専用AND-OR operandをBC/DE/HL/SPS/SPLから選択。
+   既存の登録済ALUB one-hotとdata_longを再利用。
+   通常B MUXおよび混在モードのSP選択をDSP入力から切り離す。
+   8bit×8bit→16bitの乗算記述、MLTの書戻し・フラグ、SPL上位保持は従来通り。
+   DSPへの合成結果、面積、FmaxはGowinで再確認する。新規乗算器なし。
+4. 非ADL版、wrapper、SDRAM、VDP、SDC/MCP、CPU CE、クロック、Gowin設定を変更しない。
+   RTL変更はdatapath.vのみ。既存のy80_top.vなどを維持する。
 
 【適用】
-1. N11cをCommit。BASE_SHA256SUMSの2ファイルで基準確認可能。
-2. fpga/Y80e_ADL/core_src/datapath.v と y80_top.v を上書き。
-   changes.diffは同じ変更の参照用。上書きとdiff適用を併用しない。
-   sim/とtests/のGowin登録は不要。
-3. Gowin Place Option=0でビルド。警告、CPU54MHzのsetup/hold、
-   CPU Fmax、Logic/CLS/BSRAMを確認。
-4. SDカードの先行配布済みRUN11D.BATとADL28C.COMを使用。
-   今回の同梱ファイルは先行版と同一で、未配置時のみコピー。
-   RUN11DはRUN11Cの38本 + ADL28C = 39本。ADL28Cの単独実行不要。
-5. RUN11Dの39本がPASS/DOS復帰。ADL28V/28S/27V/27Bはバッチ外
-   なので各単独でPASS/DOS復帰を確認。
-6. SofaRun/Space Manbow起動とプレイ、Timing Reportを取得。
-   Z80BENCHは性能測定工程まで不要。
+1. N11dをCommitして基準保存。BASE_SHA256SUMSで基準確認。
+2. fpga/Y80e_ADL/core_src/datapath.vを同じパスに上書き。
+   changes.diffはRTL差分の参照用。diff適用と上書きを併用しない。
+   sim/、tests/はGowinに登録不要。
+3. Gowin Place Option=0でビルド。新規警告、CPU54MHzのsetup/hold、
+   CPU Fmax、Logic/CLS、DSP使用と最長経路を確認。MCP変更なし。
+4. SDカードにtests/ADL18S.COM、tests/RUN11D1.BATを追加。
+   既存の39本とIRQ用4本は引き続き使用。
+5. RUN11D1.BATの40本全部PASS・DOSプロンプト復帰。
+   ADL18Sはバッチに含むため単独実行不要。
+   バッチ外ADL28V、ADL28S、ADL27V、ADL27BそれぞれPASS。
+6. SofaRun、Space Manbowを実行してプレイを確認、Timing Report取得。
+   Z80BENCHは性能計測工程にまとめる。
 
-【ローカル検証範囲】
-sim/VALIDATION_N11D.txt参照。実RTLの制御表、抽出式、3,888個の
-混在フレーム独立モデルとN11cまでの静的回帰はPASS。
-新規CPU単体tb_mixed_control.vは24ケース（CALL/RST/条件付き/
-不成立/合成した割込み復帰フレーム、MBASE非ゼロ、境界跨ぎ）。
-run_native_n11d.shは既存リポジトリsim/とtests/に展開して利用。
-Icarus等がないためRTLコンパイル・RTLシミュレーション・Gowin・
-実機は未実施。ADL28C実機COMの直接検証範囲は4種類のCALL/RET
- と両SPの復元、SPLフレーム。RST・条件付き・split RETI/RETNは
- CPU単体テスト（未実行）の対象で、実機検証済みとは扱わない。
-非正規prefix組合せ、全IM0、例外的なWAIT/DMA/IRQ介入と命令網羅
- は後続工程で監査。N11cに戻せるよう必ず基準Commitを確保。
+【新規COM】
+ADL18S: MLT SPのZ80/ADLそれぞれでprefixなし/SIS/LIS/SIL/LILの計10条件。
+短SP・長SPの両方を比較、乗算結果、非選択SP、SPL上位byte、A、Z/C/PV/Sを確認。
+SPの試験値は一時的なもの。DI中、試験用SPでpush/pop/call/retをせず、
+両SPを保存値へ復元してから比較分岐・DOS呼び出しを行う。
+検証中は外部NMIを発生させないこと。
+先行テストの追加不足を補うため今回新規とした。
+既存COMは無変更。ソース・再生成用Pythonを同梱。
+
+【検証】
+sim/VALIDATION_N11D1.txt に静的回帰の実行結果を保存。
+実RTLのED4C/5C/6C/7Cの制御表検証、抽出MLT式524,288ケース、
+prefix10ケース、push phase162到達ステップ、独立フレーム3,888ケースPASS。
+既存静的回帰もPASS。run_native_n11d1.sh は既存sim/tests環境で利用。
+Icarus Verilog/vvpがないためRTLコンパイル・RTLシミュレーションは未実施。
+新規COMも生成・静的検査のみ。Gowin合成、配置配線、実機、性能は未測定。
+新規MLT用AND-ORによりLUTが増える可能性、合成最適化で配線経路に
+想定外の変化が生じる可能性あり。54MHz制約を満たすことは未保証。
 
 【残工程】
-N11d: 今回のGowin・実機・Timing評価とCommit。
-N11e: IM0対応範囲確定、MADL/NMI/IM1/IM2/IM0の総合監査。
-N12: 命令セット網羅、Z80互換、性能比較、面積・Fmax、制約。
-正式版: 仕様・未検証事項・リリース整理。
+N11d1: 今回のタイミング改善・実機回帰・Commit。
+N11d2: 必要なら実測クリティカルパスに基づきSP/デコード経路再改善。
+N11e: IM0対応範囲と割込み/MADL・NMI・IM1・IM2の総合監査、
+       未検証prefix/WAIT/DMA/条件付き・RST系の網羅。
+N12: 全命令・境界・Z80互換、Fmax・Logic・DSP、性能・Z80BENCH比較、
+     SDC/MCP最終評価。
+正式版: 検証済み仕様・制約・残課題・リリース整理。

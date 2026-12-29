@@ -80,6 +80,8 @@ module tb_com;
        dut.state_reg==`sIF1B && dut.page_reg==`ED_PAGE &&
        !dut.wait_st && (dut.inst_reg==8'h4c || dut.inst_reg==8'h5c ||
                        (dut.inst_reg==8'h6c || dut.inst_reg==8'h7c))) begin
+   if (dut.DATAPATH.mlt_operand !== dut.DATAPATH.alub_in)
+     $fatal(1,"MLT operand differs from original B bus");
    mlt_pair=dut.inst_reg[5:4];
    mlt_long=data_long;
    mlt_before=mlt_reg_value(mlt_pair);
@@ -91,6 +93,11 @@ module tb_com;
       dut.DATAPATH.ff_reg_out!==mlt_flags)
      $fatal(1,"MLT upper byte/product/flags mismatch");
  end
+ // N11d1: the high phase bit must not survive the final WR1B.
+ always @(posedge clkc) if(resetb && cpu_ce &&
+       dut.DATAPATH.mix_push_phase[1] &&
+       dut.state_reg != `sWR1A && dut.state_reg != `sWR1B)
+   $fatal(1,"Mixed push phase not cleared");
  // v050e8: verify that a read-modify-write does not change the effective
  // address, including across a signed index displacement bank boundary.
  always @(posedge clkc) if(resetb && cpu_ce &&
