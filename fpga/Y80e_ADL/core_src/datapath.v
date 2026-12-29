@@ -6,7 +6,7 @@
 /** data path module                                                  Rev 0.0  05/13/2012 **/
 /**                                                                                       **/
 /*******************************************************************************************/
-module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
@@ -79,6 +79,7 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
   output abs_rr_loop, abs_rr_opcode, stack_loop;
   output ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode;
   output mix_ret_head;
+  output im0_int;
   reg abs_rr_third;
   reg [7:0] jp_upper;
   output reg [7:0] mbase;
@@ -90,6 +91,7 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
       mbase <= 8'h00;
     end else if (cpu_ce) begin
       if (mix_irq_accept) adl_mode <= 1'b1;
+      else if (im0_inject && madl_mode) adl_mode <= 1'b1;
       else if (mix_ret_commit) adl_mode <= mix_ret_adl;
       else if (mix_call_commit) adl_mode <= mix_dest_long;
       else if (jp_commit && prefix_valid) adl_mode <= data_long;
@@ -301,12 +303,26 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
 
   // Native ADL control transfers share the existing long stack cycle.
   // N11c: MADL interrupt entry uses the native stack and vector paths.
-  // IM0 remains outside this implementation.
+  // N11e: valid IM0 bus opcodes enter the existing MAIN CALL/RST
+  // route. Only a mixed IM0 entry needs a remembered frame kind.
+  // The actual instruction capture is at INTB (not INTA).
+  assign im0_int = !imd1_reg && !imd2_reg && !nmi_reg;
+  wire im0_opcode = ((data_in & 8'hc7) == 8'hc7) || data_in == 8'hcd;
+  wire im0_inject = im0_int && state_reg == `sINTB && ld_ctrl && im0_opcode;
+  reg im0_mixed;
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) im0_mixed <= 1'b0;
+    else if (cpu_ce && ld_ctrl) begin
+      if (im0_inject) im0_mixed <= madl_mode;
+      else if (state_reg == `sWR2B || state_reg == `sINTA)
+        im0_mixed <= 1'b0;
+    end
+  end
   wire native_ctrl = adl_mode && !prefix_valid;
   // CALL suffix encodes caller width in bit 3 and target width in bit 4.
   // RST uses the normal first (operand) suffix for target width.
-  wire mixed_call = prefix_valid && page_is_main && op_call;
-  wire mixed_rst = prefix_valid && page_is_main && op_rst;
+  wire mixed_call = (prefix_valid || im0_mixed) && page_is_main && op_call;
+  wire mixed_rst = (prefix_valid || im0_mixed) && page_is_main && op_rst;
   wire mixed_push = mixed_call || mixed_rst;
   wire mix_dest_long = mixed_call ? imm_long : data_long;
   wire ctrl_call = (native_ctrl && page_is_main && op_call) || mixed_call;
@@ -352,8 +368,10 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
       if (mix_irq_accept) begin
         mix_irq_origin_adl <= adl_mode;
         mix_push_phase <= adl_mode ? 2'd0 : 2'd1;
-      end else if (mix_push_start)
-        mix_push_phase <= (adl_mode && mix_dest_long) ? 2'd0 : 2'd1;
+      end else if (im0_inject && madl_mode)
+        mix_irq_origin_adl <= adl_mode;
+      else if (mix_push_start)
+        mix_push_phase <= ((im0_mixed ? mix_irq_origin_adl : adl_mode) && mix_dest_long) ? 2'd0 : 2'd1;
       else if (mix_push_loop) mix_push_phase <= mix_push_phase + 2'd1;
       else if (mix_frame_push && state_reg == `sWR1B)
         mix_push_phase <= 2'd0;
@@ -1072,7 +1090,9 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
         if (i16_write) ii_reg <= data_bus;
         else ii_reg[7:0] <= data_bus[15:8];
       end
-      if (jp_commit) begin
+      if (im0_inject && madl_mode && !adl_mode) begin
+        pc_reg[23:16] <= mbase;
+      end else if (jp_commit) begin
         pc_reg <= {data_long ? (imm_long ? jp_upper : mbase) : mbase,
                    din1_reg, din0_reg};
       end else if (ld_pc) begin
@@ -1171,7 +1191,7 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
       ({8{dout_mix_pch}} & pc_reg[15:8]) |
       ({8{dout_mix_pcl}} & pc_reg[7:0]) |
       ({8{dout_mix_mode}} & {6'b000000, !mixed_irq || !vector_int,
-                             mixed_irq ? mix_irq_origin_adl : adl_mode}) |
+                             (mixed_irq || im0_mixed) ? mix_irq_origin_adl : adl_mode}) |
       ({8{dout_take_rr}} & abs_rr_store_upper) |
       ({8{dout_take_word && do_ctl[0]}} & data_bus[15:8]) |
       ({8{dout_take_word && !do_ctl[0]}} & data_bus[7:0]);
@@ -1229,7 +1249,7 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
       op_ldimm_main <= 1'b0;
       op_ldimm_index <= 1'b0;
       op_width <= 1'b0;
-    end else if (cpu_ce && ld_inst) begin
+    end else if (cpu_ce && (ld_inst || im0_inject)) begin
       inst_reg <= data_in;
       // N4b: raw prefix type, sampled with inst_reg, also on CB/ED/DD/FD pages.
       // Only CONTROL's page/state context interprets the byte as a prefix.
@@ -1284,7 +1304,7 @@ module datapath (mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_
       page_is_cb      <= 1'b0;
       page_is_index   <= 1'b0;
       page_is_indexcb <= 1'b0;
-    end else if (cpu_ce && ld_page && ld_ctrl) begin
+    end else if (cpu_ce && (ld_page || im0_inject) && ld_ctrl) begin
       page_reg        <= page_sel;
       page_is_main    <= (page_sel == `MAIN_PG);
       page_is_ed      <= (page_sel == `ED_PAGE);

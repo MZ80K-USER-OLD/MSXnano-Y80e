@@ -9,7 +9,7 @@ s=(root/'control.v').read_text()
 defines=(root/'defines.v').read_text()
 dp=(root/'datapath.v').read_text()
 # Guard the model of the correlated one-hot predecode.
-capture=re.search(r"else if \(cpu_ce && ld_inst\) begin\s*inst_reg <= data_in;.*?opcode_prefix <= (.*?);.*?opcode_pair <= (.*?);",dp,re.S)
+capture=re.search(r"else if \(cpu_ce && (?:ld_inst|\(ld_inst \|\| im0_inject\))\) begin\s*inst_reg <= data_in;.*?opcode_prefix <= (.*?);.*?opcode_pair <= (.*?);",dp,re.S)
 assert capture, "fetch predecode did not match"
 assert re.findall(r"data_in == 8'h([0-9a-f]+)", capture[1])==['fd','ed','dd','cb']
 assert re.findall(r"data_in\[(\d+:\d+)\] == 2'b([01]{2})",capture[2])==[(g,v) for g in ('7:6','5:4','3:2','1:0') for v in ('11','10','01','00')]
