@@ -80,7 +80,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire          rd_brst;                                   /* burst read                   */
   wire          rd_frst;                                   /* first clock of read          */
   wire          rd_nxt;                                    /* read trans next              */
-  wire          reti_nxt, reti_tran;                       /* reti transaction             */
+  wire          reti_nxt, reti_nxt_raw, reti_tran;                       /* reti transaction             */
   wire          rreg_en;                                   /* update refresh register      */
   wire          sflg_en;                                   /* sign flag control            */
   wire          sign_bit;                                  /* sign flag                    */
@@ -118,7 +118,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
   wire jp_third, prefix_pending;
-  wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop;
+  wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop, mix_ret_head;
   wire rd_nxt_raw;
   assign rd_nxt = ((abs_rr_loop || stack_loop || im2_vec_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
   // Shared, already predecoded instruction classes from DATAPATH.
@@ -137,7 +137,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   // N11b native IM2: push PC first (as with IM1), then read the
   // vector. After the middle byte repeat RD2A/B, then run PCA/PCO
   // to assemble and fetch the full ISR PC. No new state encoding.
-  wire im2_accept = adl_mode && !madl_mode && vector_int && state_reg == `sINTA;
+  wire im2_accept = (adl_mode || madl_mode) && vector_int && state_reg == `sINTA;
   wire im2_push_start = ctrl_im2 && state_reg == `sINTB;
   wire im2_push_end = ctrl_im2 && state_reg == `sWR2B;
   wire im2_vec_end = ctrl_im2 && state_reg == `sRD2B && !im2_vec_loop;
@@ -147,6 +147,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
                      im2_push_end ? `sADR1 :
                      im2_vec_loop ? `sRD2A :
                      im2_vec_end ? `sPCA :
+                     mix_ret_head ? `sRD1A :
                      jp_extra ? `sOF2A :
                      stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :
                                    (state_reg == `sRD2B) ? `sRD2A : `sWR2A) :
@@ -155,9 +156,10 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   // Do not resample pending IRQ/NMI during native vector reads.
   // A new NMI is still held by the existing input latch.
   assign pc_sel_raw = im2_commit_pc ? `PC_LD :
-                      (im2_push_end || (ctrl_im2 &&
+                      (mix_ret_head || im2_push_end || (ctrl_im2 &&
                        (state_reg == `sRD1B || state_reg == `sRD2B))) ?
                       `PC_NUL : pc_sel_ctl;
+  assign reti_nxt = reti_nxt_raw && !stack_loop;
   assign pc_sel = width_dec ? `PC_LD : (abs_rr_loop || stack_loop || im2_vec_loop) ? `PC_NUL : pc_sel_raw;
   assign tran_sel = (im2_push_start || im2_vec_loop) ? `TRAN_MEM :
                     im2_push_end ? `TRAN_IDL :
@@ -226,7 +228,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
                       .ld_inta(ld_inta), .ld_page(ld_page), .ld_wait(ld_wait),
                       .nflg_ctl(nflg_ctl), .output_inh(output_inh), .page_sel(page_sel),
                       .pc_sel(pc_sel_ctl), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
-                      .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt), .rreg_en(rreg_en), .sflg_en(sflg_en),
+                      .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt_raw), .rreg_en(rreg_en), .sflg_en(sflg_en),
                       .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
                       .wr_addr(wr_addr_raw), .wr_frst(wr_frst), .zflg_en(zflg_en),
                       .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
@@ -240,7 +242,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
+  datapath DATAPATH ( .mix_ret_head(mix_ret_head), .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
                       .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_fetch_addr(mem_addr_out), .mem_fetch_valid(ftch_tran && mem_tran), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),

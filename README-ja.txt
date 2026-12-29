@@ -1,67 +1,70 @@
-v0.5.0n11b3 — Fix remaining parallel_case overlap (ED 34 / TST (HL))
-===================================================================
-基準: N11b2 RTL修正版（ADL25D/M全11ケースとRUN11B 37本、
-ADL27V/B、MSX-DOS・SofaRun・Space Manbow実機PASS、CPU Fmax 56.306MHz）。
-N11cのMADL割込みに着手する前に、デコードの残存競合を独立修正する。
+v0.5.0n11c — MADL mixed-mode interrupt entry and RETI.LIL / RETN.LIL
+==================================================================
+基準: v0.5.0n11b3（ユーザーGit Commit済み）
+対象: ADL版CPUのみ。非ADL版、SDRAM、VDP、MBASEマッピング、Gowin
+プロジェクト、SDC/MCP、クロック/CE、ALU演算器は変更しない。
 
-【監査結果】
-control.vの全172 case文中、parallel_case注記付き153表を対象にした。
-状態はdefines.vの32状態、命令は256種、page_regは0～15、
-opcode_pair/opcode_prefixはinst_regと同時に取得する実RTLの相関を再現。
-計486,016ケース（各表の入力数の合計）を検査。
-N11b: 競合24組（定義済みED page=8では3種 A4/AC/34）。
-N11b2: 競合8組（実ED pageでは1種 ED34）。
-N11b3: 競合0。擬似one-hot状態・プリデコードが正常な全モデル入力での結果。
-同じcase項目内で同じ出力に割当てるパターンの重複は競合に数えない。
-全32bitの任意入力（異常な複数one-hotやX/Z）を網羅したものではなく、
-実RTLの状態到達性や動的タイミングも未証明。注記なしのcaseは優先順位を
-維持するため今回の修正対象外。control.v以外の回路は監査範囲外。
+【仕様・実装】
+Zilog eZ80 CPU User Manual UM007715-0415, Table 19/20/21/23/24
+https://www.zilog.com/docs/UM0077.pdf
+* MADL=1でIM1/IM2/NMIを受理したとき、元のADL状態を保存して
+  ADLへ切り替える。内部的にはINTA完了時に切り替え、最初の
+  スタックアクセスからSPLと24bitアドレスを使う。
+* 降順にPC上位（ADL起点のみ）、中位、下位、モードバイトをpush。
+  最終SPLのメモリ並び（昇順）:
+  Z80起点IM2: [00, PCL, PCH]、ADL起点IM2: [01, PCL, PCH, PCU]
+  Z80起点IM1/NMI: [02, PCL, PCH]、ADL起点IM1/NMI: [03, PCL, PCH, PCU]
+  SPSは変更しない。IM1=000038h、NMI=000066h、IM2=I[15:0]:外部ベクタ
+  から読み込んだ24bit PCへ移行。
+* ADL起点RETI.LIL(5B ED 4D)/RETN.LIL(5B ED 45):
+  SPLからモードバイトを先にpopし、bit0に応じてPCを2/3バイトpop。
+  bit0=0ならMBASE:PC[15:0]へ、1なら24bit PCへ復帰。
+  MADL自体は変更しない。RETNのIEF復帰は既存制御を使用。
+* MADL=0のZ80/ADL割込みと通常のPUSH/POP/CALL/RET/EXを維持。
+  ADLの無修飾RETI/RETNはMADLに関係なく3バイトpop。
+  通常のRETI通知を追加のRD2B反復時のみ抑止し、最終バイトで発行。
+* 既存WR1A/B、WR2A/B、RD1A/B、RD2A/B、PCA/PCOを再利用。
+  新しい状態番号、24bit加算器、スタック専用加算器は追加しない。
+  追加状態保持は5bit（IRQ起点1、push段階2、return読込済1、復帰ADL1）。
+* RETI.LIS/RETN.LIS（Z80起点のSPS/SPL分割復帰）と混在CALL/RET/RST、
+  ADL/MADLにおけるIM0は未実装。次工程で扱う。
 
-【原因・修正】
-DEC2のstate_nxtがED34(TST (HL))でsADR2とsIF1Bを同時に指定。
-オリジナルY80e rtl/control.v（2013年アーカイブ）にも同じ重複あり:
-494行目の12'b1xxx00110100 -> sADR2
-606行目の12'b1xxx00xxx100 -> sIF1B
-N11b2では同じ条件がプリデコード化されていた。
-N11b3では後者のTST r条件1個を、ED34だけ除いた互いに排他的な3項に分割。
-ED04/0C/14/1C/24/2C/3CはIF1B、ED34はADR2を維持。
-正常なVerilogの先頭一致結果はページ16×命令256の4096/4096で変更なし。
-命令実行のALU・アドレス計算・レジスタ・状態数・CE・MCP・SDC等は変更しない。
-違反したparallel_case指示を合成が適用すると異なる状態を同時に選択する
-可能性があるが、N11b2はADL24Tを含む37本がPASSしているため、今回は
-観測済みの実機故障ではなく潜在的不具合の防止である。
+【適用手順】
+1. N11b3コミット済みを確認。BASE_SHA256SUMSは基準RTLの照合用。
+2. fpga/Y80e_ADL/core_src/datapath.v と y80_top.v を上書き。
+   changes.diffは同じ変更の参照用。上書きとdiff適用を併用しない。
+   sim/とtests/は任意の検証資料、Gowin登録は不要。
+3. Gowinは従来と同じPlace Option=0でビルド。既存Include Path・
+   SDC/MCPを維持。Timing Reportで54MHz CPUのsetup/holdと資源量を比較。
+4. SDカードには先行配布済みのADL28R/V/S.COM、RUN11C.BATを使用。
+   tests/の同名ファイルは既配布版と完全同一（再配布用）。
+   未配置の場合のみコピー。新規COM/BATはない。
 
-【適用】
-N11b2をGit Commit（または比較保存）後、
-fpga/Y80e_ADL/core_src/control.v だけを上書き。
-changes.diffは参照用。diffと上書きを二重適用しない。
-他のRTL、Gowinプロジェクト、制約、非ADL版、COM/BATは変更しない。
-GowinのPlace Optionは前回N11b2（比較用同条件）を維持。
-sim/はPC上の静的監査用、Gowinに登録不要。
-check_parallel_decode.py はPython 3で起動（リポジトリのsimから）。
-旧版比較は引数にその版のcore_srcを指定して --report-only を追加できる。
-check_native_n11b3.py は変更対象DEC2表の4096入力とTST7種を検査。
+【実機検証】
+- ADL28Rの4ケースはRUN11C.BATに含まれるため個別の二重実行不要。
+- RUN11C.BAT: RUN11Bの37本 + ADL28R = 38本。全PASS・DOS復帰。
+- ADL28V、ADL28S: MADL=1 IM2のADL起点/Z80起点の各実割込み。
+  それぞれ単独実行してPASSとDOSプロンプト復帰を確認。
+- ADL27V、ADL27B: MADL=0 IM2割込み・ブロック反復の退行確認。
+  RUN11Cに含まれないため別々に実行。
+- SofaRun・Space Manbowの起動/プレイ、Timing Report取得。
+  Z80BENCHは今回は不要。
+- FAIL・フリーズ・DOS復帰失敗なら停止し、表示内容を記録して再起動。
+  IM1/NMIの混在割込みは今回RTLに含むが、現時点の実機COMはIM2のみ。
+  次の総合割込み監査でIM1/NMIを含めて検証する。
 
-【実機】
-追加COM/BATなし。既配布SDカードで実行可能。
-MSX-DOSでADL24Tを先に単独実行（TST (HL) 4条件）。
-成功後RUN11B.BATの37本を一括実行。
-RUN11BにはADL24TとADL25Iも含む。通常は個別再実行不要。
-ADL27V、ADL27Bは割込み回帰のため別々に実行。
-SofaRunとSpace Manbow、Timing Report取得。
-FAIL・フリーズ・DOS復帰失敗ならそこで停止し、表示内容を記録し再起動。
-Z80BENCHは今回不要。
-ローカル静的検査ログはsim/VALIDATION.txt。
-RTLコンパイル/シミュレーション、Gowin合成・タイミング、実機は未実施。
+【ローカル検査】
+sim/VALIDATION_N11C.txtに結果。静的RTL制御表照合、式の二値モデル、
+786,432個のフレーム独立モデル、既存parallel_case監査。
+N7b1/N7c1用の既存静的チェッカーは混在制御無効入力を加えただけ。
+新しいtb_madl_irq.vはIM1/IM2/NMI×Z80/ADL起点の6ケース用。
+Icarus Verilog等が未インストールのためRTLコンパイルとシミュレーション、
+Gowin合成、タイミング、実機検証は未実施。モデルPASSは実機PASSではない。
+run_native_n11c.shは既存リポジトリのsim/とtests/に展開して用いる。
 
-【次工程】
-N11b3: Gowin/実機/タイミング確認・Commit。
-N11c: MADL=1の割込みフレーム、RETI.L/RETN.L、モード復帰。
-N11d: 混在CALL/RET/RST、SPS/SPL切替・復帰。
-N11e: IM0、NMI/IM1/IM2全モード・境界監査。
-N12: 命令網羅・互換性・性能・面積・Fmaxの総合評価。
-正式版: 対応範囲と未検証項目を明記。
-
-補足: 古いN10専用チェックはN10aで変更済みのopcode maskの完全一致を
-要求するため、N11b2/N11b3双方で同じ箇所で停止した。N10b以降の
-現行回帰チェッカーおよびTST専用検査はPASS。ログに両方を記録した。
+【今後の工程】
+N11c: 今回のGowin・実機・タイミング確認とCommit。
+N11d: 混在CALL/RET/RSTとRETI.LIS/RETN.LIS、SPS/SPL切替。
+N11e: IM0対応、NMI/IM1/IM2全モードと境界・割込み復帰監査。
+N12: 全命令対応範囲、互換性・性能・回路面積・Fmax・制約の総合評価。
+正式版: 対応命令・仕様・未検証事項を整理。

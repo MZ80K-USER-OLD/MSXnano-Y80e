@@ -46,7 +46,7 @@ pc_data=['block_pc_bank','ctrl_target_bank','stack_ex_upper','ctrl_indirect_bank
          'pc_rel_bank','pc_inc_bank','pc_reg','mbase']
 cases=0
 for req,adl,step in itertools.product(range(32),range(2),range(2)):
-    env=dict(pc_bank_req=req,adl_mode=adl,pc_bank_step=step)
+    env=dict(pc_bank_req=req,adl_mode=adl,pc_bank_step=step,mixed_ret=False,mix_ret_adl=False)
     env['pc_bank_take']=sum(get(f'pc_bank_take[{i}]',env)<<i for i in range(5))
     update(env,['pc_bank_default'])
     oldidx=next((4-i for i in reversed(range(5)) if (req>>i)&1),5 if adl and step else 6 if adl else 7)
