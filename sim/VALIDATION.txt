@@ -1,13 +1,33 @@
+=== Original N11b (with OUTI2/OUTD2 overlap) ===
+native_N11b/fpga/Y80e_ADL/core_src Counter({'binary_inputs': 486016, 'explicit_labels': 4203, 'all_cases': 172, 'annotated': 153, 'different_action_overlap': 24, 'valid_overlap': 3})
+CONFLICT 479 n= 8 legal= 1 examples= page=8 op=34,page=9 op=34,page=A op=34,page=B op=34 hits= ((482, 'state_nxt=`sADR2;'), (538, 'state_nxt=`sIF1B;'))
+CONFLICT 3585 n= 16 legal= 2 examples= page=8 op=A4,page=8 op=AC,page=9 op=A4,page=9 op=AC hits= ((3586, 'alub_sel=`ALUB_BB;'), (3602, 'alub_sel=`ALUB_HL;'))
+=== N11b2 (before TST decoder fix) ===
+native_N11b2/fpga/Y80e_ADL/core_src Counter({'binary_inputs': 486016, 'explicit_labels': 4201, 'all_cases': 172, 'annotated': 153, 'different_action_overlap': 8, 'valid_overlap': 1})
+CONFLICT 479 n= 8 legal= 1 examples= page=8 op=34,page=9 op=34,page=A op=34,page=B op=34 hits= ((482, 'state_nxt=`sADR2;'), (538, 'state_nxt=`sIF1B;'))
+=== N11b3 (after TST decoder fix) ===
+/workspace/scratch/b1f6b6c35770/native_N11b3/fpga/Y80e_ADL/core_src Counter({'binary_inputs': 486016, 'explicit_labels': 4203, 'all_cases': 172, 'annotated': 153})
+=== check_native_n7b1 ===
 PASS PC bank: 32,768 exhaustive binary select/data combinations
 PASS address ALU: 2,048 exhaustive binary opcode/data combinations
 PASS address bank: 32 exhaustive binary select/data combinations
 PASS address launch: 16,384 exhaustive binary select/data combinations
 NOTE: evaluated extracted RTL equations in a binary model; simulator/timing not executed.
+=== check_native_n7c1 ===
 PASS stack instruction/state/page and extra-cycle decode: 262,144 combinations
 PASS PC relative bank selection: 1,024 combinations
 PASS SP bank priority and wrap: 8,192 combinations
 PASS N7c1 equations: 271,360 combinations total
 NOTE: binary expression comparison only; not RTL simulation or a timing report.
+=== check_native_n10 ===
+=== N10-only legacy checker, also on N11b2 baseline ===
+Traceback (most recent call last):
+  File "/workspace/scratch/b1f6b6c35770/native_N11b2/sim/check_native_n10.py", line 40, in <module>
+    assert "op_io_block <= ((data_in & 8'hc6) == 8'h82);" in rtl
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Baseline exit code: 1; obsolete N10-only exact opcode mask assertion (N10a changed the mask)
+=== check_native_n10b_blockio ===
 PASS masks / ED / data width: 32,768 combinations
 PASS ED 82: sequence / word writes / repeat
 PASS ED 83: sequence / word writes / repeat
@@ -39,18 +59,29 @@ PASS ED CA: sequence / word writes / repeat
 PASS ED CB: sequence / word writes / repeat
 PASS boundary arithmetic: 9,216 combinations
 NOTE: static control table and binary arithmetic model; no compiled RTL simulation or timing.
+=== check_native_n10b ===
 PASS actual CONTROL: 20 repeat opcodes / four width prefixes / ED fetch sequence
 PASS capture/restart select with CE and WAIT hold: 192 binary combinations
 PASS restart/normal completion, 16/24-bit boundary model: 536,576 cases
 LIMIT: source checks and Python model only; actual RTL interrupt/DMA bench and Gowin were not run.
+=== check_native_n11b ===
 PASS 11 new decoder clauses, no wildcard overlap; ED C7/D7 and unchanged ED47/57 controls
 PASS original INTR vector read / PC launch table
 PASS IM2 vector address arithmetic model: 983,040 cases (including FFFFFF wrap)
 PASS ADL/MADL route gating model; legacy path retained
 PASS RUN11B 37 entries; ADL27V/B individually present
 LIMIT: no RTL compilation, simulation, synthesis, timing or hardware results.
+=== check_native_n11b2 ===
 PASS WR1A ALUB: 44 -> 42 patterns; conflicting overlap 16 -> 0; 4096/4096 first-match unchanged
 PASS reported failure model B=01 H=0C: 0C -> 00
 PASS reported failure model B=02 H=0C: 0D -> 01
 PASS reported failure model B=01 H=FF: FE -> 00
 PASS corrected selection model: 65536 B/H combinations
+=== check_native_n11b3 ===
+PASS DEC2 4096/4096 first-match preserved, conflicting inputs 8 -> 0 (legal ED page: 1 -> 0)
+PASS ED34 TST (HL) selects ADR2 only; 7 register TST opcodes select IF1B only
+LIMIT: binary correlated predecode model; no RTL simulation or hardware results.
+PASS DEC2 4096/4096 first-match preserved, conflicting inputs 8 -> 0 (legal ED page: 1 -> 0)
+PASS ED34 TST (HL) selects ADR2 only; 7 register TST opcodes select IF1B only
+LIMIT: binary correlated predecode model; no RTL simulation or hardware results.
+PASS ED34 TST (HL) address, memory read, AND and flag controls, no A write

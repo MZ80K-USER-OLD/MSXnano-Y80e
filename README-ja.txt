@@ -1,63 +1,67 @@
-v0.5.0n11b2 — Fix overlapping ALUB selection for OUTI2/OUTD2
-=========================================================
-基準: N11b（N11a Git Commit済み）。
-これはN11bのPlace Option=2のimplアーカイブと異なる、新しいRTL修正版。
-N11b1（Zフラグ暫定修正）は不要。適用済みなら取り消す。
+v0.5.0n11b3 — Fix remaining parallel_case overlap (ED 34 / TST (HL))
+===================================================================
+基準: N11b2 RTL修正版（ADL25D/M全11ケースとRUN11B 37本、
+ADL27V/B、MSX-DOS・SofaRun・Space Manbow実機PASS、CPU Fmax 56.306MHz）。
+N11cのMADL割込みに着手する前に、デコードの残存競合を独立修正する。
 
-【原因】
-control.v: ALU B入力選択のWR1A状態、casex({page_reg,inst_reg})
-parallel_caseでED A4/ACがALUB_BBとALUB_HL両方に記述されていた。
-ALUB_BB=13'h0005、ALUB_HL=13'h0010。両方の選択がORされた場合、
-ALUB_BCとALUB_HLが選択されるため、共通AND-OR MUXの結果はBC|HL。
-AB_SHRでその上位バイト（B|H）が複製され、(B|H)-1がBへ書き戻る。
-観測値B=0Ch、0Dh、FEhに一致。Zフラグが0になるのはその結果。
-ADL=0/1両方で再現、通常OUTD(ED AB)は正常。
-オリジナルY80eの同表に重複が存在。I16追加による直接の仕様バグではない。
-合成後の物理信号を測定したわけではないので実機で修正結果を確認する。
+【監査結果】
+control.vの全172 case文中、parallel_case注記付き153表を対象にした。
+状態はdefines.vの32状態、命令は256種、page_regは0～15、
+opcode_pair/opcode_prefixはinst_regと同時に取得する実RTLの相関を再現。
+計486,016ケース（各表の入力数の合計）を検査。
+N11b: 競合24組（定義済みED page=8では3種 A4/AC/34）。
+N11b2: 競合8組（実ED pageでは1種 ED34）。
+N11b3: 競合0。擬似one-hot状態・プリデコードが正常な全モデル入力での結果。
+同じcase項目内で同じ出力に割当てるパターンの重複は競合に数えない。
+全32bitの任意入力（異常な複数one-hotやX/Z）を網羅したものではなく、
+実RTLの状態到達性や動的タイミングも未証明。注記なしのcaseは優先順位を
+維持するため今回の修正対象外。control.v以外の回路は監査範囲外。
 
-【修正】
-ALUB_HL側の重複2行だけ除去し、ALUB_BB側を維持。
-ALU、バイト複製、Zフラグ生成、I16、レジスタ書戻し、IRQ、状態遷移、
-CPUのCE、ラッパー、SDRAM、VDP、SDC/MCP、非ADL版は変更なし。
-datapath.vはN11bの未変更原本（N11b1の暫定修正を戻すため同梱）。
+【原因・修正】
+DEC2のstate_nxtがED34(TST (HL))でsADR2とsIF1Bを同時に指定。
+オリジナルY80e rtl/control.v（2013年アーカイブ）にも同じ重複あり:
+494行目の12'b1xxx00110100 -> sADR2
+606行目の12'b1xxx00xxx100 -> sIF1B
+N11b2では同じ条件がプリデコード化されていた。
+N11b3では後者のTST r条件1個を、ED34だけ除いた互いに排他的な3項に分割。
+ED04/0C/14/1C/24/2C/3CはIF1B、ED34はADR2を維持。
+正常なVerilogの先頭一致結果はページ16×命令256の4096/4096で変更なし。
+命令実行のALU・アドレス計算・レジスタ・状態数・CE・MCP・SDC等は変更しない。
+違反したparallel_case指示を合成が適用すると異なる状態を同時に選択する
+可能性があるが、N11b2はADL24Tを含む37本がPASSしているため、今回は
+観測済みの実機故障ではなく潜在的不具合の防止である。
 
 【適用】
-リポジトリのN11b（または同じN11bに暫定N11b1だけ適用した状態）を保存。
-ZIPをリポジトリルートに展開し以下を上書き。
- fpga/Y80e_ADL/core_src/control.v
- fpga/Y80e_ADL/core_src/datapath.v
-他の版や独自変更のあるファイルに無条件に混用しない。
-changes.diffはN11bとの差分確認のみ。ファイル上書きとdiff適用を重ねない。
-Gowin: 直近のPlace Option=2で同条件比較（初回は0でもよいが混同しない）。
-既存Include Path、SDC/MCPを維持。sim/とtests/はGowinに登録不要。
-新規COM/BATなし。既にSDカードにある診断COMとテストを使用。
+N11b2をGit Commit（または比較保存）後、
+fpga/Y80e_ADL/core_src/control.v だけを上書き。
+changes.diffは参照用。diffと上書きを二重適用しない。
+他のRTL、Gowinプロジェクト、制約、非ADL版、COM/BATは変更しない。
+GowinのPlace Optionは前回N11b2（比較用同条件）を維持。
+sim/はPC上の静的監査用、Gowinに登録不要。
+check_parallel_decode.py はPython 3で起動（リポジトリのsimから）。
+旧版比較は引数にその版のcore_srcを指定して --report-only を追加できる。
+check_native_n11b3.py は変更対象DEC2表の4096入力とTST7種を検査。
 
-【実機検証】
-1. MSX-DOS起動後、ADL25Dを単独実行。ADL25I PASSとDOS復帰を確認。
-2. ADL25Mを実行。11ケースをtests/ADL25M_EXPECTED.txtと比較。
-   B1はZ=11、BCのB=00、B2はZ=00、B=01。
-   F.bit6とHL/BC/DEの期待値も一致すること。ENDだけではPASSでない。
-3. 上記成功後、RUN11B.BAT全37本PASS・DOS復帰。
-4. ADL27V、ADL27Bを順に単独実行しPASS・DOS復帰。
-5. SofaRun、Space Manbow、Timing Report取得。
-FAILやフリーズ時はそこで停止し、表示内容を保存・再起動。
-ADL25Mは従来同様PSGレジスタ選択ポートA0h、私有RAMの使用を前提。
-Z80BENCHは性能測定時のみ。
+【実機】
+追加COM/BATなし。既配布SDカードで実行可能。
+MSX-DOSでADL24Tを先に単独実行（TST (HL) 4条件）。
+成功後RUN11B.BATの37本を一括実行。
+RUN11BにはADL24TとADL25Iも含む。通常は個別再実行不要。
+ADL27V、ADL27Bは割込み回帰のため別々に実行。
+SofaRunとSpace Manbow、Timing Report取得。
+FAIL・フリーズ・DOS復帰失敗ならそこで停止し、表示内容を記録し再起動。
+Z80BENCHは今回不要。
+ローカル静的検査ログはsim/VALIDATION.txt。
+RTLコンパイル/シミュレーション、Gowin合成・タイミング、実機は未実施。
 
-【ローカル検証】
-sim/check_native_n11b2.py（Python3）: WR1Aの全4096入力を照合。
-異なる選択出力を同時指定する組み合わせ16 -> 0、従来のfirst-match
-出力4096/4096一致。同一出力グループ内の冗長パターンは変更しない。
-実測の3種類のB故障値をOR選択モデルで再現。
-修正B入力のB/H全65536組み合わせをモデルで確認。
-既存5本の静的検査もPASS。実RTLコンパイル/シミュレーション・Gowin合成/
-タイミング・実機は未実施。従来検査のfirst-matchだけでは競合を検出できなかった。
-今後、他のparallel_case制御表でも異なる出力への重複を監査する。
-
-【残り工程】
-N11b2: 今回の回帰解消と実機確認、Fmax/Setup/Hold。
-N11c: MADL=1割込みフレーム、RETI.L/RETN.L、モード復帰。
+【次工程】
+N11b3: Gowin/実機/タイミング確認・Commit。
+N11c: MADL=1の割込みフレーム、RETI.L/RETN.L、モード復帰。
 N11d: 混在CALL/RET/RST、SPS/SPL切替・復帰。
-N11e候補: IM0、NMI/IM1/IM2全モード・境界監査、デコード競合監査。
-N12: 命令網羅・境界・性能・互換性評価、面積とFmax、Z80BENCH。
-正式版: 対応範囲と未検証項目明記。
+N11e: IM0、NMI/IM1/IM2全モード・境界監査。
+N12: 命令網羅・互換性・性能・面積・Fmaxの総合評価。
+正式版: 対応範囲と未検証項目を明記。
+
+補足: 古いN10専用チェックはN10aで変更済みのopcode maskの完全一致を
+要求するため、N11b2/N11b3双方で同じ箇所で停止した。N10b以降の
+現行回帰チェッカーおよびTST専用検査はPASS。ログに両方を記録した。

@@ -1,16 +1,14 @@
 --- a/fpga/Y80e_ADL/core_src/control.v
 +++ b/fpga/Y80e_ADL/core_src/control.v
-@@ -3599,11 +3599,11 @@
-           12'b1xxx10011100,
-           12'b1xxx11000010,
-           12'b1xxx11001010: alub_sel = `ALUB_DE;
-+          // OUTI2/OUTD2 (A4/AC) already select ALUB_BB above.
-+          // Do not also select HL under parallel_case.
-           12'b1xxx00111110,
-           12'b1xxx00111111,
-           12'b1xxx00xx1111,
--          12'b1xxx10100100,
--          12'b1xxx10101100,
-           12'b1xxx10110100,
-           12'b1xxx10111100,
-           12'b1xxx11000011,
+@@ -590,7 +590,10 @@
+           32'b0101xxxxxxxxx1xx1xxx1xxxxxx1xxxx,
+           32'b0101xxxxxxxxx1xx1xxx1xxxxx1xxxxx,
+           32'b0101xxxxxxxx1xxx1xxxx1xxxx1xxxxx,
+-          32'b1xxxxxxxx1xxxxx1xxxxxxxxxxx1xxxx,
++          // TST r (ED 04/0C/14/1C/24/2C/3C); exclude ED34 (HL).
++          32'b1xxxxx0xx1xxxxx1xxxxxxxxxxx1xxxx,
++          32'b1xxxxx10x1xxxxx1xxxxxxxxxxx1xxxx,
++          32'b1xxxxx1111xxxxx1xxxxxxxxxxx1xxxx,
+           32'b1xxxxxxxxxxxxx1xxxx1xx1xxxx1xxxx,
+           32'b1xxxxxxxxxxxxx1xxxx1xx1xx1xxxxxx,
+           32'b1xxxxxxxxxxxxx1xxxx1xx1x1xxxxxxx,
