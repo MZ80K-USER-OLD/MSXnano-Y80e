@@ -78,7 +78,8 @@ for native,wrap in itertools.product(range(2),repeat=2):
 print(f'PASS address bank: {cases:,} exhaustive binary select/data combinations')
 cases=0
 for rr,ex,pop,loop in itertools.product(range(2),repeat=4):
-    env=dict(abs_rr_loop=rr,stack_plus2_addr=ex,stack_pop=pop,stack_loop=loop)
+    env=dict(abs_rr_loop=rr,stack_plus2_addr=ex,stack_pop=pop,stack_loop=loop,im2_vec_loop=0)
+    # N11b: preserve the N7b1 legacy launch test with IM2 inactive.
     update(env,['launch_take_rr','launch_take_ex','launch_take_pop','launch_take_normal'])
     for data in itertools.product(range(2),repeat=10):
         env.update({n:v*0xff for n,v in zip(['rr_xfer_bank','stack_addr_bank','addr_upper'],data[:3])})

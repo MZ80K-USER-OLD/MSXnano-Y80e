@@ -118,35 +118,66 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
   wire jp_third, prefix_pending;
-  wire abs_rr_loop, abs_rr_opcode, stack_loop;
+  wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop;
   wire rd_nxt_raw;
-  assign rd_nxt = ((abs_rr_loop || stack_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
+  assign rd_nxt = ((abs_rr_loop || stack_loop || im2_vec_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
   // Shared, already predecoded instruction classes from DATAPATH.
   wire ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode;
   wire width_dec = state_reg == `sDEC1 && width_opcode;
   wire jp_extra = state_reg == `sOF2B && !jp_third && imm3_kind;
   wire [`STATE_IDX:0] state_nxt_raw;
-  wire [`PCCTL_IDX:0] pc_sel_raw;
+  wire [`PCCTL_IDX:0] pc_sel_raw, pc_sel_ctl;
   wire [`TTYPE_IDX:0] tran_sel_raw;
   wire [`ADCTL_IDX:0] add_sel_raw;
+  wire [`ALUA_IDX:0] alua_sel_raw;
+  wire [`ALUOP_IDX:0] aluop_sel_raw;
+  wire [`IEF_IDX:0] ief_ctl_raw;
   wire  [`STATE_IDX:0] state_nxt, state_reg;               /* machine state                */
   wire  [`TTYPE_IDX:0] tran_sel;                           /* transaction type             */
-  assign state_nxt = jp_extra ? `sOF2A :
+  // N11b native IM2: push PC first (as with IM1), then read the
+  // vector. After the middle byte repeat RD2A/B, then run PCA/PCO
+  // to assemble and fetch the full ISR PC. No new state encoding.
+  wire im2_accept = adl_mode && !madl_mode && vector_int && state_reg == `sINTA;
+  wire im2_push_start = ctrl_im2 && state_reg == `sINTB;
+  wire im2_push_end = ctrl_im2 && state_reg == `sWR2B;
+  wire im2_vec_end = ctrl_im2 && state_reg == `sRD2B && !im2_vec_loop;
+  wire im2_prepare_pc = ctrl_im2 && state_reg == `sPCA;
+  wire im2_commit_pc = ctrl_im2 && state_reg == `sPCO;
+  assign state_nxt = im2_push_start ? `sWR1A :
+                     im2_push_end ? `sADR1 :
+                     im2_vec_loop ? `sRD2A :
+                     im2_vec_end ? `sPCA :
+                     jp_extra ? `sOF2A :
                      stack_loop ? ((state_reg == `sWR1B) ? `sWR1A :
                                    (state_reg == `sRD2B) ? `sRD2A : `sWR2A) :
                      abs_rr_loop ? ((state_reg == `sRD2B) ? `sRD2A : `sWR2A) :
                      state_nxt_raw;
-  assign pc_sel = width_dec ? `PC_LD : (abs_rr_loop || stack_loop) ? `PC_NUL : pc_sel_raw;
-  assign tran_sel = jp_extra ? `TRAN_IF : (abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw;
+  // Do not resample pending IRQ/NMI during native vector reads.
+  // A new NMI is still held by the existing input latch.
+  assign pc_sel_raw = im2_commit_pc ? `PC_LD :
+                      (im2_push_end || (ctrl_im2 &&
+                       (state_reg == `sRD1B || state_reg == `sRD2B))) ?
+                      `PC_NUL : pc_sel_ctl;
+  assign pc_sel = width_dec ? `PC_LD : (abs_rr_loop || stack_loop || im2_vec_loop) ? `PC_NUL : pc_sel_raw;
+  assign tran_sel = (im2_push_start || im2_vec_loop) ? `TRAN_MEM :
+                    im2_push_end ? `TRAN_IDL :
+                    im2_vec_end ? `TRAN_RSTVAL :
+                    jp_extra ? `TRAN_IF : (abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw;
   // CALL's original OF2A prepares SP-1 for the first stack write.
   // For the second immediate byte, prepare PC instead; only the
   // repeated OF2A may prepare SP-1 (taken CALL) or PC (not taken).
-  assign add_sel = (jp_extra || (ctrl_call && !jp_third &&
+  assign add_sel = (im2_accept || im2_prepare_pc) ? `ADD_ALU :
+                   (jp_extra || (ctrl_call && !jp_third &&
                                  state_reg == `sOF2A)) ? `ADD_PC : add_sel_raw;
   wire   [`TFLG_IDX:0] tflg_ctl;                           /* temp flag control            */
   wire   [`WREG_IDX:0] wr_addr, wr_addr_raw;
   wire   [`ALUB_IDX:0] alub_sel_raw;
-  assign wr_addr = (jp_extra && ctrl_call) ? `WREG_NUL : wr_addr_raw;
+  assign wr_addr = im2_push_start ? `WREG_SP :
+                   (im2_vec_loop || im2_vec_end || (jp_extra && ctrl_call)) ?
+                   `WREG_NUL : wr_addr_raw;
+  assign alua_sel = im2_prepare_pc ? `ALUA_INT : alua_sel_raw;
+  assign aluop_sel = im2_prepare_pc ? `ALUOP_APAS : aluop_sel_raw;
+  assign ief_ctl = im2_push_start ? `IEF_0 : ief_ctl_raw;
   assign alub_sel = (stack_loop && state_reg == `sWR1B &&
                      (ctrl_call || ctrl_rst || ctrl_irq)) ? `ALUB_PCH : alub_sel_raw;
 
@@ -186,15 +217,15 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* control module                                                                        */
   /*                                                                                       */
   /*****************************************************************************************/
-  control CONTROL   ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .add_sel(add_sel_raw), .alua_sel(alua_sel), .alub_sel(alub_sel_raw),
-                      .aluop_sel(aluop_sel), .cflg_en(cflg_en), .di_ctl(di_ctl),
+  control CONTROL   ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .add_sel(add_sel_raw), .alua_sel(alua_sel_raw), .alub_sel(alub_sel_raw),
+                      .aluop_sel(aluop_sel_raw), .cflg_en(cflg_en), .di_ctl(di_ctl),
                       .do_ctl(do_ctl), .ex_af_pls(ex_af_pls), .ex_bank_pls(ex_bank_pls),
                       .ex_dehl_inst(ex_dehl_inst), .halt_nxt(halt_nxt), .hflg_ctl(hflg_ctl),
-                      .ief_ctl(ief_ctl), .if_frst(if_frst), .inta_frst(inta_frst),
+                      .ief_ctl(ief_ctl_raw), .if_frst(if_frst), .inta_frst(inta_frst),
                       .imd_ctl(imd_ctl), .ld_dmaa(ld_dmaa), .ld_inst(ld_inst),
                       .ld_inta(ld_inta), .ld_page(ld_page), .ld_wait(ld_wait),
                       .nflg_ctl(nflg_ctl), .output_inh(output_inh), .page_sel(page_sel),
-                      .pc_sel(pc_sel_raw), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
+                      .pc_sel(pc_sel_ctl), .pflg_ctl(pflg_ctl), .rd_frst(rd_frst),
                       .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt), .rreg_en(rreg_en), .sflg_en(sflg_en),
                       .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
                       .wr_addr(wr_addr_raw), .wr_frst(wr_frst), .zflg_en(zflg_en),
@@ -209,7 +240,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq),
+  datapath DATAPATH ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
                       .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_fetch_addr(mem_addr_out), .mem_fetch_valid(ftch_tran && mem_tran), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),

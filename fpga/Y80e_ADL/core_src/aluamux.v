@@ -12,7 +12,7 @@ module aluamux (adda_in, alua_in, alua_reg, aa_reg_out, bit_mask, daa_out, hl_re
   input   [7:0] aa_reg_out;    /* a register output                                        */
   input   [7:0] bit_mask;      /* bit mask for bit operations                              */
   input   [7:0] daa_out;       /* daa constant                                             */
-  input   [7:0] ii_reg;        /* i register output                                        */
+  input  [15:0] ii_reg;        /* i register output                                        */
   input   [7:0] rr_reg;        /* r register output                                        */
   input   [7:0] rst_addr;      /* restart address                                          */
   input  [23:0] hl_reg_out;    /* hl register output                                       */
@@ -44,7 +44,7 @@ module aluamux (adda_in, alua_in, alua_reg, aa_reg_out, bit_mask, daa_out, hl_re
       ({24{alua_reg[`AA_AA]}}  & {16'h0000, aa_reg_out}) |
       ({24{alua_reg[`AA_BIT]}} & {16'h0000, bit_mask}) |
       ({24{alua_reg[`AA_DAA]}} & {16'h0000, daa_out}) |
-      ({24{alua_reg[`AA_II]}}  & {16'h0000, ii_reg}) |
+      ({24{alua_reg[`AA_II]}}  & {8'h00, ii_reg}) |
       ({24{alua_reg[`AA_RR]}}  & {16'h0000, rr_reg}) |
       ({24{alua_reg[`AA_TMP]}} & {8'h00, tmp_reg});
 

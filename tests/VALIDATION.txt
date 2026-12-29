@@ -1,0 +1,4 @@
+PASS independent ASM db/dw round-trip 3016 bytes
+PASS model: 11 cases, register displays, expected Z/F, DOS return
+PASS model: injected immediate vs post-store Z errors distinguishable
+LIMIT: diagnostic code flow model only; not a simulator of current Y80e RTL.

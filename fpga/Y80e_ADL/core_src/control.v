@@ -477,6 +477,8 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       `IF2B:                state_nxt = `sDEC2;
       `DEC2: begin
         casex ({page_reg, inst_reg, opcode_pair, opcode_prefix}) //synopsys parallel_case
+          32'b10001101011110000010001010000000: state_nxt = `sIF1B; // N11b I16
+          32'b10001100011110000001001010000000: state_nxt = `sIF1B; // N11b I16
           32'b0010xxxxx1xxxxxxxxxxxxxxx1xxxxxx, // CB (HL): memory operand (disjoint from register cases)
           32'b0100xxxxxxxx1xxxx1xxxxx1xx1xxxxx,
           32'b0100xxxxxxxx1xxxx1xxxxx11xxxxxxx,
@@ -2244,6 +2246,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       `IF2B:                aluop_sel = `ALUOP_ADD;
       `DEC2: begin
         casex ({page_reg, inst_reg}) //synopsys parallel_case
+          12'b100011010111: aluop_sel = `ALUOP_APAS; // N11b I16
           12'b1xxx01xx1010:  aluop_sel = `ALUOP_ADC;
           12'b1xxx10100100,
           12'b1xxx10101100,
@@ -2798,6 +2801,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
         end
       `DEC2: begin
         casex ({page_reg, inst_reg}) //synopsys parallel_case
+          12'b100011010111: alua_sel = `ALUA_II; // N11b I16
           12'b001001xxxxxx,
           12'b001010xxxxxx,
           12'b001011xxxxxx: alua_sel = `ALUA_BIT;
@@ -3595,11 +3599,11 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
           12'b1xxx10011100,
           12'b1xxx11000010,
           12'b1xxx11001010: alub_sel = `ALUB_DE;
+          // OUTI2/OUTD2 (A4/AC) already select ALUB_BB above.
+          // Do not also select HL under parallel_case.
           12'b1xxx00111110,
           12'b1xxx00111111,
           12'b1xxx00xx1111,
-          12'b1xxx10100100,
-          12'b1xxx10101100,
           12'b1xxx10110100,
           12'b1xxx10111100,
           12'b1xxx11000011,
@@ -4053,6 +4057,8 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       end
       `IF1B: begin
         casex ({page_reg, inst_reg, opcode_pair}) //synopsys parallel_case
+          28'b1000110101111000001000101000: wr_addr = `WREG_HL; // N11b I16
+          28'b1000110001111000000100101000: wr_addr = `WREG_II; // N11b I16
           28'b0000xxxxxxxxxxx1xxx1xx1x1xxx,
           28'b0000xxxxxxxxxxx1xxx1x1xxx1xx,
           28'b0000xxxxxxxxxxx1xxx11xxx1xxx,
@@ -4337,6 +4343,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       end
       `IF1B: begin
         casex ({page_reg, inst_reg, opcode_pair}) //synopsys parallel_case
+          28'b1000110101111000001000101000: sflg_en = 1'b1; // N11b I16
           28'b0000xxxxxxxxxxx1x1xxxx1x1xxx,
           28'b0000xx0xx1xxxxx1xxxxxxxxxxx1,28'b0000xxxxx1xxxxx1x1xxxxxxxxx1,28'b0000xxxxxxxxxxx11xxx1xxxxxx1,
           28'b0000xx0xx1xxxxx1xxxxxxxxxx1x,28'b0000xxxxx1xxxxx1x1xxxxxxxx1x,28'b0000xxxxxxxxxxx11xxx1xxxxx1x,
@@ -4508,6 +4515,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       end
       `IF1B: begin
         casex ({page_reg, inst_reg, opcode_pair}) //synopsys parallel_case
+          28'b1000110101111000001000101000: zflg_en = 1'b1; // N11b I16
           28'b0000xxxxxxxxxxx1x1xxxx1x1xxx,
           28'b0000xx0xx1xxxxx1xxxxxxxxxxx1,28'b0000xxxxx1xxxxx1x1xxxxxxxxx1,28'b0000xxxxxxxxxxx11xxx1xxxxxx1,
           28'b0000xx0xx1xxxxx1xxxxxxxxxx1x,28'b0000xxxxx1xxxxx1x1xxxxxxxx1x,28'b0000xxxxxxxxxxx11xxx1xxxxx1x,
@@ -4648,6 +4656,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       end
       `IF1B: begin
         casex ({page_reg, inst_reg, opcode_pair}) //synopsys parallel_case
+          28'b1000110101111000001000101000: hflg_ctl = `HFLG_0; // N11b I16
           28'b0000xxxxxxxxxxx1xxx1xx1x1xxx,
           28'b0000xxxxxxxxxxx1xxx11xxx1xxx,
           28'b0000xxxxxxxxxxx1xx1xxx1x1xxx,
@@ -4809,6 +4818,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
       end
       `IF1B: begin
         casex ({page_reg, inst_reg, opcode_pair}) //synopsys parallel_case
+          28'b1000110101111000001000101000: pflg_ctl = `PFLG_F; // N11b I16
           28'b1xxxxxxxxxxxxx1xxx1xxx1x1xxx,
           28'b1xxxxxxxxxxxxx1xxx1x1xxx1xxx: pflg_ctl = `PFLG_F;
           28'b0000xxxxxxxxxxx1x1xxxx1x1xxx,
@@ -4934,6 +4944,7 @@ module control (add_sel, alua_sel, alub_sel, aluop_sel, cflg_en, di_ctl, do_ctl,
         end
       `IF1B: begin
         casex ({page_reg, inst_reg, opcode_pair}) //synopsys parallel_case
+          28'b1000110101111000001000101000: nflg_ctl = `NFLG_0; // N11b I16
           28'b0000xxxxxxxxxxx1xxx1xx1x1xxx,
           28'b0000xxxxxxxxxxx1xxx11xxx1xxx,
           28'b0000xxxxxxxxxxx1xx1xxx1x1xxx,

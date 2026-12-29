@@ -1,63 +1,63 @@
-v0.5.0n11a — Native ADL IM1 / NMI entry and RETI / RETN
+v0.5.0n11b2 — Fix overlapping ALUB selection for OUTI2/OUTD2
+=========================================================
+基準: N11b（N11a Git Commit済み）。
+これはN11bのPlace Option=2のimplアーカイブと異なる、新しいRTL修正版。
+N11b1（Zフラグ暫定修正）は不要。適用済みなら取り消す。
 
-【基準】N10bはGit Commit済み、Gowin/実機35本/SofaRun/Space Manbow PASS。
-N10b 54MHzドメイン Fmax 54.281 MHz、Setup +0.096 ns、Setup/Hold違反0/0。
-最悪経路はstate_reg[0]→abs_rr_loop→stack_loop→EXTINT。
-CPU LUT3681, FF608, ALU63、全体Logic14377, CLS8967, BSRAM42。
-VDP/SDRAM間Setup/Hold違反は別工程で対応する。
+【原因】
+control.v: ALU B入力選択のWR1A状態、casex({page_reg,inst_reg})
+parallel_caseでED A4/ACがALUB_BBとALUB_HL両方に記述されていた。
+ALUB_BB=13'h0005、ALUB_HL=13'h0010。両方の選択がORされた場合、
+ALUB_BCとALUB_HLが選択されるため、共通AND-OR MUXの結果はBC|HL。
+AB_SHRでその上位バイト（B|H）が複製され、(B|H)-1がBへ書き戻る。
+観測値B=0Ch、0Dh、FEhに一致。Zフラグが0になるのはその結果。
+ADL=0/1両方で再現、通常OUTD(ED AB)は正常。
+オリジナルY80eの同表に重複が存在。I16追加による直接の仕様バグではない。
+合成後の物理信号を測定したわけではないので実機で修正結果を確認する。
 
-【実装範囲】永続ADL=1、MADL=0、幅プリフェクスなしのネイティブ割込み。
-- IM1/NMI受付からINTRページで既存CALL/RSTと同じ3バイトPUSH経路を使用。
-  SPL-1へPC[23:16]、SPL-2へPC[15:8]、SPL-3へPC[7:0]。
-  入口はIM1=000038h、NMI=000066h (MBASEによらずbank 00)。
-  SPSは変更しない。SPL 64KiB境界では既存SPL上位byte増減を利用。
-- ED 4D RETI / ED 45 RETNは既存RETの3バイトPOP経路を使用。
-  低、中、上位の順に読み込み、SPLを3増やしPC24へ書戻す。
-  IEF1/IEF2とRETI信号の処理は既存制御を維持。
-- 割込み/復帰クラスは既存の命令・ページ登録デコードに追加。
-  op_iret と page_is_intr の2個のFFを追加。追加状態番号なし。
-  追加メモリバイト分のみ既存WR1A/BとRD2A/Bを繰り返す。
-- Z80短モードおよび通常命令の制御、既存Address ALU、PC保存方式、
-  CPU CE、外部バス、ラッパー、SDRAM、VDP、SDC、非ADL版は変更なし。
-- ネイティブIM2、IM0、MADLモードの割込みフレーム、混在CALL/RET/RST、
-  Iレジスタ拡張は今回の実装対象外。後続工程へ。
-参考: Zilog eZ80 CPU User Manual UM007715-0415, p.37-43, p.73.
-https://www.zilog.com/docs/UM0077.pdf
+【修正】
+ALUB_HL側の重複2行だけ除去し、ALUB_BB側を維持。
+ALU、バイト複製、Zフラグ生成、I16、レジスタ書戻し、IRQ、状態遷移、
+CPUのCE、ラッパー、SDRAM、VDP、SDC/MCP、非ADL版は変更なし。
+datapath.vはN11bの未変更原本（N11b1の暫定修正を戻すため同梱）。
 
-【適用】N10bから以下2ファイルのみ上書き:
-  fpga/Y80e_ADL/core_src/datapath.v
-  fpga/Y80e_ADL/core_src/y80_top.v
-changes.diffは比較用。Include PathやGowin設定は前版のまま。
-Place Option=0を維持。sim/は任意検証用でGowinに登録不要。
+【適用】
+リポジトリのN11b（または同じN11bに暫定N11b1だけ適用した状態）を保存。
+ZIPをリポジトリルートに展開し以下を上書き。
+ fpga/Y80e_ADL/core_src/control.v
+ fpga/Y80e_ADL/core_src/datapath.v
+他の版や独自変更のあるファイルに無条件に混用しない。
+changes.diffはN11bとの差分確認のみ。ファイル上書きとdiff適用を重ねない。
+Gowin: 直近のPlace Option=2で同条件比較（初回は0でもよいが混同しない）。
+既存Include Path、SDC/MCPを維持。sim/とtests/はGowinに登録不要。
+新規COM/BATなし。既にSDカードにある診断COMとテストを使用。
 
-【SDカード】
-  tests/ADL26R.COM
-  tests/RUNNOW.BAT
-を更新。既存35本は無変更。RUNNOW.BATを一度実行して36本すべてPASSを確認。
-ADL26RはDI中に人工の3バイト復帰フレームを組み立てるテスト。
-RETI/RETNのPC上位byte、SPLの64KiB境界、SPS不変を検査する。
-私有バンク01/02/03を使用。バンク00の同じ低アドレスにはFAIL用スタブを置く。
-事前にバンク/aliasを確認。SPLは検査後に保存値へ復元。
-BIOSの0038h/0066hや割込みベクタ、I/Oの書換えは行わない。
-native IRQ受付・NMI/反復中断まで確認するCOMではない。
-FAIL/停止時は最初のFAILを記録しリセット、N10bへ戻す。
+【実機検証】
+1. MSX-DOS起動後、ADL25Dを単独実行。ADL25I PASSとDOS復帰を確認。
+2. ADL25Mを実行。11ケースをtests/ADL25M_EXPECTED.txtと比較。
+   B1はZ=11、BCのB=00、B2はZ=00、B=01。
+   F.bit6とHL/BC/DEの期待値も一致すること。ENDだけではPASSでない。
+3. 上記成功後、RUN11B.BAT全37本PASS・DOS復帰。
+4. ADL27V、ADL27Bを順に単独実行しPASS・DOS復帰。
+5. SofaRun、Space Manbow、Timing Report取得。
+FAILやフリーズ時はそこで停止し、表示内容を保存・再起動。
+ADL25Mは従来同様PSGレジスタ選択ポートA0h、私有RAMの使用を前提。
+Z80BENCHは性能測定時のみ。
 
 【ローカル検証】
-既存N7b1, N7c1, N10b静的回帰PASS。
-N11a 新規デコード262144組、INTRページ全256opcodeの既存制御表、
-RETI/RETNの追加サイクルとスタック境界モデル12288組PASS。
-新規ASMを別の簡易パーサーで再構築しCOMと一致。新規COMはRUNNOW末尾に追加。
-旧35本すべてのCOM/ASMはbyte一致。
-sim/tb_native_irq.v: ADL IM1/NMIをLDIR実行中に注入する4ケース。
-幅プリフェクス、MBASE≠0、PC/SPL境界、NMIの割込み許可状態を含む。
-Icarus Verilog/vvp等が利用できないためRTLコンパイル/シミュレーション未実施。
-実際の割込み受付、復帰、Gowin合成、Fmax、実機は未確認。
-sim/run_native_n11a.shはIcarus環境の任意検証用。未実行の試験スクリプト。
+sim/check_native_n11b2.py（Python3）: WR1Aの全4096入力を照合。
+異なる選択出力を同時指定する組み合わせ16 -> 0、従来のfirst-match
+出力4096/4096一致。同一出力グループ内の冗長パターンは変更しない。
+実測の3種類のB故障値をOR選択モデルで再現。
+修正B入力のB/H全65536組み合わせをモデルで確認。
+既存5本の静的検査もPASS。実RTLコンパイル/シミュレーション・Gowin合成/
+タイミング・実機は未実施。従来検査のfirst-matchだけでは競合を検出できなかった。
+今後、他のparallel_case制御表でも異なる出力への重複を監査する。
 
 【残り工程】
-N11a: 実機36本回帰、タイミング確認。IRQ/NMIベンチの実行環境があれば検証。
-N11b: ネイティブIM2 24bitベクタとIレジスタ、実機割込み中断・復帰。
-N11c: MADL混在モードの割込みモードbyte、RETI.L/RETN.L、
-      混在CALL/RET/RST、IM0の仕様対応（必要に応じて段階分割）。
-N12: 命令網羅性監査、境界互換回帰、面積・Fmax・Z80BENCH。
-正式版: 未検証項目を明確にし、安定版を確定。
+N11b2: 今回の回帰解消と実機確認、Fmax/Setup/Hold。
+N11c: MADL=1割込みフレーム、RETI.L/RETN.L、モード復帰。
+N11d: 混在CALL/RET/RST、SPS/SPL切替・復帰。
+N11e候補: IM0、NMI/IM1/IM2全モード・境界監査、デコード競合監査。
+N12: 命令網羅・境界・性能・互換性評価、面積とFmax、Z80BENCH。
+正式版: 対応範囲と未検証項目明記。

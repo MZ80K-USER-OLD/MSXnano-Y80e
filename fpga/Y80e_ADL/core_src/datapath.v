@@ -6,7 +6,7 @@
 /** data path module                                                  Rev 0.0  05/13/2012 **/
 /**                                                                                       **/
 /*******************************************************************************************/
-module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
+module datapath (ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode, pc_sel_raw, width_dec, stack_loop, mem_fetch_addr, mem_fetch_valid, abs_rr_loop, abs_rr_opcode, jp_third, prefix_pending, madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, state_reg, cpu_ce, addr_reg_in, carry_bit, dmar_reg, dout_io_reg, dout_mem_reg, inst_reg,
                  intr_reg, page_reg, par_bit, sign_bit, tflg_reg, vector_int, xhlt_reg,
                  zero_bit, add_sel, alua_sel, alub_sel, aluop_sel, clearb, clkc, cflg_en,
                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
@@ -77,7 +77,7 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   output reg prefix_pending;
   output reg jp_third;
   output abs_rr_loop, abs_rr_opcode, stack_loop;
-  output ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode;
+  output ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2, im2_vec_loop, imm3_kind, width_opcode;
   reg abs_rr_third;
   reg [7:0] jp_upper;
   output reg [7:0] mbase;
@@ -225,7 +225,8 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   wire [7:0] a_hlu_reg = a_hl24_reg[23:16];
   wire [7:0] a_hh_reg = a_hl24_reg[15:8];
   wire [7:0] a_ll_reg = a_hl24_reg[7:0];
-  reg    [7:0] ii_reg, rr_reg;
+  reg   [15:0] ii_reg; // N11b eZ80F91-compatible I[15:0]
+  reg    [7:0] rr_reg;
   reg    [7:0] din0_reg, din1_reg;                         /* data input registers         */
   reg    [7:0] dout_io_reg, dout_mem_reg;                  /* data output registers        */
   wire  [15:0] adda_out = addr_alu_full[15:0];              /* legacy address ALU output    */
@@ -296,14 +297,34 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
 
   // Native ADL control transfers share the existing long stack cycle.
   // N11a: native IM1/NMI and unprefixed RETI/RETN (MADL=0) use it too.
-  // IM2 and mixed-mode frame handling are separate follow-up work.
+  // N11b: external native IM2 (MADL=0) also pushes a 3-byte PC.
+  // MADL=1 still requires the subsequent mixed-frame implementation.
   wire native_ctrl = adl_mode && !prefix_valid;
   wire ctrl_call = native_ctrl && page_is_main && op_call;
   wire ctrl_rst = native_ctrl && page_is_main && op_rst;
   // INTR page is set by the accepted INTA, independently of opcode.
-  // Fixed-vector ADL interrupts have no mode byte in MADL=0.
+  // All supported ADL interrupts have no mode byte in MADL=0.
+  wire ctrl_im2 = adl_mode && !madl_mode && page_is_intr && vector_int;
   wire ctrl_irq = adl_mode && !madl_mode && page_is_intr &&
-                  !vector_int && (nmi_reg || imd1_reg);
+                  (vector_int || nmi_reg || imd1_reg);
+  // Use the existing RD2A/B cycle twice. On the second RD2B the
+  // third byte is captured in the shared RET/EX upper-byte register.
+  reg im2_vec_third;
+  wire im2_vec_loop = ctrl_im2 && state_reg == `sRD2B && !im2_vec_third;
+  wire im2_vec_upper = ctrl_im2 && state_reg == `sRD2B && im2_vec_third;
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) im2_vec_third <= 1'b0;
+    else if (cpu_ce && ld_ctrl) begin
+      if (im2_vec_loop) im2_vec_third <= 1'b1;
+      else if (im2_vec_upper) im2_vec_third <= 1'b0;
+    end
+  end
+  // ED C7/D7 always transfer 16 bits; the normal ED47/57 retain
+  // the 8-bit I access. No extra instruction cycle.
+  wire i16_write = page_is_ed && inst_reg == 8'hc7;
+  wire i16_read = page_is_ed && inst_reg == 8'hd7;
+  wire i16_hlu_clear = i16_read && data_long &&
+                       state_reg == `sIF1B && ld_regf;
   wire ctrl_iret = native_ctrl && !madl_mode && page_is_ed && op_iret;
   wire ctrl_ret = (native_ctrl && page_is_main && op_ret) || ctrl_iret;
   wire ctrl_push = ctrl_call || ctrl_rst;
@@ -368,7 +389,8 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
                                state_reg == `sRD2B ||
                                state_reg == `sWR2B))
         stack_third <= 1'b0;
-      if ((stack_ex || ctrl_ret) && stack_read_upper) stack_ex_upper <= data_in;
+      if (((stack_ex || ctrl_ret) && stack_read_upper) || im2_vec_upper)
+        stack_ex_upper <= data_in;
     end
   end
   wire stack_pop_upper_wr = stack_pop && !ctrl_ret && !stack_af && stack_read_upper && ld_ctrl;
@@ -547,7 +569,7 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
       wr_addr[`WR_DD] && wr_addr[`WR_EE],
       wr_addr[`WR_BB] && wr_addr[`WR_CC]};
   wire upper_pair_wr = upper_step_valid || rr_math_wr ||
-                       stack_ex_upper_wr || lea_wr || block_step_wr;
+                       stack_ex_upper_wr || lea_wr || block_step_wr || i16_hlu_clear;
   // Unlike the common pair writes, the third byte of LD/POP is
   // committed before the legacy IF1B low-word write. Reuse the transfer
   // decoder for that byte; preserve the existing cycle and WAIT guards.
@@ -572,7 +594,8 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   wire ld_ixu = !upper_ex_dehl && upper_dest_ce[3];
   wire ld_iyu = !upper_ex_dehl && upper_dest_ce[4];
   wire [7:0] upper_de_data = upper_ex_dehl ? hl_long[23:16] : upper_write_data;
-  wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] : upper_write_data;
+  wire [7:0] upper_hl_data = upper_ex_dehl ? de_long[23:16] :
+                              i16_read ? 8'h00 : upper_write_data;
   // N3c: use the common ALUOUT bus and retain both local exchange muxes.
   // No new clock enable, register, state, or address-selection logic.
   wire [23:0] de_write_data24 = {upper_de_data, de_reg_in};
@@ -688,7 +711,8 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   wire raw_pc_write = (pc_sel_raw == `PC_LD) ||
       ((pc_sel_raw == `PC_NILD) && !((ief1_reg && valid_int) || valid_nmi || valid_dma)) ||
       ((pc_sel_raw == `PC_NILD2) && !(intr_reg || dmar_reg));
-  assign ld_pc = !wait_st && (width_dec || (!(abs_rr_loop || stack_loop) && raw_pc_write));
+  assign ld_pc = !wait_st && (width_dec ||
+                  (!(abs_rr_loop || stack_loop || im2_vec_loop) && raw_pc_write));
 
   always @ (posedge clkc or negedge resetb) begin
     if (!resetb) begin
@@ -761,8 +785,10 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   wire [15:0] pc_low_write =
       ({16{!block_pc_rewind}} & data_bus) |
       ({16{block_pc_rewind}} & restart_pc[15:0]);
-  wire ctrl_target = (ctrl_push || ctrl_irq) && state_reg == `sWR2B;
-  wire [7:0] ctrl_target_bank = (ctrl_rst || ctrl_irq) ? 8'h00 : jp_upper;
+  wire ctrl_target = ((ctrl_push || (ctrl_irq && !ctrl_im2)) &&
+                      state_reg == `sWR2B) || (ctrl_im2 && state_reg == `sPCO);
+  wire [7:0] ctrl_target_bank = ctrl_im2 ? stack_ex_upper :
+                                    (ctrl_rst || ctrl_irq) ? 8'h00 : jp_upper;
   wire [7:0] ctrl_indirect_bank = rr_step_upper;
   // N7b1: decode priority once, then gate each PC bank in parallel.
   // Preserve the N7b ordering even if several requests are asserted.
@@ -890,7 +916,7 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
                       (wr_addr[`WR_HH] && !wr_addr[`WR_LL]) ||
                       (wr_addr[`WR_IXH]&& !wr_addr[`WR_IXL]) ||
                       (wr_addr[`WR_IYH]&& !wr_addr[`WR_IYL]) ||
-                       wr_addr[`WR_II] || wr_addr[`WR_RR];
+                       (wr_addr[`WR_II] && !i16_write) || wr_addr[`WR_RR];
 
   /*****************************************************************************************/
   /*                                                                                       */
@@ -946,7 +972,7 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
 
   always @ (posedge clkc or negedge resetb) begin
     if (!resetb) begin
-      ii_reg  <= 8'h00;
+      ii_reg  <= 16'h0000;
       pc_reg  <= 24'h000000;
       rr_reg  <= 8'h00;
       sp_reg  <= 16'h0000;
@@ -954,7 +980,10 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
       tmp_reg <= 16'h0000;
       end
     else if (cpu_ce) begin
-      if (ld_ii)  ii_reg  <= data_bus[15:8];
+      if (ld_ii) begin
+        if (i16_write) ii_reg <= data_bus;
+        else ii_reg[7:0] <= data_bus[15:8];
+      end
       if (jp_commit) begin
         pc_reg <= {data_long ? (imm_long ? jp_upper : mbase) : mbase,
                    din1_reg, din0_reg};
@@ -991,7 +1020,11 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
       // Upper byte arrives before the existing IF1B low-word commit.
       if ((upper_imm_wr && imm_sp_opcode) || (upper_mem_wr && abs_sp_opcode))
         spl_reg[23:16] <= data_in;
-      if (ld_tmp) tmp_reg <= (ivec_rd) ? {ii_reg, data_in} : data_bus;
+      // Native IM2 latches the vector byte at INTB while SPL is
+      // also committed to SP-1. Legacy IM2 retains its original TMP write.
+      if (ctrl_im2 && state_reg == `sINTB && ld_ctrl)
+        tmp_reg <= {ii_reg[7:0], data_in};
+      else if (ld_tmp) tmp_reg <= (ivec_rd) ? {ii_reg[7:0], data_in} : data_bus;
       end
     end
 
@@ -1055,7 +1088,7 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
       if (di_ctl[0])   din0_reg     <= data_in;
       if (di_ctl[1] && !(jp_third && state_reg == `sOF2B) &&
           !(abs_rr_third && state_reg == `sRD2B) &&
-          !stack_read_upper) din1_reg <= data_in;
+          !stack_read_upper && !im2_vec_upper) din1_reg <= data_in;
       if (ld_dout_io)  dout_io_reg  <= data_bus[7:0];
       if (ld_dout_mem)
         dout_mem_reg <= dout_mem_data;
@@ -1212,7 +1245,7 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
       aluop_reg  <= aluop_sel;
       daa_op     <= daa_sel;
       decr_op    <= decr_sel;
-      word_op    <= word_sel;
+      word_op    <= word_sel || (state_reg == `sDEC2 && i16_read);
       end
     end
 
@@ -1540,8 +1573,19 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   // N5: both third-byte launch paths use a single +2 low-word adder.
   // Preserve abs_rr_loop priority, even if both selects are asserted.
   // Bank selection/boundary detection remains parallel and unchanged.
-  wire [15:0] addr_plus2_base = abs_rr_loop ? rr_xfer_base_low : spl_reg[15:0];
+  // Vector reads use TMP[15:0] as their base, including the third
+  // byte at TMP+2. Share the existing +2 low-word incrementer.
+  wire [15:0] addr_plus2_base = (abs_rr_loop || im2_vec_loop) ?
+                               rr_xfer_base_low : spl_reg[15:0];
   wire [15:0] addr_plus2 = addr_plus2_base + 16'd2;
+  wire im2_vec_launch = ctrl_im2 &&
+                        (state_reg == `sADR2 || state_reg == `sRD1B || im2_vec_loop);
+  // First read: {I[15:0], D[7:0]}. Byte 1/2 carry across 64KiB
+  // and wrap 24 bits exactly like other native memory operations.
+  wire im2_vec_wrap = (&tmp_reg[15:1]) &&
+                         (im2_vec_loop || (state_reg == `sRD1B && tmp_reg[0]));
+  wire [7:0] im2_vec_bank_plus1 = ii_reg[15:8] + 8'd1;
+  wire [7:0] im2_vec_bank = im2_vec_wrap ? im2_vec_bank_plus1 : ii_reg[15:8];
   wire stack_addr24 = stack_push_addr || stack_pop_base || stack_ex_base ||
                       stack_plus1_addr || stack_plus2_addr;
   wire [7:0] stack_addr_bank =
@@ -1561,20 +1605,21 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
   // v050e12a: priority only on the one-bit controls, not on each
   // of the eight data bits. A lower-priority request is masked even
   // if an earlier request is also true. Group repeated source bytes.
-  wire [14:0] bank_req = {
-      block_pc_target, block_addr24, ind_rr_first, ind_rr_second,
+  wire [15:0] bank_req = {
+      im2_vec_launch, block_pc_target, block_addr24, ind_rr_first, ind_rr_second,
       (abs_rr_first || abs_rr_second), stack_addr24, ctrl_target,
       (ctrl_indirect && state_reg == `sPCO), (adl_mode && addsel_reg[`AD_PC]),
       abs_mem_addr, indirect_hl, indirect_bc, indirect_de, indexed24, rmw_bank24};
-  wire [14:0] bank_take;
-  assign bank_take[14] = bank_req[14];
+  wire [15:0] bank_take;
+  assign bank_take[15] = bank_req[15];
   genvar bank_i;
   generate
-    for (bank_i=0; bank_i<14; bank_i=bank_i+1) begin : gen_bank_take
-      assign bank_take[bank_i] = bank_req[bank_i] && !(|bank_req[14:bank_i+1]);
+    for (bank_i=0; bank_i<15; bank_i=bank_i+1) begin : gen_bank_take
+      assign bank_take[bank_i] = bank_req[bank_i] && !(|bank_req[15:bank_i+1]);
     end
   endgenerate
   wire [7:0] addr_upper =
+      ({8{bank_take[15]}} & im2_vec_bank) |
       ({8{bank_take[14]}} & block_pc_bank) |
       ({8{bank_take[13] || (bank_take[12] && ind_rr_index) || bank_take[1]}} & addr_bank_result) |
       ({8{(bank_take[12] && !ind_rr_index) || bank_take[4]}} & hl_long[23:16]) |
@@ -1601,9 +1646,9 @@ module datapath (ctrl_call, ctrl_rst, ctrl_irq, imm3_kind, width_opcode, pc_sel_
       ({8{launch_take_ex || launch_take_pop}} & stack_addr_bank) |
       ({8{launch_take_normal}} & addr_upper);
   assign addr_reg_in[15:0] =
-      ({16{launch_take_rr || launch_take_ex}} & addr_plus2) |
+      ({16{launch_take_rr || launch_take_ex || im2_vec_loop}} & addr_plus2) |
       ({16{launch_take_pop}} & adda_out) |
-      ({16{launch_take_normal}} &
+      ({16{launch_take_normal && !im2_vec_loop}} &
        (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp));
 
   endmodule
