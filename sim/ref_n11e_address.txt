@@ -1,0 +1,74 @@
+  wire [15:0] bank_req = {
+      im2_vec_launch, block_pc_target, block_addr24, ind_rr_first, ind_rr_second,
+      (abs_rr_first || abs_rr_second), stack_addr24, ctrl_target,
+      (ctrl_indirect && state_reg == `sPCO), (adl_mode && addsel_reg[`AD_PC]),
+      abs_mem_addr, indirect_hl, indirect_bc, indirect_de, indexed24, rmw_bank24};
+  wire [15:0] bank_take;
+  assign bank_take[15] = bank_req[15];
+  genvar bank_i;
+  generate
+    for (bank_i=0; bank_i<15; bank_i=bank_i+1) begin : gen_bank_take
+      assign bank_take[bank_i] = bank_req[bank_i] && !(|bank_req[15:bank_i+1]);
+    end
+  endgenerate
+  wire [7:0] addr_upper =
+      ({8{bank_take[15]}} & im2_vec_bank) |
+      ({8{bank_take[14]}} & block_pc_bank) |
+      ({8{bank_take[13] || (bank_take[12] && ind_rr_index) || bank_take[1]}} & addr_bank_result) |
+      ({8{(bank_take[12] && !ind_rr_index) || bank_take[4]}} & hl_long[23:16]) |
+      ({8{bank_take[11] || bank_take[10]}} & rr_xfer_bank) |
+      ({8{bank_take[9]}} & stack_addr_bank) |
+      ({8{bank_take[8]}} & ctrl_target_bank) |
+      ({8{bank_take[7]}} & ctrl_indirect_bank) |
+      ({8{bank_take[6]}} & pc_reg[23:16]) |
+      ({8{bank_take[5]}} & jp_upper) |
+      ({8{bank_take[3]}} & bc_long[23:16]) |
+      ({8{bank_take[2]}} & de_long[23:16]) |
+      ({8{bank_take[0]}} & mem_addr_bank) |
+      ({8{!(|bank_req)}} & mbase);
+  // N7b1: decode the launch override priority before the address bus.
+  // Share identical bank/+2 terms instead of cascading 24-bit muxes.
+  wire launch_take_rr = abs_rr_loop;
+  wire launch_take_ex = !abs_rr_loop && stack_plus2_addr;
+  wire launch_take_pop = !abs_rr_loop && !stack_plus2_addr &&
+                        stack_pop && stack_loop;
+  wire launch_take_normal = !abs_rr_loop && !stack_plus2_addr &&
+                            !(stack_pop && stack_loop);
+  assign addr_reg_in[23:16] =
+      ({8{launch_take_rr}} & rr_xfer_bank) |
+      ({8{launch_take_ex || launch_take_pop}} & stack_addr_bank) |
+      ({8{launch_take_normal}} & addr_upper);
+  assign addr_reg_in[15:0] =
+      ({16{launch_take_rr || launch_take_ex || im2_vec_loop}} & addr_plus2) |
+      ({16{launch_take_pop}} & adda_out) |
+      ({16{launch_take_normal && !im2_vec_loop}} &
+       (addr_alu8 | addr_alu | addr_hl | addr_pc | addr_sp));
+
+// Original N11e transaction selector and EXTINT I/O write condition.
+  assign tran_sel = im0_ack ? (im0_fetch ? `TRAN_IF : `TRAN_IDL) :
+                    (im2_push_start || im2_vec_loop) ? `TRAN_MEM :
+                    im2_push_end ? `TRAN_IDL :
+                    (im2_vec_end || mix_ret_restart) ? `TRAN_RSTVAL :
+                    jp_extra ? `TRAN_IF : (abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw;
+
+  assign ld_io_addr   = tran_sel[`TT_IO] || output_inh;
+  assign ld_mem_addr  = tran_sel[`TT_IAK] || tran_sel[`TT_IDL] || tran_sel[`TT_IF] ||
+                        tran_sel[`TT_MEM] || tran_sel[`TT_STK];
+
+
+    else if (cpu_ce) if (|tran_sel) begin
+      dma_ack      <= ld_dmaa && dmar_reg;
+      ftch_tran    <= tran_sel[`TT_IF];
+      halt_tran    <= halt_nxt;
+      iack_tran    <= tran_sel[`TT_IAK];
+      if (ld_io_addr) io_addr_out <= (output_inh) ? 16'h0000 : addr_reg_in[15:0];
+      io_read      <= tran_sel[`TT_IO] && rd_nxt;
+      io_tran      <= tran_sel[`TT_IO];
+      if (ld_mem_addr) mem_addr_out <= (output_inh) ? 24'h000000 : addr_reg_in;
+      mem_tran     <= (tran_sel[`TT_IDL] || tran_sel[`TT_IF] || tran_sel[`TT_MEM] ||
+                       tran_sel[`TT_STK]) && !output_inh;
+      out_inh_reg  <= output_inh;
+      reti_tran    <= reti_nxt;
+      end
+    end
+

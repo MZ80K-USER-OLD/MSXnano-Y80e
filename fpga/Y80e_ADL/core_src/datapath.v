@@ -84,7 +84,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   reg [7:0] jp_upper;
   output reg [7:0] mbase;
   input [`STATE_IDX:0] state_reg;
-  // ADL entry/exit: existing width-prefixed unconditional JP path.
+  // N12: persistent JP mode switch, including taken JP cc and JP (rr).
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       adl_mode <= 1'b0;
@@ -94,7 +94,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       else if (im0_inject && madl_mode) adl_mode <= 1'b1;
       else if (mix_ret_commit) adl_mode <= mix_ret_adl;
       else if (mix_call_commit) adl_mode <= mix_dest_long;
-      else if (jp_commit && prefix_valid) adl_mode <= data_long;
+      else if ((jp_commit || jp_indirect_commit) && prefix_valid) adl_mode <= data_long;
       if (mb_write) mbase <= aa_reg_out;
     end
   end
@@ -835,11 +835,17 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                     cflg_en) && !wait_st;
   wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
                    (page_is_ed) && ld_ctrl && !wait_st;
-  // Native conditional JP consumes the third immediate even if false.
-  // CALL consumes it before starting any stack write.
-  wire jp_abs = (page_is_main) &&
-                (op_jpu || (native_ctrl && op_jpc));
-  wire ctrl_indirect = native_ctrl && stack_page && inst_reg == 8'he9;
+  // N12: native or width-prefixed conditional JP consumes the third
+  // immediate (if imm_long), even if the condition is false.
+  // Preserve the original unprefixed Z80 JP cc datapath.
+  wire jp_abs = page_is_main &&
+                (op_jpu || ((adl_mode || prefix_valid) && op_jpc));
+  // Use the existing PCO PC-write/target-launch cycle for JP (HL/IX/IY).
+  // The short destination takes MBASE; the long one uses the selected
+  // register upper byte. The old, unprefixed Z80 route stays untouched.
+  wire ctrl_indirect = (adl_mode || prefix_valid) && stack_page && inst_reg == 8'he9;
+  wire jp_indirect_commit = ctrl_indirect && state_reg == `sPCO &&
+                            ld_ctrl && !wait_st;
   wire ctrl_rel = native_ctrl && page_is_main &&
                   (inst_reg == 8'h10 || inst_reg == 8'h18 ||
                    (inst_reg & 8'he7) == 8'h20);
@@ -894,7 +900,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire [7:0] ctrl_target_bank = (mixed_push && !mix_dest_long) ? mbase :
                                     ctrl_im2 ? stack_ex_upper :
                                     (ctrl_rst || ctrl_irq) ? 8'h00 : jp_upper;
-  wire [7:0] ctrl_indirect_bank = rr_step_upper;
+  wire [7:0] ctrl_indirect_bank = data_long ? rr_step_upper : mbase;
   // N7b1: decode priority once, then gate each PC bank in parallel.
   // Preserve the N7b ordering even if several requests are asserted.
   // RST/CALL, RET, JP (rr), JR and block restart retain their own banks.
