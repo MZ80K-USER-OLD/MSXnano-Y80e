@@ -70,7 +70,8 @@ for page,native,long,third in product(range(16),range(2),range(2),range(2)):
         stack_page=page in (main,dd,fd)
         ctrl_push=native and page==main and (call or rst)
         ctrl_ret=native and page==main and ret
-        old_push=bool((native and page==ed and pea) or
+        # N12a: intended change only for PEA; use instruction width.
+        old_push=bool((long and page==ed and pea) or
             (long and stack_page and (ctrl_push or (push_m if page==main else push_i))))
         old_pop=bool(long and stack_page and (ctrl_ret or (pop_m if page==main else pop_i)))
         old_ex=bool(long and stack_page and ex)

@@ -1,0 +1,7421 @@
+org 0100h
+    db 011h
+    dw startmsg
+    db 00Eh,009h,0CDh,005h,000h
+    db 0DDh,0E5h,0FDh,0E5h
+    db 0F3h
+    db 0F3h,05Bh,0C3h
+    dw step1
+    db 000h
+step1:
+; L02_Z_DEF
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L02_Z_DEF
+z_L02_Z_DEF:
+    db 0EDh,002h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L02_Z_DEF
+    db 000h
+a_L02_Z_DEF:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check1
+check1:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step2
+    db 000h
+step2:
+; L02_Z_SIS
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L02_Z_SIS
+z_L02_Z_SIS:
+    db 040h
+    db 0EDh,002h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L02_Z_SIS
+    db 000h
+a_L02_Z_SIS:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check2
+check2:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step3
+    db 000h
+step3:
+; L02_Z_LIS
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L02_Z_LIS
+z_L02_Z_LIS:
+    db 049h
+    db 0EDh,002h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L02_Z_LIS
+    db 000h
+a_L02_Z_LIS:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check3
+check3:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L02_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step4
+    db 000h
+step4:
+; L02_Z_SIL
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L02_Z_SIL
+z_L02_Z_SIL:
+    db 052h
+    db 0EDh,002h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L02_Z_SIL
+    db 000h
+a_L02_Z_SIL:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check4
+check4:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step5
+    db 000h
+step5:
+; L02_Z_LIL
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L02_Z_LIL
+z_L02_Z_LIL:
+    db 05Bh
+    db 0EDh,002h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L02_Z_LIL
+    db 000h
+a_L02_Z_LIL:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check5
+check5:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L02_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step6
+    db 000h
+step6:
+; L02_A_DEF
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 0EDh,002h,001h
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check6
+check6:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L02_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step7
+    db 000h
+step7:
+; L02_A_SIS
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h
+    db 0EDh,002h,001h
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check7
+check7:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step8
+    db 000h
+step8:
+; L02_A_LIS
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 049h
+    db 0EDh,002h,001h
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check8
+check8:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L02_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step9
+    db 000h
+step9:
+; L02_A_SIL
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 052h
+    db 0EDh,002h,001h
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check9
+check9:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step10
+    db 000h
+step10:
+; L02_A_LIL
+    db 001h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 05Bh
+    db 0EDh,002h,001h
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check10
+check10:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L02_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L02_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step11
+    db 000h
+step11:
+; L12_Z_DEF
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L12_Z_DEF
+z_L12_Z_DEF:
+    db 0EDh,012h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L12_Z_DEF
+    db 000h
+a_L12_Z_DEF:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check11
+check11:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step12
+    db 000h
+step12:
+; L12_Z_SIS
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L12_Z_SIS
+z_L12_Z_SIS:
+    db 040h
+    db 0EDh,012h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L12_Z_SIS
+    db 000h
+a_L12_Z_SIS:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check12
+check12:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step13
+    db 000h
+step13:
+; L12_Z_LIS
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L12_Z_LIS
+z_L12_Z_LIS:
+    db 049h
+    db 0EDh,012h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L12_Z_LIS
+    db 000h
+a_L12_Z_LIS:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check13
+check13:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L12_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step14
+    db 000h
+step14:
+; L12_Z_SIL
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L12_Z_SIL
+z_L12_Z_SIL:
+    db 052h
+    db 0EDh,012h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L12_Z_SIL
+    db 000h
+a_L12_Z_SIL:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check14
+check14:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step15
+    db 000h
+step15:
+; L12_Z_LIL
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L12_Z_LIL
+z_L12_Z_LIL:
+    db 05Bh
+    db 0EDh,012h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L12_Z_LIL
+    db 000h
+a_L12_Z_LIL:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check15
+check15:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L12_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step16
+    db 000h
+step16:
+; L12_A_DEF
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 0EDh,012h,001h
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check16
+check16:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L12_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step17
+    db 000h
+step17:
+; L12_A_SIS
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h
+    db 0EDh,012h,001h
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check17
+check17:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step18
+    db 000h
+step18:
+; L12_A_LIS
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 049h
+    db 0EDh,012h,001h
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check18
+check18:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L12_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step19
+    db 000h
+step19:
+; L12_A_SIL
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 052h
+    db 0EDh,012h,001h
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check19
+check19:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step20
+    db 000h
+step20:
+; L12_A_LIL
+    db 011h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 05Bh
+    db 0EDh,012h,001h
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check20
+check20:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L12_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L12_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step21
+    db 000h
+step21:
+; L22_Z_DEF
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L22_Z_DEF
+z_L22_Z_DEF:
+    db 0EDh,022h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L22_Z_DEF
+    db 000h
+a_L22_Z_DEF:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check21
+check21:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step22
+    db 000h
+step22:
+; L22_Z_SIS
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L22_Z_SIS
+z_L22_Z_SIS:
+    db 040h
+    db 0EDh,022h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L22_Z_SIS
+    db 000h
+a_L22_Z_SIS:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check22
+check22:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step23
+    db 000h
+step23:
+; L22_Z_LIS
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L22_Z_LIS
+z_L22_Z_LIS:
+    db 049h
+    db 0EDh,022h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L22_Z_LIS
+    db 000h
+a_L22_Z_LIS:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check23
+check23:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L22_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step24
+    db 000h
+step24:
+; L22_Z_SIL
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L22_Z_SIL
+z_L22_Z_SIL:
+    db 052h
+    db 0EDh,022h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L22_Z_SIL
+    db 000h
+a_L22_Z_SIL:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check24
+check24:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step25
+    db 000h
+step25:
+; L22_Z_LIL
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L22_Z_LIL
+z_L22_Z_LIL:
+    db 05Bh
+    db 0EDh,022h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L22_Z_LIL
+    db 000h
+a_L22_Z_LIL:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check25
+check25:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L22_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step26
+    db 000h
+step26:
+; L22_A_DEF
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 0EDh,022h,001h
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check26
+check26:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L22_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step27
+    db 000h
+step27:
+; L22_A_SIS
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h
+    db 0EDh,022h,001h
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check27
+check27:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step28
+    db 000h
+step28:
+; L22_A_LIS
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 049h
+    db 0EDh,022h,001h
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check28
+check28:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L22_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step29
+    db 000h
+step29:
+; L22_A_SIL
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 052h
+    db 0EDh,022h,001h
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check29
+check29:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step30
+    db 000h
+step30:
+; L22_A_LIL
+    db 021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 05Bh
+    db 0EDh,022h,001h
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check30
+check30:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L22_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L22_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step31
+    db 000h
+step31:
+; L32_Z_DEF
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L32_Z_DEF
+z_L32_Z_DEF:
+    db 0EDh,032h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L32_Z_DEF
+    db 000h
+a_L32_Z_DEF:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check31
+check31:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step32
+    db 000h
+step32:
+; L32_Z_SIS
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L32_Z_SIS
+z_L32_Z_SIS:
+    db 040h
+    db 0EDh,032h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L32_Z_SIS
+    db 000h
+a_L32_Z_SIS:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check32
+check32:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step33
+    db 000h
+step33:
+; L32_Z_LIS
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L32_Z_LIS
+z_L32_Z_LIS:
+    db 049h
+    db 0EDh,032h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L32_Z_LIS
+    db 000h
+a_L32_Z_LIS:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check33
+check33:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L32_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step34
+    db 000h
+step34:
+; L32_Z_SIL
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L32_Z_SIL
+z_L32_Z_SIL:
+    db 052h
+    db 0EDh,032h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L32_Z_SIL
+    db 000h
+a_L32_Z_SIL:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check34
+check34:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step35
+    db 000h
+step35:
+; L32_Z_LIL
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L32_Z_LIL
+z_L32_Z_LIL:
+    db 05Bh
+    db 0EDh,032h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L32_Z_LIL
+    db 000h
+a_L32_Z_LIL:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check35
+check35:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L32_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step36
+    db 000h
+step36:
+; L32_A_DEF
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 0EDh,032h,001h
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check36
+check36:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L32_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step37
+    db 000h
+step37:
+; L32_A_SIS
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h
+    db 0EDh,032h,001h
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check37
+check37:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step38
+    db 000h
+step38:
+; L32_A_LIS
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 049h
+    db 0EDh,032h,001h
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check38
+check38:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L32_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step39
+    db 000h
+step39:
+; L32_A_SIL
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 052h
+    db 0EDh,032h,001h
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check39
+check39:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step40
+    db 000h
+step40:
+; L32_A_LIL
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 05Bh
+    db 0EDh,032h,001h
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check40
+check40:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L32_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L32_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step41
+    db 000h
+step41:
+; L55_Z_DEF
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L55_Z_DEF
+z_L55_Z_DEF:
+    db 0EDh,055h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L55_Z_DEF
+    db 000h
+a_L55_Z_DEF:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check41
+check41:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step42
+    db 000h
+step42:
+; L55_Z_SIS
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L55_Z_SIS
+z_L55_Z_SIS:
+    db 040h
+    db 0EDh,055h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L55_Z_SIS
+    db 000h
+a_L55_Z_SIS:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check42
+check42:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step43
+    db 000h
+step43:
+; L55_Z_LIS
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L55_Z_LIS
+z_L55_Z_LIS:
+    db 049h
+    db 0EDh,055h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L55_Z_LIS
+    db 000h
+a_L55_Z_LIS:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check43
+check43:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L55_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step44
+    db 000h
+step44:
+; L55_Z_SIL
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L55_Z_SIL
+z_L55_Z_SIL:
+    db 052h
+    db 0EDh,055h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L55_Z_SIL
+    db 000h
+a_L55_Z_SIL:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check44
+check44:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step45
+    db 000h
+step45:
+; L55_Z_LIL
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_L55_Z_LIL
+z_L55_Z_LIL:
+    db 05Bh
+    db 0EDh,055h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_L55_Z_LIL
+    db 000h
+a_L55_Z_LIL:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check45
+check45:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L55_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step46
+    db 000h
+step46:
+; L55_A_DEF
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 0EDh,055h,001h
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check46
+check46:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L55_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step47
+    db 000h
+step47:
+; L55_A_SIS
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h
+    db 0EDh,055h,001h
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check47
+check47:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step48
+    db 000h
+step48:
+; L55_A_LIS
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 049h
+    db 0EDh,055h,001h
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check48
+check48:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L55_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step49
+    db 000h
+step49:
+; L55_A_SIL
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 052h
+    db 0EDh,055h,001h
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check49
+check49:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step50
+    db 000h
+step50:
+; L55_A_LIL
+    db 0FDh,021h,034h,012h,004h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 05Bh
+    db 0EDh,055h,001h
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check50
+check50:
+    db 03Ah
+    dw snap
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,000h,0C2h
+    dw fail_L55_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,002h,0C2h
+    dw fail_L55_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step51
+    db 000h
+step51:
+; L03_Z_DEF
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L03_Z_DEF
+z_L03_Z_DEF:
+    db 0EDh,003h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L03_Z_DEF
+    db 000h
+a_L03_Z_DEF:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check51
+check51:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step52
+    db 000h
+step52:
+; L03_Z_SIS
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L03_Z_SIS
+z_L03_Z_SIS:
+    db 040h
+    db 0EDh,003h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L03_Z_SIS
+    db 000h
+a_L03_Z_SIS:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check52
+check52:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step53
+    db 000h
+step53:
+; L03_Z_LIS
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L03_Z_LIS
+z_L03_Z_LIS:
+    db 049h
+    db 0EDh,003h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L03_Z_LIS
+    db 000h
+a_L03_Z_LIS:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check53
+check53:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L03_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step54
+    db 000h
+step54:
+; L03_Z_SIL
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L03_Z_SIL
+z_L03_Z_SIL:
+    db 052h
+    db 0EDh,003h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L03_Z_SIL
+    db 000h
+a_L03_Z_SIL:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check54
+check54:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step55
+    db 000h
+step55:
+; L03_Z_LIL
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L03_Z_LIL
+z_L03_Z_LIL:
+    db 05Bh
+    db 0EDh,003h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L03_Z_LIL
+    db 000h
+a_L03_Z_LIL:
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check55
+check55:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L03_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step56
+    db 000h
+step56:
+; L03_A_DEF
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 0EDh,003h,0FFh
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check56
+check56:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L03_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step57
+    db 000h
+step57:
+; L03_A_SIS
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h
+    db 0EDh,003h,0FFh
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check57
+check57:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step58
+    db 000h
+step58:
+; L03_A_LIS
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 049h
+    db 0EDh,003h,0FFh
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check58
+check58:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L03_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step59
+    db 000h
+step59:
+; L03_A_SIL
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 052h
+    db 0EDh,003h,0FFh
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check59
+check59:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step60
+    db 000h
+step60:
+; L03_A_LIL
+    db 001h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 05Bh
+    db 0EDh,003h,0FFh
+    db 0EDh,043h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check60
+check60:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L03_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L03_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step61
+    db 000h
+step61:
+; L13_Z_DEF
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L13_Z_DEF
+z_L13_Z_DEF:
+    db 0EDh,013h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L13_Z_DEF
+    db 000h
+a_L13_Z_DEF:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check61
+check61:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step62
+    db 000h
+step62:
+; L13_Z_SIS
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L13_Z_SIS
+z_L13_Z_SIS:
+    db 040h
+    db 0EDh,013h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L13_Z_SIS
+    db 000h
+a_L13_Z_SIS:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check62
+check62:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step63
+    db 000h
+step63:
+; L13_Z_LIS
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L13_Z_LIS
+z_L13_Z_LIS:
+    db 049h
+    db 0EDh,013h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L13_Z_LIS
+    db 000h
+a_L13_Z_LIS:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check63
+check63:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L13_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step64
+    db 000h
+step64:
+; L13_Z_SIL
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L13_Z_SIL
+z_L13_Z_SIL:
+    db 052h
+    db 0EDh,013h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L13_Z_SIL
+    db 000h
+a_L13_Z_SIL:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check64
+check64:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step65
+    db 000h
+step65:
+; L13_Z_LIL
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L13_Z_LIL
+z_L13_Z_LIL:
+    db 05Bh
+    db 0EDh,013h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L13_Z_LIL
+    db 000h
+a_L13_Z_LIL:
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check65
+check65:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L13_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step66
+    db 000h
+step66:
+; L13_A_DEF
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 0EDh,013h,0FFh
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check66
+check66:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L13_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step67
+    db 000h
+step67:
+; L13_A_SIS
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h
+    db 0EDh,013h,0FFh
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check67
+check67:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step68
+    db 000h
+step68:
+; L13_A_LIS
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 049h
+    db 0EDh,013h,0FFh
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check68
+check68:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L13_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step69
+    db 000h
+step69:
+; L13_A_SIL
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 052h
+    db 0EDh,013h,0FFh
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check69
+check69:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step70
+    db 000h
+step70:
+; L13_A_LIL
+    db 011h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 05Bh
+    db 0EDh,013h,0FFh
+    db 0EDh,053h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check70
+check70:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L13_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L13_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step71
+    db 000h
+step71:
+; L23_Z_DEF
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L23_Z_DEF
+z_L23_Z_DEF:
+    db 0EDh,023h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L23_Z_DEF
+    db 000h
+a_L23_Z_DEF:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check71
+check71:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step72
+    db 000h
+step72:
+; L23_Z_SIS
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L23_Z_SIS
+z_L23_Z_SIS:
+    db 040h
+    db 0EDh,023h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L23_Z_SIS
+    db 000h
+a_L23_Z_SIS:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check72
+check72:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step73
+    db 000h
+step73:
+; L23_Z_LIS
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L23_Z_LIS
+z_L23_Z_LIS:
+    db 049h
+    db 0EDh,023h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L23_Z_LIS
+    db 000h
+a_L23_Z_LIS:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check73
+check73:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L23_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step74
+    db 000h
+step74:
+; L23_Z_SIL
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L23_Z_SIL
+z_L23_Z_SIL:
+    db 052h
+    db 0EDh,023h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L23_Z_SIL
+    db 000h
+a_L23_Z_SIL:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check74
+check74:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step75
+    db 000h
+step75:
+; L23_Z_LIL
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L23_Z_LIL
+z_L23_Z_LIL:
+    db 05Bh
+    db 0EDh,023h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L23_Z_LIL
+    db 000h
+a_L23_Z_LIL:
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check75
+check75:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L23_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step76
+    db 000h
+step76:
+; L23_A_DEF
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 0EDh,023h,0FFh
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check76
+check76:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L23_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step77
+    db 000h
+step77:
+; L23_A_SIS
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h
+    db 0EDh,023h,0FFh
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check77
+check77:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step78
+    db 000h
+step78:
+; L23_A_LIS
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 049h
+    db 0EDh,023h,0FFh
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check78
+check78:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L23_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step79
+    db 000h
+step79:
+; L23_A_SIL
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 052h
+    db 0EDh,023h,0FFh
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check79
+check79:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step80
+    db 000h
+step80:
+; L23_A_LIL
+    db 021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 05Bh
+    db 0EDh,023h,0FFh
+    db 022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check80
+check80:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L23_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L23_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step81
+    db 000h
+step81:
+; L54_Z_DEF
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L54_Z_DEF
+z_L54_Z_DEF:
+    db 0EDh,054h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L54_Z_DEF
+    db 000h
+a_L54_Z_DEF:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check81
+check81:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step82
+    db 000h
+step82:
+; L54_Z_SIS
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L54_Z_SIS
+z_L54_Z_SIS:
+    db 040h
+    db 0EDh,054h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L54_Z_SIS
+    db 000h
+a_L54_Z_SIS:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check82
+check82:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step83
+    db 000h
+step83:
+; L54_Z_LIS
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L54_Z_LIS
+z_L54_Z_LIS:
+    db 049h
+    db 0EDh,054h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L54_Z_LIS
+    db 000h
+a_L54_Z_LIS:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check83
+check83:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L54_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step84
+    db 000h
+step84:
+; L54_Z_SIL
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L54_Z_SIL
+z_L54_Z_SIL:
+    db 052h
+    db 0EDh,054h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L54_Z_SIL
+    db 000h
+a_L54_Z_SIL:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check84
+check84:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step85
+    db 000h
+step85:
+; L54_Z_LIL
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L54_Z_LIL
+z_L54_Z_LIL:
+    db 05Bh
+    db 0EDh,054h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L54_Z_LIL
+    db 000h
+a_L54_Z_LIL:
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check85
+check85:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L54_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step86
+    db 000h
+step86:
+; L54_A_DEF
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 0EDh,054h,0FFh
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check86
+check86:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L54_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step87
+    db 000h
+step87:
+; L54_A_SIS
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 040h
+    db 0EDh,054h,0FFh
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check87
+check87:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step88
+    db 000h
+step88:
+; L54_A_LIS
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 049h
+    db 0EDh,054h,0FFh
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check88
+check88:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L54_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step89
+    db 000h
+step89:
+; L54_A_SIL
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 052h
+    db 0EDh,054h,0FFh
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check89
+check89:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step90
+    db 000h
+step90:
+; L54_A_LIL
+    db 0DDh,021h,034h,012h,004h
+    db 0FDh,021h,000h,000h,002h
+    db 05Bh
+    db 0EDh,054h,0FFh
+    db 0DDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check90
+check90:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L54_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L54_A_LIL
+    db 0F3h,05Bh,0C3h
+    dw step91
+    db 000h
+step91:
+; L33_Z_DEF
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L33_Z_DEF
+z_L33_Z_DEF:
+    db 0EDh,033h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L33_Z_DEF
+    db 000h
+a_L33_Z_DEF:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check91
+check91:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_DEF
+    db 0F3h,05Bh,0C3h
+    dw step92
+    db 000h
+step92:
+; L33_Z_SIS
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L33_Z_SIS
+z_L33_Z_SIS:
+    db 040h
+    db 0EDh,033h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L33_Z_SIS
+    db 000h
+a_L33_Z_SIS:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check92
+check92:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_SIS
+    db 0F3h,05Bh,0C3h
+    dw step93
+    db 000h
+step93:
+; L33_Z_LIS
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L33_Z_LIS
+z_L33_Z_LIS:
+    db 049h
+    db 0EDh,033h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L33_Z_LIS
+    db 000h
+a_L33_Z_LIS:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check93
+check93:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L33_Z_LIS
+    db 0F3h,05Bh,0C3h
+    dw step94
+    db 000h
+step94:
+; L33_Z_SIL
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L33_Z_SIL
+z_L33_Z_SIL:
+    db 052h
+    db 0EDh,033h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L33_Z_SIL
+    db 000h
+a_L33_Z_SIL:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check94
+check94:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_SIL
+    db 0F3h,05Bh,0C3h
+    dw step95
+    db 000h
+step95:
+; L33_Z_LIL
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_L33_Z_LIL
+z_L33_Z_LIL:
+    db 05Bh
+    db 0EDh,033h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_L33_Z_LIL
+    db 000h
+a_L33_Z_LIL:
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check95
+check95:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_Z_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L33_Z_LIL
+    db 0F3h,05Bh,0C3h
+    dw step96
+    db 000h
+step96:
+; L33_A_DEF
+    db 0FDh,021h,000h,000h,002h
+    db 0EDh,033h,0FFh
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check96
+check96:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_DEF
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_DEF
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L33_A_DEF
+    db 0F3h,05Bh,0C3h
+    dw step97
+    db 000h
+step97:
+; L33_A_SIS
+    db 0FDh,021h,000h,000h,002h
+    db 040h
+    db 0EDh,033h,0FFh
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check97
+check97:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_SIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_SIS
+    db 0F3h,05Bh,0C3h
+    dw step98
+    db 000h
+step98:
+; L33_A_LIS
+    db 0FDh,021h,000h,000h,002h
+    db 049h
+    db 0EDh,033h,0FFh
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check98
+check98:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_LIS
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_LIS
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L33_A_LIS
+    db 0F3h,05Bh,0C3h
+    dw step99
+    db 000h
+step99:
+; L33_A_SIL
+    db 0FDh,021h,000h,000h,002h
+    db 052h
+    db 0EDh,033h,0FFh
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check99
+check99:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_SIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_SIL
+    db 0F3h,05Bh,0C3h
+    dw step100
+    db 000h
+step100:
+; L33_A_LIL
+    db 0FDh,021h,000h,000h,002h
+    db 05Bh
+    db 0EDh,033h,0FFh
+    db 0FDh,022h
+    dw snap
+    db 000h
+    db 040h,0C3h
+    dw check100
+check100:
+    db 03Ah
+    dw snap
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_LIL
+    db 03Ah
+    dw snap+1
+    db 0FEh,0FFh,0C2h
+    dw fail_L33_A_LIL
+    db 03Ah
+    dw snap+2
+    db 0FEh,001h,0C2h
+    dw fail_L33_A_LIL
+    db 0EDh,073h
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step101
+    db 000h
+step101:
+; SAVE_SPL
+    db 0EDh,073h
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check101
+check101:
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step102
+    db 000h
+step102:
+; P65_Z_DEF
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_P65_Z_DEF
+z_P65_Z_DEF:
+    db 0EDh,065h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_P65_Z_DEF
+    db 000h
+a_P65_Z_DEF:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check102
+check102:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step103
+    db 000h
+step103:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check103
+check103:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_DEF_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_DEF_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_DEF_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_DEF_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step104
+    db 000h
+step104:
+; P65_Z_SIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_P65_Z_SIS
+z_P65_Z_SIS:
+    db 040h
+    db 0EDh,065h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_P65_Z_SIS
+    db 000h
+a_P65_Z_SIS:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check104
+check104:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step105
+    db 000h
+step105:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check105
+check105:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_SIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_SIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_SIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step106
+    db 000h
+step106:
+; P65_Z_LIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_P65_Z_LIS
+z_P65_Z_LIS:
+    db 049h
+    db 0EDh,065h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_P65_Z_LIS
+    db 000h
+a_P65_Z_LIS:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check106
+check106:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step107
+    db 000h
+step107:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check107
+check107:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_LIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_LIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_LIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step108
+    db 000h
+step108:
+; P65_Z_SIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_P65_Z_SIL
+z_P65_Z_SIL:
+    db 052h
+    db 0EDh,065h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_P65_Z_SIL
+    db 000h
+a_P65_Z_SIL:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check108
+check108:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step109
+    db 000h
+step109:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check109
+check109:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_SIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_SIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_SIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_SIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step110
+    db 000h
+step110:
+; P65_Z_LIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h,0C3h
+    dw z_P65_Z_LIL
+z_P65_Z_LIL:
+    db 05Bh
+    db 0EDh,065h,001h
+    db 0F3h,05Bh,0C3h
+    dw a_P65_Z_LIL
+    db 000h
+a_P65_Z_LIL:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check110
+check110:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step111
+    db 000h
+step111:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check111
+check111:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_LIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_Z_LIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_LIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,000h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,002h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_Z_LIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step112
+    db 000h
+step112:
+; P65_A_DEF
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 0EDh,065h,001h
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check112
+check112:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step113
+    db 000h
+step113:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check113
+check113:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_DEF_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_DEF_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_DEF_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_DEF_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step114
+    db 000h
+step114:
+; P65_A_SIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 040h
+    db 0EDh,065h,001h
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check114
+check114:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step115
+    db 000h
+step115:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check115
+check115:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_SIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_SIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_SIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step116
+    db 000h
+step116:
+; P65_A_LIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 049h
+    db 0EDh,065h,001h
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check116
+check116:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step117
+    db 000h
+step117:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check117
+check117:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_LIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_LIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_LIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step118
+    db 000h
+step118:
+; P65_A_SIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 052h
+    db 0EDh,065h,001h
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check118
+check118:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step119
+    db 000h
+step119:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check119
+check119:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_SIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_SIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_SIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_SIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step120
+    db 000h
+step120:
+; P65_A_LIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0DDh,021h,0FFh,0FFh,001h
+    db 05Bh
+    db 0EDh,065h,001h
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check120
+check120:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step121
+    db 000h
+step121:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check121
+check121:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_LIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P65_A_LIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_LIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,000h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,002h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P65_A_LIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step122
+    db 000h
+step122:
+; P66_Z_DEF
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_P66_Z_DEF
+z_P66_Z_DEF:
+    db 0EDh,066h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_P66_Z_DEF
+    db 000h
+a_P66_Z_DEF:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check122
+check122:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step123
+    db 000h
+step123:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check123
+check123:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_DEF_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_DEF_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_Z_DEF_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_DEF_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step124
+    db 000h
+step124:
+; P66_Z_SIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_P66_Z_SIS
+z_P66_Z_SIS:
+    db 040h
+    db 0EDh,066h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_P66_Z_SIS
+    db 000h
+a_P66_Z_SIS:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check124
+check124:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step125
+    db 000h
+step125:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check125
+check125:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_SIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_SIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_Z_SIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step126
+    db 000h
+step126:
+; P66_Z_LIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_P66_Z_LIS
+z_P66_Z_LIS:
+    db 049h
+    db 0EDh,066h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_P66_Z_LIS
+    db 000h
+a_P66_Z_LIS:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check126
+check126:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step127
+    db 000h
+step127:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check127
+check127:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_LIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_LIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_Z_LIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,001h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step128
+    db 000h
+step128:
+; P66_Z_SIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_P66_Z_SIL
+z_P66_Z_SIL:
+    db 052h
+    db 0EDh,066h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_P66_Z_SIL
+    db 000h
+a_P66_Z_SIL:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check128
+check128:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step129
+    db 000h
+step129:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check129
+check129:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_SIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_SIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_Z_SIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_SIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step130
+    db 000h
+step130:
+; P66_Z_LIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 040h,0C3h
+    dw z_P66_Z_LIL
+z_P66_Z_LIL:
+    db 05Bh
+    db 0EDh,066h,0FFh
+    db 0F3h,05Bh,0C3h
+    dw a_P66_Z_LIL
+    db 000h
+a_P66_Z_LIL:
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check130
+check130:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step131
+    db 000h
+step131:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check131
+check131:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_LIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_Z_LIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_Z_LIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,001h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_Z_LIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step132
+    db 000h
+step132:
+; P66_A_DEF
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 0EDh,066h,0FFh
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check132
+check132:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step133
+    db 000h
+step133:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check133
+check133:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_DEF_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_DEF_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_A_DEF_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,001h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_DEF_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step134
+    db 000h
+step134:
+; P66_A_SIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 040h
+    db 0EDh,066h,0FFh
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check134
+check134:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step135
+    db 000h
+step135:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check135
+check135:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_SIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_SIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_A_SIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step136
+    db 000h
+step136:
+; P66_A_LIS
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 049h
+    db 0EDh,066h,0FFh
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check136
+check136:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step137
+    db 000h
+step137:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check137
+check137:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_LIS_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_LIS_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_A_LIS_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,001h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIS_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step138
+    db 000h
+step138:
+; P66_A_SIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 052h
+    db 0EDh,066h,0FFh
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check138
+check138:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step139
+    db 000h
+step139:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check139
+check139:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+6
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_SIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_SIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_A_SIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_SIL_DATA
+    db 031h
+    dw stack+8
+    db 0F3h,05Bh,0C3h
+    dw step140
+    db 000h
+step140:
+; P66_A_LIL
+    db 031h
+    dw stack+8
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 000h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+4
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+5
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+6
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+7
+    db 002h
+    db 03Eh,0A9h
+    db 032h
+    dw stack+8
+    db 002h
+    db 0FDh,021h,000h,000h,002h
+    db 05Bh
+    db 0EDh,066h,0FFh
+    db 03Ah
+    dw stack+4
+    db 002h
+    db 032h
+    dw longcopy
+    db 000h
+    db 03Ah
+    dw stack+5
+    db 002h
+    db 032h
+    dw longcopy+1
+    db 000h
+    db 03Ah
+    dw stack+6
+    db 002h
+    db 032h
+    dw longcopy+2
+    db 000h
+    db 03Ah
+    dw stack+7
+    db 002h
+    db 032h
+    dw longcopy+3
+    db 000h
+    db 03Ah
+    dw stack+8
+    db 002h
+    db 032h
+    dw longcopy+4
+    db 000h
+    db 040h,0C3h
+    dw check140
+check140:
+    db 0EDh,073h
+    dw snap_sps
+    db 0EDh,07Bh
+    dw saved_sps
+    db 0F3h,05Bh,0C3h
+    dw step141
+    db 000h
+step141:
+; SNAP_SPL
+    db 0EDh,073h
+    dw snap_spl
+    db 000h
+    db 0EDh,07Bh
+    dw saved_spl
+    db 000h
+    db 040h,0C3h
+    dw check141
+check141:
+    db 02Ah
+    dw snap_sps
+    db 011h
+    dw stack+8
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_LIL_SP
+    db 02Ah
+    dw snap_spl
+    db 011h
+    dw stack+5
+    db 0B7h,0EDh,052h
+    db 0C2h
+    dw fail_P66_A_LIL_SP
+    db 03Ah
+    dw snap_spl+2
+    db 0FEh,002h,0C2h
+    dw fail_P66_A_LIL_SP
+    db 03Ah
+    dw longcopy
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw longcopy+1
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw longcopy+2
+    db 0FEh,0FFh,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw longcopy+3
+    db 0FEh,001h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw longcopy+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw stack+4
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw stack+5
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw stack+6
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw stack+7
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 03Ah
+    dw stack+8
+    db 0FEh,0A9h,0C2h
+    dw fail_P66_A_LIL_DATA
+    db 0FBh
+    db 011h
+    dw passmsg
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L02_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L02_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L02_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L02_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L02_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L02_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L02_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L02_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L02_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L02_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L02_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L12_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L12_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L12_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L12_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L12_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L12_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L12_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L12_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L12_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L12_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L12_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L22_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L22_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L22_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L22_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L22_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L22_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L22_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L22_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L22_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L22_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L22_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L32_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L32_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L32_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L32_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L32_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L32_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L32_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L32_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L32_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L32_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L32_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L55_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L55_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L55_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L55_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L55_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L55_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L55_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L55_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L55_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L55_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L55_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L03_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L03_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L03_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L03_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L03_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L03_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L03_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L03_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L03_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L03_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L03_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L13_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L13_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L13_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L13_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L13_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L13_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L13_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L13_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L13_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L13_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L13_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L23_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L23_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L23_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L23_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L23_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L23_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L23_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L23_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L23_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L23_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L23_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L54_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L54_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L54_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L54_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L54_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L54_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L54_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L54_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L54_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L54_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L54_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_Z_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L33_Z_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_Z_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L33_Z_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_Z_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L33_Z_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_Z_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L33_Z_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_Z_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L33_Z_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_A_DEF:
+    db 0FBh
+    db 011h
+    dw msg_L33_A_DEF
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_A_SIS:
+    db 0FBh
+    db 011h
+    dw msg_L33_A_SIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_A_LIS:
+    db 0FBh
+    db 011h
+    dw msg_L33_A_LIS
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_A_SIL:
+    db 0FBh
+    db 011h
+    dw msg_L33_A_SIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_L33_A_LIL:
+    db 0FBh
+    db 011h
+    dw msg_L33_A_LIL
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_DEF_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_DEF_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_DEF_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_DEF_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_SIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_SIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_SIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_SIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_LIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_LIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_LIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_LIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_SIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_SIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_SIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_SIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_LIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_LIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_Z_LIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_Z_LIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_DEF_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_DEF_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_DEF_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_DEF_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_SIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_SIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_SIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_SIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_LIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_LIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_LIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_LIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_SIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_SIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_SIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_SIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_LIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_LIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P65_A_LIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P65_A_LIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_DEF_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_DEF_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_DEF_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_DEF_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_SIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_SIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_SIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_SIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_LIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_LIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_LIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_LIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_SIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_SIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_SIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_SIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_LIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_LIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_Z_LIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_Z_LIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_DEF_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_DEF_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_DEF_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_DEF_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_SIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_SIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_SIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_SIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_LIS_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_LIS_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_LIS_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_LIS_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_SIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_SIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_SIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_SIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_LIL_SP:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_LIL_SP
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+fail_P66_A_LIL_DATA:
+    db 0FBh
+    db 011h
+    dw msg_P66_A_LIL_DATA
+    db 00Eh,009h,0CDh,005h,000h
+    db 0C3h
+    dw done
+done:
+    db 0FDh,0E1h,0DDh,0E1h,0C9h
+startmsg:
+    db 041h,044h,04Ch,033h,031h,045h,020h,053h,054h,041h,052h,054h,00Dh,00Ah,024h
+passmsg:
+    db 041h,044h,04Ch,033h,031h,045h,020h,050h,041h,053h,053h,00Dh,00Ah,024h
+msg_L02_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L02_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L02_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L02_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L02_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L02_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L02_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L02_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L02_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L02_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,032h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L12_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L12_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L12_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L12_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L12_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L12_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L12_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L12_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L12_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L12_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,032h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L22_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L22_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L22_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L22_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L22_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L22_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L22_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L22_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L22_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L22_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,032h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L32_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L32_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L32_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L32_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L32_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L32_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L32_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L32_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L32_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L32_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,032h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L55_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L55_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L55_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L55_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L55_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L55_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L55_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L55_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L55_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L55_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,035h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L03_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L03_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L03_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L03_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L03_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L03_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L03_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L03_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L03_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L03_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,030h,033h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L13_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L13_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L13_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L13_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L13_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L13_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L13_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L13_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L13_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L13_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,031h,033h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L23_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L23_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L23_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L23_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L23_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L23_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L23_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L23_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L23_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L23_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,032h,033h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L54_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L54_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L54_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L54_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L54_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L54_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L54_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L54_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L54_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L54_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,035h,034h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L33_Z_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,05Ah,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L33_Z_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,05Ah,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L33_Z_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,05Ah,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L33_Z_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,05Ah,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L33_Z_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_L33_A_DEF:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,041h,05Fh,044h,045h,046h,00Dh,00Ah,024h
+msg_L33_A_SIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,041h,05Fh,053h,049h,053h,00Dh,00Ah,024h
+msg_L33_A_LIS:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,041h,05Fh,04Ch,049h,053h,00Dh,00Ah,024h
+msg_L33_A_SIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,041h,05Fh,053h,049h,04Ch,00Dh,00Ah,024h
+msg_L33_A_LIL:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,04Ch,033h,033h,05Fh,041h,05Fh,04Ch,049h,04Ch,00Dh,00Ah,024h
+msg_P65_Z_DEF_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,044h,045h,046h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_Z_DEF_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,044h,045h,046h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_Z_SIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,053h,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_Z_SIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,053h,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_Z_LIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,04Ch,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_Z_LIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,04Ch,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_Z_SIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,053h,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_Z_SIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,053h,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_Z_LIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_Z_LIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_A_DEF_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,044h,045h,046h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_A_DEF_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,044h,045h,046h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_A_SIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,053h,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_A_SIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,053h,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_A_LIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,04Ch,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_A_LIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,04Ch,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_A_SIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,053h,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_A_SIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,053h,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P65_A_LIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,04Ch,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P65_A_LIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,035h,05Fh,041h,05Fh,04Ch,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_Z_DEF_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,044h,045h,046h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_Z_DEF_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,044h,045h,046h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_Z_SIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,053h,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_Z_SIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,053h,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_Z_LIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,04Ch,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_Z_LIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,04Ch,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_Z_SIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,053h,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_Z_SIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,053h,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_Z_LIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_Z_LIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,05Ah,05Fh,04Ch,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_A_DEF_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,044h,045h,046h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_A_DEF_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,044h,045h,046h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_A_SIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,053h,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_A_SIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,053h,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_A_LIS_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,04Ch,049h,053h,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_A_LIS_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,04Ch,049h,053h,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_A_SIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,053h,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_A_SIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,053h,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+msg_P66_A_LIL_SP:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,04Ch,049h,04Ch,05Fh,053h,050h,00Dh,00Ah,024h
+msg_P66_A_LIL_DATA:
+    db 041h,044h,04Ch,033h,031h,045h,020h,046h,041h,049h,04Ch,020h,050h,036h,036h,05Fh,041h,05Fh,04Ch,049h,04Ch,05Fh,044h,041h,054h,041h,00Dh,00Ah,024h
+snap:
+    db 000h,000h,000h
+saved_sps:
+    db 000h,000h
+saved_spl:
+    db 000h,000h,000h
+snap_sps:
+    db 000h,000h
+snap_spl:
+    db 000h,000h,000h
+stack:
+    db 000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
+longcopy:
+    db 000h,000h,000h,000h,000h

@@ -443,8 +443,8 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire stack_page = stack_main_page || stack_index_page;
   // v050e12: native LEA/PEA use the existing IX/IY signed-displacement
   // low-word path. PEA adds the same third stack cycle as PUSH rr.
-  wire lea24 = native_ctrl && page_is_ed && op_lea;
-  wire pea24 = native_ctrl && page_is_ed && op_pea;
+  wire lea24 = data_long && page_is_ed && op_lea;
+  wire pea24 = data_long && page_is_ed && op_pea;
   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
   // Decode opcode classes before page qualification. CALL/RET/RST
   // keep the native-only guard; DD/FD use only their index classes.
@@ -577,7 +577,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   // DD/FD 31/37/3E/3F select the opposite/same index register.
   // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
   wire ind_rr_index = page_is_index;
-  wire ind_rr_opcode = native_ctrl && (page_is_ed || ind_rr_index) &&
+  wire ind_rr_opcode = data_long && (page_is_ed || ind_rr_index) &&
                        (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
   wire ind_rr_read = !inst_reg[3];
   wire ind_rr_to_iy = ind_rr_index ?

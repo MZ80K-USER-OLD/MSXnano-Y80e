@@ -1,0 +1,102 @@
+N12a1 isolation: N12 + three instruction-width qualifications only.
+N12 immediate and absolute A LD semantics retained exactly.
+== check_native_n7b1 ==
+PASS PC bank: 32,768 exhaustive binary select/data combinations
+PASS address ALU: 2,048 exhaustive binary opcode/data combinations
+PASS address bank: 32 exhaustive binary select/data combinations
+PASS address launch: 16,384 exhaustive binary select/data combinations
+NOTE: evaluated extracted RTL equations in a binary model; simulator/timing not executed.
+== check_native_n7c1 ==
+PASS stack instruction/state/page and extra-cycle decode: 262,144 combinations
+PASS PC relative bank selection: 1,024 combinations
+PASS SP bank priority and wrap: 8,192 combinations
+PASS N7c1 equations: 271,360 combinations total
+NOTE: binary expression comparison only; not RTL simulation or a timing report.
+== check_native_n10b_blockio ==
+PASS masks / ED / data width: 32,768 combinations
+PASS ED 82: sequence / word writes / repeat
+PASS ED 83: sequence / word writes / repeat
+PASS ED 84: sequence / word writes / repeat
+PASS ED 8A: sequence / word writes / repeat
+PASS ED 8B: sequence / word writes / repeat
+PASS ED 8C: sequence / word writes / repeat
+PASS ED 92: sequence / word writes / repeat
+PASS ED 93: sequence / word writes / repeat
+PASS ED 94: sequence / word writes / repeat
+PASS ED 9A: sequence / word writes / repeat
+PASS ED 9B: sequence / word writes / repeat
+PASS ED 9C: sequence / word writes / repeat
+PASS ED A2: sequence / word writes / repeat
+PASS ED A3: sequence / word writes / repeat
+PASS ED A4: sequence / word writes / repeat
+PASS ED AA: sequence / word writes / repeat
+PASS ED AB: sequence / word writes / repeat
+PASS ED AC: sequence / word writes / repeat
+PASS ED B2: sequence / word writes / repeat
+PASS ED B3: sequence / word writes / repeat
+PASS ED B4: sequence / word writes / repeat
+PASS ED BA: sequence / word writes / repeat
+PASS ED BB: sequence / word writes / repeat
+PASS ED BC: sequence / word writes / repeat
+PASS ED C2: sequence / word writes / repeat
+PASS ED C3: sequence / word writes / repeat
+PASS ED CA: sequence / word writes / repeat
+PASS ED CB: sequence / word writes / repeat
+PASS boundary arithmetic: 9,216 combinations
+NOTE: static control table and binary arithmetic model; no compiled RTL simulation or timing.
+== check_native_n10b ==
+PASS actual CONTROL: 20 repeat opcodes / four width prefixes / ED fetch sequence
+PASS capture/restart select with CE and WAIT hold: 192 binary combinations
+PASS restart/normal completion, 16/24-bit boundary model: 536,576 cases
+LIMIT: source checks and Python model only; actual RTL interrupt/DMA bench and Gowin were not run.
+== check_native_n11b2 ==
+PASS WR1A ALUB: 44 -> 42 patterns; conflicting overlap 16 -> 0; 4096/4096 first-match unchanged
+PASS reported failure model B=01 H=0C: 0C -> 00
+PASS reported failure model B=02 H=0C: 0D -> 01
+PASS reported failure model B=01 H=FF: FE -> 00
+PASS corrected selection model: 65536 B/H combinations
+== check_native_n11b3 ==
+PASS DEC2 4096/4096 first-match preserved, conflicting inputs 8 -> 0 (legal ED page: 1 -> 0)
+PASS ED34 TST (HL) selects ADR2 only; 7 register TST opcodes select IF1B only
+LIMIT: binary correlated predecode model; no RTL simulation or hardware results.
+PASS ED34 TST (HL) address, memory read, AND and flag controls, no A write
+== check_parallel_decode ==
+/workspace/scratch/b1f6b6c35770/native_N12a1/fpga/Y80e_ADL/core_src Counter({'binary_inputs': 486016, 'explicit_labels': 4203, 'all_cases': 172, 'annotated': 153})
+== check_native_n11c ==
+PASS reused INTR write / ED45/4D read controls including SPL step, byte lanes and commit
+PASS N11c mode capture, loop, stack byte and PC bank connections
+PASS independent push/pop frame model: 786,432 combinations; markers 00/01/02/03, 64KiB/16MiB wrap
+PASS RUN11C = RUN11B + ADL28R (38); ADL28V/S separate
+LIMIT: static source checks and independent models only; no RTL execution or Gowin timing.
+== check_native_n11d ==
+PASS 9 CALL, 8 RST, 9 RET and ED45/4D control tables; conditions preserve raw branch control
+PASS extracted phase/stack-selection equations vs independent byte order and pointer model: 3,888 cases
+PASS control overrides: no new transaction on split header; reselect SP before ADR2; short CALL does not fetch an extra byte
+PASS RUN11D = RUN11C + ADL28C (39); four separate IRQ tests
+LIMIT: static checks only; simulator, Gowin and real board not run.
+== check_native_n11d1 ==
+PASS ED4C: registered ALUB_BC, MLT -> IF1B
+PASS ED5C: registered ALUB_DE, MLT -> IF1B
+PASS ED6C: registered ALUB_HL, MLT -> IF1B
+PASS ED7C: registered ALUB_SP, MLT -> IF1B
+PASS extracted MLT operand/product: 524,288 cases
+PASS MLT SP: 10 mode/prefix cases
+PASS phase clear/hold and original SP selector: 162 reachable steps
+PASS RUN11D1: 39 previous COMs plus ADL18S = 40; IRQ tests remain separate
+LIMIT: extracted expressions and phase model only; HDL simulation, Gowin and board not run.
+== check_native_n11e ==
+PASS extracted IM0 mode / ACK / opcode / CE predicates: 12,288 combinations
+PASS dispatch / existing MAIN page capture / no premature stack write / IEF / mode-marker wiring
+PASS existing MAIN CALL and 8 RST decode paths
+PASS independent IM0 frame/stack boundary model: 18,432 combinations
+PASS ADL29I binary mode switching/restore and 40 original COM entries
+LIMIT: static checks/independent model only; no compiled RTL, Gowin or hardware.
+== check_native_n12 ==
+PASS extracted opcode/page/width predicates: 23,040 combinations
+PASS actual CONTROL: 8 conditional JP / 3 register-indirect JP paths
+PASS commit/WAIT/mode/target-bank model: 3,456 combinations
+PASS independent assembly ADL30J: 5391 bytes / 64 cases
+PASS independent assembly ADL30R: 1131 bytes / 12 cases
+PASS RUN12: existing 40 COM + ADL30J + ADL30R = 42
+LIMIT: source/model and byte checks only, not RTL simulation, Gowin, or board.
+No simulator/Gowin/hardware execution. This is a comparison build.
