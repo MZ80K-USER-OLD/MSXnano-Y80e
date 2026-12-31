@@ -1,79 +1,28 @@
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -834,8 +834,11 @@
- 
-   assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
-                     cflg_en) && !wait_st;
--  wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
--                   (page_is_ed) && ld_ctrl && !wait_st;
-+  // N12b: commit these ED control operations on the accepted DEC2
-+  // transition. wait_st is the previous CE's stall history, so it
-+  // may still be high on WAIT release. ld_ctrl alone qualifies commit.
-+  wire ed_ctrl_commit = (state_reg == `sDEC2) && page_is_ed && ld_ctrl;
-+  wire mb_commit = adl_mode && ed_ctrl_commit;
-   // N12: native or width-prefixed conditional JP consumes the third
-   // immediate (if imm_long), even if the condition is false.
-   // Preserve the original unprefixed Z80 JP cc datapath.
-@@ -963,7 +966,7 @@
-       prefix_imm_long <= 1'b0;
-       prefix_pending <= 1'b0;
-     end else if (cpu_ce && ld_ctrl) begin
--      if (state_reg == `sDEC2 && page_is_ed && !wait_st) begin
-+      if (ed_ctrl_commit) begin
-         if (inst_reg == 8'h7d) madl_mode <= 1'b1;
-         if (inst_reg == 8'h7e) madl_mode <= 1'b0;
-       end
-@@ -1122,7 +1125,7 @@
-         rr_reg  <= data_bus[15:8];
- `ifdef RREG_EMU
-       else
--        rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && !dmar_reg && !wait_st};
-+        rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && (!dmar_reg || prefix_pending) && !wait_st};
- `endif
-       if (ld_sp) begin
-         if (stack_use_long) begin
---- a/fpga/Y80e_ADL/core_src/y80_top.v
-+++ b/fpga/Y80e_ADL/core_src/y80_top.v
-@@ -118,6 +118,13 @@
-   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
-   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
-   wire jp_third, prefix_pending;
-+  // N12b: the IF1B following a width prefix is still part of the
-+  // current instruction, not an interrupt/DMA acceptance boundary.
-+  // Keep the raw request registers in DATAPATH; mask their use by
-+  // all three bus/state consumers until the following opcode is read.
-+  // prefix_pending is set on accepted width DEC1 and cleared in IF1B.
-+  wire boundary_dmar = dmar_reg && !prefix_pending;
-+  wire boundary_intr = intr_reg && !prefix_pending;
-   wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop, mix_ret_head;
-   wire rd_nxt_raw;
-   assign rd_nxt = ((abs_rr_loop || stack_loop || im2_vec_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
-@@ -215,7 +222,7 @@
-                       .ivec_rd(ivec_rd), .mem_addr_out(mem_addr_out),
-                       .mem_data_out(mem_data_out), .mem_rd(mem_rd), .mem_tran(mem_tran),
-                       .mem_wr(mem_wr), .reti_tran(reti_tran), .t1(t1),
--                      .addr_reg_in(addr_reg_in), .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(dmar_reg),
-+                      .addr_reg_in(addr_reg_in), .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(boundary_dmar),
-                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
-                       .halt_nxt(halt_nxt), .if_frst(if_frst), .inta_frst(inta_frst),
-                       .io_data_in(io_data_in), .ivec_data_in(ivec_data_in),
-@@ -230,7 +237,7 @@
-   /*                                                                                       */
-   /*****************************************************************************************/
-   machine  MACHINE  ( .ld_ctrl(ld_ctrl), .state_reg(state_reg), .wait_st(wait_st),
--                      .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(dmar_reg), .intr_reg(intr_reg),
-+                      .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(boundary_dmar), .intr_reg(boundary_intr),
-                       .ld_inta(ld_inta), .ld_wait(ld_wait), .resetb(resetb),
-                       .state_nxt(state_nxt), .wait_req(wait_req) );
- 
-@@ -251,8 +258,8 @@
-                       .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt_raw), .rreg_en(rreg_en_raw), .sflg_en(sflg_en),
-                       .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
-                       .wr_addr(wr_addr_raw), .wr_frst(wr_frst), .zflg_en(zflg_en),
--                      .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
--                      .intr_reg(intr_reg), .page_reg(page_reg), .par_bit(par_bit),
-+                      .carry_bit(carry_bit), .dmar_reg(boundary_dmar), .inst_reg(inst_reg),
-+                      .intr_reg(boundary_intr), .page_reg(page_reg), .par_bit(par_bit),
-                       .sign_bit(sign_bit), .state_reg(state_reg), .tflg_reg(tflg_reg),
-                       .vector_int(vector_int), .xhlt_reg(xhlt_reg), .zero_bit(zero_bit),
-                       .int_req(int_req) );
+@@ -322,7 +322,10 @@
+   // CALL suffix encodes caller width in bit 3 and target width in bit 4.
+   // RST uses the normal first (operand) suffix for target width.
+   wire mixed_call = (prefix_valid || im0_mixed) && page_is_main && op_call;
+-  wire mixed_rst = (prefix_valid || im0_mixed) && page_is_main && op_rst;
++  // N12c3: MADL=1 also saves the originating mode on a bare RST.
++  // The destination still follows data_long (ADL if no suffix).
++  wire mixed_rst = (prefix_valid || im0_mixed || madl_mode) &&
++                   page_is_main && op_rst;
+   wire mixed_push = mixed_call || mixed_rst;
+   wire mix_dest_long = mixed_call ? imm_long : data_long;
+   wire ctrl_call = (native_ctrl && page_is_main && op_call) || mixed_call;
+@@ -448,8 +451,12 @@
+   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
+   // Decode opcode classes before page qualification. CALL/RET/RST
+   // keep the native-only guard; DD/FD use only their index classes.
++  // Mixed CALL/RST already repeat WR1B with mix_push_phase.
++  // Do not also request the ordinary third-byte loop on their final
++  // WR1B (including MADL bare RST and mixed IM0 CALL/RST).
+   wire stack_main_push_op = op_push_main ||
+-                           (native_ctrl && (op_call || op_rst));
++                           (native_ctrl && !im0_mixed &&
++                            (op_call || (op_rst && !madl_mode)));
+   wire stack_main_pop_op = op_pop_main || (native_ctrl && op_ret);
+   wire stack_push = ctrl_irq || mixed_push || pea24 || (data_long &&
+                     ((stack_main_page && stack_main_push_op) ||

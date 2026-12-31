@@ -1,74 +1,64 @@
-Y80e v0.5.0n12b — 幅プリフェクス境界・ED制御命令のWAIT解除
-===========================================================
-基準: N12a4 (ユーザー実機報告: Place Option=0、新規合成警告なし、
-MSXロゴ・MSX-DOS起動、RUN12A4.BAT 48本全PASS・DOS復帰、
-SofaRun・Space Manbow動作、Timing Report取得)。
-Fmax/Logic等のレポート数値は未提示。
+v0.5.0n12c3 — MADL RST frame completion (TRAP deferred)
 
-変更対象: ADL版のRTL 2ファイルのみ
+【基準】N12c1（実機認証済み、RUN12C1.BAT 57本PASS）。
+N12c2 TRAPパッチは保留。適用しない。N12c2を適用済みならN12c1に
+戻してから適用（datapath.vとy80_top.vを両方復元）。
+
+【修正】
+1. MADL=1の無接頭RSTでも、従来のmixed_rst経路を選ぶ。
+   通常のRSTの宛先幅はADLに従い、RST前後のADLは変化しない。
+   ADL=0: SPSにPC[15:0]、SPLに02h。
+   ADL=1: SPLにPC[23:0]、SPLに03h。
+   明示的なRST.S/Lは従来の接頭辞・退避処理を維持。
+2. mixed CALL/RSTのWR1B反復と通常3バイトWR1B反復を排他にする。
+   N12c3で新しくmixed化されたRST、およびmixed IM0 CALL/RSTの
+   二重反復を防ぐ。通常CALL、MADL=0の通常RST、通常PUSH/POPは変更なし。
+
+Zilog eZ80 CPU User Manual UM007715-0415 p29-30 (RST), p34
+(Mixed-Memory Mode Applications), p39-40 (IM0), p75 (RST summary)。
+https://www.zilog.com/docs/UM0077.pdf
+TRAP、未定義命令、割込ベクタ形式、既存割込・命令デコード表は変更なし。
+通常ALU、Address ALU、約2クロック単位の基本実行、クロック、MCP/SDC、
+ラッパー、SDRAM、VDP、非ADL版、Gowinビルド設定は変更なし。
+MADL RSTで必要となる追加スタック書込みのみ増える。
+
+【適用】
+N12c1をGit Commitまたは保存してから次の1ファイルを相対パス通りに上書き。
   fpga/Y80e_ADL/core_src/datapath.v
-  fpga/Y80e_ADL/core_src/y80_top.v
+changes.diffは差分確認用。適用不要。
+Gowin ADL版、既存Include Path、Place Option=0でビルド。
+SDにtests/ADL34R.COMとtests/RUN12C3.BATを追加。
+前57本は既存のものを使用（全バイナリ一致確認済み）。
+RUN12C3.BATだけを一度実行し、58本の全PASSとDOSプロンプト復帰を確認。
+ADL34Rは8種類のRST×無接頭/LIL×MADL=0/1の32ケースを検査。
+PC/退避バイト順/モードバイト/SPL境界/正しいベクタ/RET・RET.Lでの復帰。
+FAIL CASE=01..20は16進のケース番号。ASMのcase名を参照。
+CASE=F1..F4はMBASE・private bank分離・ベクタ設定の前置検査。
 
-1. SIS/LIS/SIL/LILの直後の命令取得(IF1B)は同じ命令の一部。
-   既存のprefix_pendingを用い、IRQ/NMI/DMAの保留要求を
-   この区間の状態遷移と外部バスの受付判断から除外する。
-   DATAPATHの生の保留信号はそのまま保持経路に接続する。
-   通常の命令境界では従来と同じ受付・DMA優先順位を維持。
-   RREG_EMU時、DMA保留中でも継続命令取得をR更新対象にする。
-   実機で問題を再現した変更ではなく静的監査による防御的変更。
-2. ED6D/6EのMBASE書込/読出、ED7D/7EのSTMIX/RSMIX。
-   WAIT解除時のDEC2の更新をld_ctrlで判定し、前回CEの
-   WAIT履歴(wait_st)による取りこぼしを防ぐ。
-   非ADLでのMBASEアクセス条件は維持。
-3. 新規FF、ALU、クロック、SDC/MCP、wrapper、SDRAM、
-   VDP、非ADL版の変更はなし。合成回路量・Fmaxは未測定。
+【安全上の備考】
+ADL34RはMBASEを01に設定、bank00がMSX空間から分離されていることを
+COM予約バイトで確認後にのみ、private bank00の00..3Fを退避して8ベクタを
+一時設置。終了時に元バイト、SPL、MADL=0、MB=0、ADL=0へ復元。
+MSX BIOSベクタへ意図的に書き込まない。短い宛先のRSTは実機テスト対象外
+（MSXベクタを変更しないため）。CPU単体シミュレーション用テストに含む。
+未知のRTL不具合時の予期せぬメモリ書込み・停止は完全には排除できない。
+SDのバックアップを推奨。最初のFAIL表示を記録。フリーズ時はリセットし
+N12c1のビットストリームへの復帰で切り分ける。
 
-適用:
-  1. N12a4のソースとbitstreamをCommitまたは比較用保存。
-     BASE_N12A4_SHA256SUMSは基準RTLの照合用。
-  2. 上記2ファイルのみ上書き。changes.diffは確認用。
-     上書きとdiff適用を重ねない。
-  3. Gowin Place Option=0で1回ビルド。
-  4. SDカードにtests直下の7 COMとRUN12B.BATをコピー。
-     ADL32P/Qは新規、5つのIRQテストは従来のもの。
-     従来48本のCOMは削除しない。SOURCEはSDへ不要。
-  5. MSXロゴ表示とMSX-DOS起動を確認。
-     RUN12B.BATを1回実行。55本のPASSとDOS復帰を確認。
-     別バッチと同じCOMの個別実行は不要。
-  6. SofaRun・Space Manbow・Timing Reportを確認。
-     Z80BENCHは性能測定段階まで不要。
+【ローカル検証】
+実際のRTLの述語比較81,929組、mixedフレームモデル2,520組、
+8 RST+CALLのCONTROL表、COM独立組立・全32ケース、58本重複なしPASS。
+独立命令モデルで正常32ケース、モードバイト欠落・PC不正・誤ベクタ・
+バンクaliasの注入に対するFAIL検出と復元を確認。実RTL動作ではない。
+旧N12/N12b/N12c1の機能静的回帰はPASS（過去の版固有の完全一致検査のみ
+現在の版に適用できないため除外。N12c1対N12c3の全RTL比較はPASS）。
+Icarus Verilog/vvpがないため、HDLコンパイル、RTLシミュレーション、
+Gowin合成・配置配線、実機を未実施。sim/は任意検証用でGowinへは追加不要。
+run_native_n12c3.shは全ソース・従来57 COM・RUN12C1.BATがある
+プロジェクトで実行する。CPU単体ベンチ96ケースは未実行。
 
-新規テスト:
- - ADL32P: Z80/ADL起点 × 4幅 × 4種類 = 32グループ。
-   即値LD、DD CB、FD CB、CBと幅指定の組合せ、
-   続く無指定命令の幅・取得長・結果、バンク別メモリを検査。
- - ADL32Q: MSX BIOSのIM1割込みを有効にして混合幅命令を
-   繰り返し実行。BIOS JIFFYの変化が4tick以上必要。
-   NO_IRQ時はVDP割込みの発生状況も要調査。
-   このテストだけでは割込み到着位相を全網羅したことにならない。
- - 既存5本 ADL27V/B、ADL28V/S、ADL29IもRUN12Bに統合。
-   RUN12Bは55本すべて異なるCOM。重複実行不要。
-   FAILが出たらCOM名と全文、フリーズなら最後のSTARTを記録。
-
-静的検証: sim/VALIDATION_N12B.txt
-   15スクリプトPASS。追加分は境界論理128組合せ、
-   WAIT解除・CE間隔・ED制御モデル11,520ケース、
-   N12a4との差分厳密照合、2 COMの独立再組立、バッチ55本照合。
-   simのスクリプトは完全なN12a4プロジェクトに上書きして使う
-   (既存のRTL、COM、旧BATおよびSOURCEも必要)。
-   比較用兄弟ディレクトリnative_N12a4があれば差分照合も実施。
-   sim/run_native_n12b.shはIcarus Verilog用の指向性ベンチを
-   2本実行する。WAIT解除テストと保留ラッチ注入テスト。
-   Icarus/Verilatorがないため、このベンチは未実行。
-   Gowinの合成・配置配線、実機での動作は未実施。
-   外部DMA/NMI要求の位相・WAITストールの実RTL検証は残る。
-
-黒画面等の場合は保存したN12a4 bitstream/ソースに戻して比較。
-N12a4、N12bのTiming Reportも保存し、Fmax/Logicを比較する。
-
-残工程:
- N12b  幅プリフェクス・IRQ/WAIT/DMA境界 (今回)
- N12c  eZ80互換性最終監査、TRAP/未定義命令方針、残規模の確定
- N13   CPU/ラッパー高速化、Logic削減
- N14   Z80BENCH/BASIC性能測定、正式版整理
- 次段階のテストは監査結果を踏まえまとめて作る。
+【残り工程】
+N12c3: 実機58本・CPUタイミング評価。必要に応じてmixed RST修正。
+N13: CPU回路規模・Fmaxの改善。N12c1 CPU Fmax=54.414MHz、余裕+0.141ns。
+N14: BASIC/Z80BENCH性能測定、互換性総合検証。
+v0.5.0: 正式版。TRAPは未実装・保留として仕様に明記。

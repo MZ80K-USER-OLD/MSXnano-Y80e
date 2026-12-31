@@ -322,7 +322,10 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   // CALL suffix encodes caller width in bit 3 and target width in bit 4.
   // RST uses the normal first (operand) suffix for target width.
   wire mixed_call = (prefix_valid || im0_mixed) && page_is_main && op_call;
-  wire mixed_rst = (prefix_valid || im0_mixed) && page_is_main && op_rst;
+  // N12c3: MADL=1 also saves the originating mode on a bare RST.
+  // The destination still follows data_long (ADL if no suffix).
+  wire mixed_rst = (prefix_valid || im0_mixed || madl_mode) &&
+                   page_is_main && op_rst;
   wire mixed_push = mixed_call || mixed_rst;
   wire mix_dest_long = mixed_call ? imm_long : data_long;
   wire ctrl_call = (native_ctrl && page_is_main && op_call) || mixed_call;
@@ -448,8 +451,12 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
   // Decode opcode classes before page qualification. CALL/RET/RST
   // keep the native-only guard; DD/FD use only their index classes.
+  // Mixed CALL/RST already repeat WR1B with mix_push_phase.
+  // Do not also request the ordinary third-byte loop on their final
+  // WR1B (including MADL bare RST and mixed IM0 CALL/RST).
   wire stack_main_push_op = op_push_main ||
-                           (native_ctrl && (op_call || op_rst));
+                           (native_ctrl && !im0_mixed &&
+                            (op_call || (op_rst && !madl_mode)));
   wire stack_main_pop_op = op_pop_main || (native_ctrl && op_ret);
   wire stack_push = ctrl_irq || mixed_push || pea24 || (data_long &&
                     ((stack_main_page && stack_main_push_op) ||
@@ -850,7 +857,9 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire ctrl_indirect = (adl_mode || prefix_valid) && stack_page && inst_reg == 8'he9;
   wire jp_indirect_commit = ctrl_indirect && state_reg == `sPCO &&
                             ld_ctrl && !wait_st;
-  wire ctrl_rel = native_ctrl && page_is_main &&
+  // N12c1: relative branches retain the persistent PC width. A width
+  // suffix does not change ADL for JR/DJNZ or their signed displacement.
+  wire ctrl_rel = adl_mode && page_is_main &&
                   (inst_reg == 8'h10 || inst_reg == 8'h18 ||
                    (inst_reg & 8'he7) == 8'h20);
   // A signed byte can cross a 64 KiB boundary only from 00xx/FFxx.

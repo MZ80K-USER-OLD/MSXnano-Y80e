@@ -118,6 +118,11 @@ if base.is_dir():
     norm=d[:a]+"  wire mb_commit = adl_mode && (state_reg == `sDEC2) &&\n                   (page_is_ed) && ld_ctrl && !wait_st;\n"+d[b:]
     norm=norm.replace('if (ed_ctrl_commit) begin','if (state_reg == `sDEC2 && page_is_ed && !wait_st) begin')
     norm=norm.replace('rreg_en && (!dmar_reg || prefix_pending) && !wait_st','rreg_en && !dmar_reg && !wait_st')
+    if root.name == 'native_N12c1':
+        norm=norm.replace('  // N12c1: relative branches retain the persistent PC width. A width\n'
+                          '  // suffix does not change ADL for JR/DJNZ or their signed displacement.\n'
+                          '  wire ctrl_rel = adl_mode && page_is_main &&',
+                          '  wire ctrl_rel = native_ctrl && page_is_main &&')
     assert norm==old_d
     assert all((base/f.name).read_bytes()==f.read_bytes() for f in src.glob('*.v') if f.name not in ('datapath.v','y80_top.v'))
     print('PASS exact RTL diff vs N12a4: only prefix boundary and ED commit/R update')

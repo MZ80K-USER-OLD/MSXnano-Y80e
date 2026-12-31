@@ -1,0 +1,14 @@
+PASS exact N12c1 RTL diff: two predicates only; no TRAP logic
+PASS actual decoder predicates: 81,929 mode/page/opcode/suffix/IM0 cases
+PASS extracted mixed frame phase/loop/byte selects vs independent reference: 2,520 boundary cases
+PASS 8 RST + CALL raw CONTROL stack paths
+PASS ADL34R independent assembly / 32 exact RST instructions; RUN12C3 = 58 unique COMs
+LIMIT: extracted source/model checks only, no compiled RTL, Gowin or hardware.
+PASS model harness normal : ADL34R PASS RSTs 32 steps 2436
+PASS model harness no_marker : ADL34R FAIL CASE=02 RSTs 2 steps 462
+PASS model harness frame : ADL34R FAIL CASE=01 RSTs 1 steps 410
+PASS model harness vector : ADL34R FAIL CASE=01 RSTs 1 steps 392
+PASS model harness alias : ADL34R FAIL CASE=F2 RSTs 0 steps 101
+PASS old 57 COM images byte-identical
+PASS N12/N12b/N12c1 functional static regressions (old revision-specific exact-diff check skipped; exact N12c1 -> N12c3 comparison passed)
+NOT RUN: compiled Verilog, CPU-only bench (96 cases), Gowin timing/synthesis, physical hardware
