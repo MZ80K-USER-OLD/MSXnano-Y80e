@@ -545,7 +545,8 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire upper_step_wr = data_long && (state_reg == `sIF1B) && !wait_st &&
                        opcode_pair[12] && !inst_reg[2] && opcode_pair[3];
   wire upper_imm_wr = ld_ctrl && !wait_st &&
-                      (state_reg == `sOF2B) && jp_third && ld_imm24;
+                      (state_reg == `sOF2B) &&
+                      ((jp_third && ld_imm24) || ld_imm_zero);
   // N2: the native ALUMATH result supplies both low and upper lanes.
   // Keep the old raw-carry observation available to regression probes.
   wire rr_math_sub = (aluop_reg == `ALUOP_SBC);
@@ -610,9 +611,9 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire [2:0] abs_rr_dest = ind_rr_opcode ? ind_rr_dest :
                            (page_is_dd) ? 3'd3 :
                            (page_is_fd) ? 3'd4 :
-                           (abs_sp_opcode || (imm_sp_opcode && ld_imm24)) ? 3'd5 :
+                           (abs_sp_opcode || (imm_sp_opcode && ld_imm_dest)) ? 3'd5 :
                            stack_af ? 3'd6 :
-                           (page_is_ed || stack_push || stack_pop || ld_imm24) ?
+                           (page_is_ed || stack_push || stack_pop || ld_imm_dest) ?
                            {1'b0, inst_reg[5:4]} : 3'd2;
   // N7b2: decode the third-byte transfer into one-hot enables directly.
   // Eliminate the encoder -> equality decoder on the hardware path.
@@ -621,8 +622,8 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   // 2'b11 selects IX (legacy encoded 3), not SPL.
   wire xfer_dd = (page_is_dd);
   wire xfer_fd = (page_is_fd);
-  wire xfer_sp_req = abs_sp_opcode || (imm_sp_opcode && ld_imm24);
-  wire xfer_field_req = (page_is_ed) || stack_push || stack_pop || ld_imm24;
+  wire xfer_sp_req = abs_sp_opcode || (imm_sp_opcode && ld_imm_dest);
+  wire xfer_field_req = (page_is_ed) || stack_push || stack_pop || ld_imm_dest;
   wire xfer_normal = !ind_rr_opcode && !xfer_dd && !xfer_fd;
   wire xfer_base = xfer_normal && !xfer_sp_req && !stack_af;
   wire xfer_take_ind_pair = ind_rr_opcode && (inst_reg[5:4] != 2'b11);
@@ -658,7 +659,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire upper_src_lea = lea24;
   wire upper_src_ex = stack_ex;
   wire upper_src_mem = ld_imm24 || abs_rr_opcode || ind_rr_opcode || stack_pop;
-  wire upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem);
+  wire upper_src_arith = !(upper_src_lea || upper_src_ex || upper_src_mem || ld_imm_zero);
   // ALUOUT performs the same upper-lane selection; retain this read alias.
   wire [7:0] upper_write_data = data_bus24[23:16];
   // v050e12c: reuse the original 16-bit register-write selection.
@@ -928,10 +929,34 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
       ({8{pc_bank_default && !adl_mode}} & mbase);
   wire abs_mem24 = imm_long && ((page_is_main && op_abs_a) || abs_rr_opcode);
-  wire ld_imm24 = data_long && imm_long &&
-                  ((page_is_main && op_ldimm_main) ||
-                   (ind_rr_index && op_ldimm_index));
-  wire imm3_kind = ((jp_abs || ctrl_call) && imm_long) || ld_imm24 || abs_mem24;
+  // N12a3a diagnostic ONLY. Reset mode 00 is N12a2 behavior.
+  // ED 6D with A=D0..D3 sets the diagnostic bits; ED 6E with A=D4
+  // reads back A4..A7. Only unprefixed short mode; native MB is untouched.
+  // DEC2 samples WAIT, so ld_ctrl && !wait_st can miss the release edge.
+  // Complete in IF1B (ld_wait=0, no repeat), with the old ED opcode/page
+  // still present, before the next instruction is captured on this edge.
+  reg [1:0] width_diag_mode;
+  wire width_diag_end = !adl_mode && !prefix_valid && page_is_ed &&
+                        (state_reg == `sIF1B) && ld_ctrl;
+  wire width_diag_commit = width_diag_end && (inst_reg == 8'h6d) &&
+                           (aa_reg_out[7:2] == 6'b110100);
+  wire width_diag_read = width_diag_end && (inst_reg == 8'h6e) &&
+                         (aa_reg_out == 8'hd4);
+  wire [7:0] width_diag_value = {6'b101001, width_diag_mode};
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) width_diag_mode <= 2'b00;
+    else if (cpu_ce && width_diag_commit) width_diag_mode <= aa_reg_out[1:0];
+  end
+  wire ld_imm_opcode = (page_is_main && op_ldimm_main) ||
+                       (ind_rr_index && op_ldimm_index);
+  wire ld_imm24 = data_long && imm_long && ld_imm_opcode;
+  // Bit 0: the original N12a LIS upper-byte write, no extra fetch.
+  wire ld_imm_zero = width_diag_mode[0] && data_long && !imm_long && ld_imm_opcode;
+  wire ld_imm_dest = ld_imm24 || ld_imm_zero;
+  // Bit 1: the original N12a SIL third operand fetch, no upper write.
+  wire ld_imm_sil3 = width_diag_mode[1] && !data_long && imm_long && ld_imm_opcode;
+  wire imm3_kind = ((jp_abs || ctrl_call) && imm_long) ||
+                   ld_imm24 || ld_imm_sil3 || abs_mem24;
   wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin jp_third <= 0; jp_upper <= 0; end
@@ -1058,6 +1083,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       end
     else if (cpu_ce) begin
       if (mb_read && !alt_af_reg) m_aa_reg <= mbase;
+      else if (width_diag_read && !alt_af_reg) m_aa_reg <= width_diag_value;
       else if (ld_m_aa) m_aa_reg <= data_bus[15:8];
       if (ld_m_ff) m_ff_reg <= ff_reg_in;
       if (ld_m_bb) m_bc24_reg[15:8] <= data_bus24[15:8];
@@ -1067,6 +1093,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       if (ld_m_hh) m_hl24_reg[15:8] <= hl_write_data24[15:8];
       if (ld_m_ll) m_hl24_reg[7:0] <= hl_write_data24[7:0];
       if (mb_read && alt_af_reg) a_aa_reg <= mbase;
+      else if (width_diag_read && alt_af_reg) a_aa_reg <= width_diag_value;
       else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
       if (ld_a_ff) a_ff_reg <= ff_reg_in;
       if (ld_a_bb) a_bc24_reg[15:8] <= data_bus24[15:8];
@@ -1133,7 +1160,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       end
       // Upper byte arrives before the existing IF1B low-word commit.
       if ((upper_imm_wr && imm_sp_opcode) || (upper_mem_wr && abs_sp_opcode))
-        spl_reg[23:16] <= data_in;
+        spl_reg[23:16] <= ld_imm_zero ? 8'h00 : data_in;
       // Native IM2 latches the vector byte at INTB while SPL is
       // also committed to SP-1. Legacy IM2 retains its original TMP write.
       if (ctrl_im2 && state_reg == `sINTB && ld_ctrl)
@@ -1582,7 +1609,11 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
 
   // ADR1 selects ALU/DIN; ADR2 issues the absolute memory transaction.
   // Never apply the operand bank to instruction fetch or other ALU addresses.
-  wire abs_mem_addr = abs_mem24 && (state_reg == `sADR2) && addsel_reg[`AD_ALU];
+  // N12a2: absolute A transfer width selects the addressing bank.
+  // Keep immediate fetch width independent (abs_mem24 is unchanged).
+  // Short: MBASE fallback; long: jp_upper when imm_long, else bank 00.
+  wire abs_mem_addr = data_long && page_is_main && op_abs_a &&
+                      (state_reg == `sADR2) && addsel_reg[`AD_ALU];
   // v050e5: the LD r,(HL) / LD (HL),r opcode families share the
   // existing ADR2 address path. Exactly one register field must be
   // memory (110), excluding HALT (76h) and register-only transfers.
@@ -1764,7 +1795,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       ({8{bank_take[8]}} & ctrl_target_bank) |
       ({8{bank_take[7]}} & ctrl_indirect_bank) |
       ({8{bank_take[6]}} & pc_reg[23:16]) |
-      ({8{bank_take[5]}} & jp_upper) |
+      ({8{bank_take[5] && imm_long}} & jp_upper) |
       ({8{bank_take[3]}} & bc_long[23:16]) |
       ({8{bank_take[2]}} & de_long[23:16]) |
       ({8{bank_take[0]}} & mem_addr_bank) |

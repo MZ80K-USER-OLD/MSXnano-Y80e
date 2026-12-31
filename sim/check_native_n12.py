@@ -30,7 +30,7 @@ for pg,op,adl,pfx in product(range(9),range(256),range(2),[None,0x40,0x49,0x52,0
     e=dict(page_is_main=pg==0,stack_page=pg in (0,4,5),inst_reg=op,
       op_jpu=op==0xc3,op_jpc=op in range(0xc2,0x100,8),adl_mode=adl,prefix_valid=pfx is not None,
       prefix_data_long=bool((pfx or 0)&8),prefix_imm_long=bool((pfx or 0)&16),
-      ctrl_call=0,ld_imm_fetch3=0,abs_mem24=0)
+      ctrl_call=0,ld_imm24=0,ld_imm_sil3=0,abs_mem24=0)
     e.update({k:ev(k,e) for k in ('data_long','imm_long','jp_abs','ctrl_indirect')})
     assert e['jp_abs']==(pg==0 and (op==0xc3 or ((adl or pfx is not None) and op in range(0xc2,0x100,8))))
     assert e['ctrl_indirect']==(pg in (0,4,5) and op==0xe9 and bool(adl or pfx is not None))
