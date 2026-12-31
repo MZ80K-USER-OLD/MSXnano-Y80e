@@ -12,7 +12,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                  data_in, di_ctl, dma_req, do_ctl, ex_af_pls, ex_bank_pls, ex_dehl_inst,
                  hflg_ctl, ief_ctl, imd_ctl, int_req, ivec_rd, ld_ctrl, ld_inst, ld_page,
                  nflg_ctl, nmi_req, page_sel, pc_sel, pflg_ctl, resetb, sflg_en, tflg_ctl,
-                 wait_st, wr_addr, zflg_en, rreg_en, opcode_pair, opcode_prefix);
+                 wait_st, wr_addr, zflg_en, rreg_en, opcode_pair, opcode_prefix, opcode_class);
 
   input cpu_ce;
   input [23:0] mem_fetch_addr; /* actual latched external memory address */
@@ -65,6 +65,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   output        zero_bit;      /* zero flag                                                */
   output  [3:0] page_reg;      /* instruction decode "page"                                */
   output  [7:0] inst_reg;      /* instruction register                                     */
+  output reg [1:0] opcode_class; // N13a raw opcode classes
   output reg [15:0] opcode_pair; // N4a: registered raw opcode pair decode
   output reg  [3:0] opcode_prefix; // N4b raw prefix recognition
   output  [7:0] dout_io_reg;   /* i/o write data bus                                       */
@@ -1250,6 +1251,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   always @ (posedge clkc or negedge resetb) begin
     if (!resetb) begin
       inst_reg <= 8'h00;
+      opcode_class <= 2'b00; // opcode 00 matches neither class
       opcode_pair <= 16'h1111; // opcode 00: one-hot bit 0 of every group
       opcode_prefix <= 4'b0000; // opcode 00 is no Z80 prefix
       op_call <= 1'b0;
@@ -1283,6 +1285,11 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       // Only CONTROL's page/state context interprets the byte as a prefix.
       opcode_prefix <= {(data_in == 8'hfd), (data_in == 8'hed),
                         (data_in == 8'hdd), (data_in == 8'hcb)};
+      // N13a: fold the repeated lower-field and ED repeat-I/O opcode tests
+      // into fetch predecode. These are raw byte classes, not ED page flags.
+      opcode_class <= {((data_in & 8'hf7) == 8'hb2 ||
+                        (data_in & 8'hf7) == 8'hc2),
+                       (data_in[2:0] == 3'b010)};
       // Capture on the SAME edge/CE as inst_reg. Never latch page or ADL.
       opcode_pair <= {
         (data_in[7:6] == 2'b11), (data_in[7:6] == 2'b10), (data_in[7:6] == 2'b01), (data_in[7:6] == 2'b00),

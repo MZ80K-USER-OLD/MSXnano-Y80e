@@ -1,0 +1,3 @@
+eeba309b8a6c32f68e24236c86edb38a1362c7697c565e507a746ba56fd47c6a  fpga/Y80e_ADL/core_src/control.v
+1d1ca1254edd13d1febe40eac83008134f19eefd44426ea55eaf107883ae3236  fpga/Y80e_ADL/core_src/datapath.v
+9c1139eeac9c000c60f53591fd1b5cbeb1c040557812c2be6321c4bb659069a4  fpga/Y80e_ADL/core_src/y80_top.v

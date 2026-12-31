@@ -1,0 +1,3 @@
+PASS: exact control actions/other RTL, capture guard, reset, ports; all 256 predecode values
+PASS: {'unchanged_cases': 141, 'changed_cases': 31, 'clauses': 195, 'opcode_page_clause_checks': 710400, 'old_labels': 1967, 'new_labels': 1934}
+PASS: unchanged RUN12C3.BAT and 58 COM binaries

@@ -96,6 +96,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire    [3:0] page_sel;                                  /* inst decode page control     */
   wire    [3:0] page_reg;                                  /* instruction decode "page"    */
   wire    [7:0] inst_reg;                                  /* instruction register         */
+  wire    [1:0] opcode_class;                              /* N13a raw opcode classes */
   wire   [15:0] opcode_pair;                               /* N4a raw opcode predecode     */
   wire    [3:0] opcode_prefix;                             /* N4b raw prefix type          */
   wire    [7:0] data_in;                                   /* read data bus                */
@@ -246,7 +247,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* control module                                                                        */
   /*                                                                                       */
   /*****************************************************************************************/
-  control CONTROL   ( .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .add_sel(add_sel_raw), .alua_sel(alua_sel_raw), .alub_sel(alub_sel_raw),
+  control CONTROL   ( .opcode_class(opcode_class), .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .add_sel(add_sel_raw), .alua_sel(alua_sel_raw), .alub_sel(alub_sel_raw),
                       .aluop_sel(aluop_sel_raw), .cflg_en(cflg_en), .di_ctl(di_ctl),
                       .do_ctl(do_ctl), .ex_af_pls(ex_af_pls), .ex_bank_pls(ex_bank_pls),
                       .ex_dehl_inst(ex_dehl_inst), .halt_nxt(halt_nxt), .hflg_ctl(hflg_ctl),
@@ -269,7 +270,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /* data path module                                                                      */
   /*                                                                                       */
   /*****************************************************************************************/
-  datapath DATAPATH ( .im0_int(im0_int), .mix_ret_head(mix_ret_head), .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
+  datapath DATAPATH ( .im0_int(im0_int), .mix_ret_head(mix_ret_head), .opcode_class(opcode_class), .opcode_prefix(opcode_prefix), .opcode_pair(opcode_pair), .ctrl_call(ctrl_call), .ctrl_rst(ctrl_rst), .ctrl_irq(ctrl_irq), .ctrl_im2(ctrl_im2), .im2_vec_loop(im2_vec_loop),
                       .imm3_kind(imm3_kind), .width_opcode(width_opcode),
                       .pc_sel_raw(pc_sel_raw), .width_dec(width_dec), .stack_loop(stack_loop), .mem_fetch_addr(mem_addr_out), .mem_fetch_valid(ftch_tran && mem_tran), .abs_rr_loop(abs_rr_loop), .abs_rr_opcode(abs_rr_opcode), .jp_third(jp_third), .prefix_pending(prefix_pending), .madl_mode(madl_mode), .prefix_valid(prefix_valid),
                       .data_long(data_long), .imm_long(imm_long), .adl_mode(adl_mode), .mbase(mbase), .state_reg(state_reg), .addr_reg_in(addr_reg_in), .carry_bit(carry_bit), .dmar_reg(dmar_reg),
