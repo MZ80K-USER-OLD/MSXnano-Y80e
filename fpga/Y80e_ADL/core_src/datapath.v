@@ -73,8 +73,8 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   output reg adl_mode;
   output reg madl_mode;
   output reg prefix_valid;
-  output data_long, imm_long;
-  reg prefix_data_long, prefix_imm_long;
+  // N13c: effective widths, held in the former two prefix-width FFs.
+  output reg data_long, imm_long;
   output reg prefix_pending;
   output reg jp_third;
   output abs_rr_loop, abs_rr_opcode, stack_loop;
@@ -85,17 +85,15 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   reg [7:0] jp_upper;
   output reg [7:0] mbase;
   input [`STATE_IDX:0] state_reg;
+  // N13c: share the exact persistent ADL update with the effective widths.
+  wire adl_mode_write, adl_mode_value;
   // N12: persistent JP mode switch, including taken JP cc and JP (rr).
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       adl_mode <= 1'b0;
       mbase <= 8'h00;
     end else if (cpu_ce) begin
-      if (mix_irq_accept) adl_mode <= 1'b1;
-      else if (im0_inject && madl_mode) adl_mode <= 1'b1;
-      else if (mix_ret_commit) adl_mode <= mix_ret_adl;
-      else if (mix_call_commit) adl_mode <= mix_dest_long;
-      else if ((jp_commit || jp_indirect_commit) && prefix_valid) adl_mode <= data_long;
+      if (adl_mode_write) adl_mode <= adl_mode_value;
       if (mb_write) mbase <= aa_reg_out;
     end
   end
@@ -377,7 +375,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   // pointer belonging to the data byte currently being written.
   // N11d1: phase[1] is live only during WR1A/B. Clear the phase
   // on the final WR1B advance so the SP mux need not decode state_reg.
-  wire mix_push_long = mix_dest_long || mix_push_phase[1];
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       mix_irq_origin_adl <= 1'b0;
@@ -425,10 +422,15 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                        mix_ret_adl && !mix_ret_upper_seen && state_reg == `sRD1B;
   assign mix_ret_head = mix_ret_marker || mix_ret_upper;
   wire mix_ret_commit = mixed_ret && state_reg == `sPCA && ld_ctrl && !wait_st;
-  wire mix_ret_long = imm_long || !mix_ret_seen ||
-                      (mix_ret_adl && !mix_ret_upper_seen);
-  wire stack_use_long = mixed_push ? mix_push_long :
-                        mixed_ret ? mix_ret_long : data_long;
+  // N13c: parallel stack-width terms. Mixed push retains priority
+  // over mixed return; CALL uses the immediate/address width.
+  wire stack_ret_take = !mixed_push && mixed_ret;
+  wire stack_use_long =
+      (data_long && !mixed_call && !stack_ret_take) ||
+      (imm_long && (mixed_call || stack_ret_take)) ||
+      (mixed_push && mix_push_phase[1]) ||
+      (stack_ret_take && (!mix_ret_seen ||
+                          (mix_ret_adl && !mix_ret_upper_seen)));
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       mix_ret_seen <= 1'b0;
@@ -980,14 +982,43 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
     end
   end
   wire width_opcode = op_width;
-  assign data_long = prefix_valid ? prefix_data_long : adl_mode;
-  assign imm_long = prefix_valid ? prefix_imm_long : adl_mode;
+  // N13c: preselect the effective instruction widths on the SAME edge
+  // as the old ADL/prefix state changes. No extra cycle or raw-width mux
+  // on the address ALU, stack selection, or register writeback paths.
+  wire adl_enter = mix_irq_accept || (im0_inject && madl_mode);
+  assign adl_mode_write = adl_enter || mix_ret_commit || mix_call_commit ||
+                          ((jp_commit || jp_indirect_commit) && prefix_valid);
+  assign adl_mode_value = adl_enter ? 1'b1 :
+                          mix_ret_commit ? mix_ret_adl :
+                          mix_call_commit ? mix_dest_long : data_long;
+  wire prefix_width_set = ld_ctrl && state_reg == `sDEC1 && width_opcode;
+  wire prefix_width_clear = ld_ctrl &&
+      ((state_reg == `sIF1B && !prefix_pending) ||
+       state_reg == `sINTA || state_reg == `sDMA1);
+  wire adl_mode_after = adl_mode_write ? adl_mode_value : adl_mode;
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) begin
+      data_long <= 1'b0;
+      imm_long <= 1'b0;
+    end else if (cpu_ce) begin
+      // Clearing the prefix takes priority, exactly as before. If ADL
+      // changes on this edge, use the NEW mode, not the old ADL FF.
+      if (prefix_width_clear) begin
+        data_long <= adl_mode_after;
+        imm_long <= adl_mode_after;
+      end else if (prefix_width_set) begin
+        data_long <= inst_reg[3];
+        imm_long <= inst_reg[4];
+      end else if (!prefix_valid && adl_mode_write) begin
+        data_long <= adl_mode_value;
+        imm_long <= adl_mode_value;
+      end
+    end
+  end
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       madl_mode <= 1'b0;
       prefix_valid <= 1'b0;
-      prefix_data_long <= 1'b0;
-      prefix_imm_long <= 1'b0;
       prefix_pending <= 1'b0;
     end else if (cpu_ce && ld_ctrl) begin
       if (ed_ctrl_commit) begin
@@ -998,8 +1029,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
         prefix_pending <= width_opcode;
         if (width_opcode) begin
           prefix_valid <= 1'b1;
-          prefix_data_long <= inst_reg[3];
-          prefix_imm_long <= inst_reg[4];
         end
       end
       if (state_reg == `sIF1B) begin

@@ -1,0 +1,7 @@
+PASS ADL update priority: 4,096 unrestricted combinations
+PASS effective widths: 327,680 combinations across 5 classes / 32 legal states; reset, CE, ld_ctrl, prefix and ADL updates
+PASS SPS/SPL select: 512 unrestricted combinations, including overlapping push/return
+PASS fpga: 15 other files byte-identical
+PASS tests: 150 other files byte-identical
+PASS RUN12C3.BAT: 58 existing COM invocations, unchanged
+LIMIT: source-level Boolean model, not compiled RTL or Gowin P&R.

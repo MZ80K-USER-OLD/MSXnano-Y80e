@@ -1,222 +1,119 @@
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -354,7 +354,21 @@
-   wire mix_push_start = (mixed_call && state_reg == `sOF2B &&
-                          (!imm_long || jp_third) && addsel_reg[`AD_ALU]) ||
-                         (mixed_rst && state_reg == `sADR2);
--  wire mix_push_loop = mix_frame_push && state_reg == `sWR1B &&
-+  // N13b: Y80 pseudo-one-hot state decode for address launch.
-+  // MACHINE resets to zero; all next states are 1 | (1 << n).
-+  // Use the existing state FF directly, rather than 32-bit equality.
-+  // No new state, latch, cycle, or change of CE/WAIT.
-+  wire addr_st_of1b  = state_reg[4]; // sOF1B
-+  wire addr_st_of2b  = state_reg[6]; // sOF2B
-+  wire addr_st_if3b  = state_reg[8]; // sIF3B
-+  wire addr_st_adr2  = state_reg[10]; // sADR2
-+  wire addr_st_rd1b  = state_reg[12]; // sRD1B
-+  wire addr_st_rd2b  = state_reg[14]; // sRD2B
-+  wire addr_st_wr1b  = state_reg[16]; // sWR1B
-+  wire addr_st_wr2b  = state_reg[18]; // sWR2B
-+  wire addr_st_pco   = state_reg[22]; // sPCO
-+  wire addr_st_intb  = state_reg[26]; // sINTB
-+  wire mix_push_loop = mix_frame_push && addr_st_wr1b &&
-                        (mix_push_phase < 2'd2 ||
-                         (mixed_push && !mix_dest_long && adl_mode &&
-                          mix_push_phase == 2'd2));
-@@ -384,7 +398,7 @@
-   // Use the existing RD2A/B cycle twice. On the second RD2B the
-   // third byte is captured in the shared RET/EX upper-byte register.
-   reg im2_vec_third;
--  wire im2_vec_loop = ctrl_im2 && state_reg == `sRD2B && !im2_vec_third;
-+  wire im2_vec_loop = ctrl_im2 && addr_st_rd2b && !im2_vec_third;
-   wire im2_vec_upper = ctrl_im2 && state_reg == `sRD2B && im2_vec_third;
+@@ -73,8 +73,8 @@
+   output reg adl_mode;
+   output reg madl_mode;
+   output reg prefix_valid;
+-  output data_long, imm_long;
+-  reg prefix_data_long, prefix_imm_long;
++  // N13c: effective widths, held in the former two prefix-width FFs.
++  output reg data_long, imm_long;
+   output reg prefix_pending;
+   output reg jp_third;
+   output abs_rr_loop, abs_rr_opcode, stack_loop;
+@@ -85,17 +85,15 @@
+   reg [7:0] jp_upper;
+   output reg [7:0] mbase;
+   input [`STATE_IDX:0] state_reg;
++  // N13c: share the exact persistent ADL update with the effective widths.
++  wire adl_mode_write, adl_mode_value;
+   // N12: persistent JP mode switch, including taken JP cc and JP (rr).
    always @(posedge clkc or negedge resetb) begin
-     if (!resetb) im2_vec_third <= 1'b0;
-@@ -474,9 +488,9 @@
-   // N7c: form opcode/state requests independently of the late page
-   // selection, then combine in parallel. Do not add a pipeline stage;
-   // the original third-byte repeat and transaction timing are retained.
--  wire stack_wr1b = state_reg == `sWR1B;
--  wire stack_rd2b = state_reg == `sRD2B;
--  wire stack_wr2b = state_reg == `sWR2B;
-+  wire stack_wr1b = addr_st_wr1b;
-+  wire stack_rd2b = addr_st_rd2b;
-+  wire stack_wr2b = addr_st_wr2b;
-   wire stack_main_extra = (stack_main_push_op && stack_wr1b) ||
-                           (stack_main_pop_op && stack_rd2b);
-   wire stack_index_extra = (op_push_index && stack_wr1b) ||
-@@ -597,8 +611,8 @@
-       (ind_rr_to_iy ? 3'd4 : 3'd3);
-   wire rr_xfer_read = ind_rr_opcode ? ind_rr_read : inst_reg[3];
-   assign abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third &&
--                      ((rr_xfer_read && (state_reg == `sRD2B)) ||
--                       (!rr_xfer_read && (state_reg == `sWR2B)));
-+                      ((rr_xfer_read && (addr_st_rd2b)) ||
-+                       (!rr_xfer_read && (addr_st_wr2b)));
+     if (!resetb) begin
+       adl_mode <= 1'b0;
+       mbase <= 8'h00;
+     end else if (cpu_ce) begin
+-      if (mix_irq_accept) adl_mode <= 1'b1;
+-      else if (im0_inject && madl_mode) adl_mode <= 1'b1;
+-      else if (mix_ret_commit) adl_mode <= mix_ret_adl;
+-      else if (mix_call_commit) adl_mode <= mix_dest_long;
+-      else if ((jp_commit || jp_indirect_commit) && prefix_valid) adl_mode <= data_long;
++      if (adl_mode_write) adl_mode <= adl_mode_value;
+       if (mb_write) mbase <= aa_reg_out;
+     end
+   end
+@@ -377,7 +375,6 @@
+   // pointer belonging to the data byte currently being written.
+   // N11d1: phase[1] is live only during WR1A/B. Clear the phase
+   // on the final WR1B advance so the SP mux need not decode state_reg.
+-  wire mix_push_long = mix_dest_long || mix_push_phase[1];
    always @(posedge clkc or negedge resetb) begin
-     if (!resetb) abs_rr_third <= 1'b0;
-     else if (cpu_ce && ld_ctrl) begin
-@@ -901,7 +915,7 @@
-   // Native normal completion still uses the current PC bank.
-   // Early exit selects the saved full address in BOTH ADL and Z80
-   // mode (short-mode fetch bank is already MBASE).
--  wire block_pc_target = (adl_mode && block_repeat && state_reg == `sPCO) ||
-+  wire block_pc_target = (adl_mode && block_repeat && addr_st_pco) ||
-                          block_pc_rewind;
-   wire [7:0] block_pc_bank = block_pc_rewind ? restart_pc[23:16] : pc_reg[23:16];
-   // Select only the low PC data lane here. The existing bank priority
-@@ -910,7 +924,7 @@
-       ({16{!block_pc_rewind}} & data_bus) |
-       ({16{block_pc_rewind}} & restart_pc[15:0]);
-   wire ctrl_target = ((ctrl_push || (ctrl_irq && !ctrl_im2)) &&
--                      state_reg == `sWR2B) || (ctrl_im2 && state_reg == `sPCO);
-+                      addr_st_wr2b) || (ctrl_im2 && addr_st_pco);
-   wire [7:0] ctrl_target_bank = (mixed_push && !mix_dest_long) ? mbase :
-                                     ctrl_im2 ? stack_ex_upper :
-                                     (ctrl_rst || ctrl_irq) ? 8'h00 : jp_upper;
-@@ -1615,7 +1629,7 @@
-   // Keep immediate fetch width independent (abs_mem24 is unchanged).
-   // Short: MBASE fallback; long: jp_upper when imm_long, else bank 00.
-   wire abs_mem_addr = data_long && page_is_main && op_abs_a &&
--                      (state_reg == `sADR2) && addsel_reg[`AD_ALU];
-+                      (addr_st_adr2) && addsel_reg[`AD_ALU];
-   // v050e5: the LD r,(HL) / LD (HL),r opcode families share the
-   // existing ADR2 address path. Exactly one register field must be
-   // memory (110), excluding HALT (76h) and register-only transfers.
-@@ -1631,16 +1645,16 @@
-   wire index_page = (page_is_index);
-   wire index_cb_page = (page_is_indexcb);
-   wire indirect24 = data_long && (page_is_main) &&
--                    (state_reg == `sADR2);
-+                    (addr_st_adr2);
-   // LD (HL),n launches its write in OF1B, not ADR2.
-   wire indirect_hl = data_long && addsel_reg[`AD_HL] &&
--                     (((state_reg == `sADR2) &&
-+                     (((addr_st_adr2) &&
-                        (((page_is_main) &&
-                          (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
-                         ((page_is_cb) && cb_mem_r) ||
-                         ((page_is_ed) && (rrd_rld || inst_reg == 8'h34 || op_io_block)))) ||
-                       ((page_is_main) &&
--                       (state_reg == `sOF1B) && ld_mem_n));
-+                       (addr_st_of1b) && ld_mem_n));
-   wire indirect_bc = indirect24 && addsel_reg[`AD_ALU] &&
-                      (inst_reg == 8'h02 || inst_reg == 8'h0a);
-   wire indirect_de = indirect24 && addsel_reg[`AD_ALU] &&
-@@ -1652,10 +1666,10 @@
-   wire indexed24 = data_long &&
-                    addsel_reg[`AD_ALU] && (aluop_reg == `ALUOP_ADS) &&
-                    ((index_page &&
--                     (((state_reg == `sADR2) &&
-+                     (((addr_st_adr2) &&
-                        (ld_mem_r || alu_mem_r || incdec_mem_r)) ||
--                      ((state_reg == `sOF2B) && ld_mem_n))) ||
--                    (index_cb_page && (state_reg == `sIF3B)));
-+                      ((addr_st_of2b) && ld_mem_n))) ||
-+                    (index_cb_page && (addr_st_if3b)));
-   // The EXTINT address register holds the original read address across
-   // RD2A (TRAN_RSTVAL). At RD2B the existing RMW microsequence issues a
-   // write to the same low word (HL or TMP); reuse its latched high byte.
-@@ -1668,7 +1682,7 @@
-   wire rmw_index = addsel_reg[`AD_ALU] &&
-                    ((index_page && incdec_mem_r) ||
-                     (index_cb_page && cb_rmw));
--  wire rmw_bank24 = data_long && (state_reg == `sRD2B) &&
-+  wire rmw_bank24 = data_long && (addr_st_rd2b) &&
-                     (rmw_hl || rmw_index);
-   // Signed displacement upper-byte fallback (N7 boundary check).
-   // N7b retains the exact old result for all selector combinations
-@@ -1703,12 +1717,12 @@
-   // The third launches at RD2B/WR2B while preserving the original PC path.
-   // Only long data operations carry across 64 KiB.
-   wire abs_rr_first = abs_rr_opcode && (data_long || imm_long) &&
--                      (state_reg == `sADR2);
-+                      (addr_st_adr2);
-   wire abs_rr_second = abs_rr_opcode && (data_long || imm_long) &&
--                       ((state_reg == `sRD1B) || (state_reg == `sWR1B));
--  wire ind_rr_first = ind_rr_opcode && state_reg == `sADR2;
-+                       ((addr_st_rd1b) || (addr_st_wr1b));
-+  wire ind_rr_first = ind_rr_opcode && addr_st_adr2;
-   wire ind_rr_second = ind_rr_opcode &&
--                        (state_reg == `sRD1B || state_reg == `sWR1B);
-+                        (addr_st_rd1b || addr_st_wr1b);
-   wire [15:0] rr_xfer_base_low = ind_rr_opcode && !ind_rr_index ? hl_reg_out : tmp_reg;
-   // EXTINT retains the previous transaction's bank. Byte 1 crosses if
-   // base=FFFF; byte 2 crosses if base=FFFE. No extra bank register.
-@@ -1726,16 +1740,16 @@
-   // address ALU generates SP, SP-1 or SP+1 for the first two byte cycles.
-   // EX leaves SP unchanged; its added read/write use SP+2.
-   wire stack_push_addr = stack_push &&
--                         (state_reg == `sADR2 || state_reg == `sWR1B ||
--                          (ctrl_irq && state_reg == `sINTB) ||
--                          (ctrl_call && (!imm_long || jp_third) && state_reg == `sOF2B &&
-+                         (addr_st_adr2 || addr_st_wr1b ||
-+                          (ctrl_irq && addr_st_intb) ||
-+                          (ctrl_call && (!imm_long || jp_third) && addr_st_of2b &&
-                            addsel_reg[`AD_ALU]));
--  wire stack_pop_base = stack_pop && state_reg == `sADR2;
-+  wire stack_pop_base = stack_pop && addr_st_adr2;
-   wire stack_ex_base = stack_ex &&
--                       (state_reg == `sADR2 ||
--                        (state_reg == `sRD2B && !stack_loop));
--  wire stack_plus1_addr = ((stack_pop || stack_ex) && state_reg == `sRD1B) ||
--                          (stack_ex && state_reg == `sWR1B) ||
-+                       (addr_st_adr2 ||
-+                        (addr_st_rd2b && !stack_loop));
-+  wire stack_plus1_addr = ((stack_pop || stack_ex) && addr_st_rd1b) ||
-+                          (stack_ex && addr_st_wr1b) ||
-                           (stack_pop && stack_loop);
-   wire stack_plus2_addr = stack_ex && stack_loop;
-   // N5: both third-byte launch paths use a single +2 low-word adder.
-@@ -1747,11 +1761,11 @@
-                                rr_xfer_base_low : spl_reg[15:0];
-   wire [15:0] addr_plus2 = addr_plus2_base + 16'd2;
-   wire im2_vec_launch = ctrl_im2 &&
--                        (state_reg == `sADR2 || state_reg == `sRD1B || im2_vec_loop);
-+                        (addr_st_adr2 || addr_st_rd1b || im2_vec_loop);
-   // First read: {I[15:0], D[7:0]}. Byte 1/2 carry across 64KiB
-   // and wrap 24 bits exactly like other native memory operations.
-   wire im2_vec_wrap = (&tmp_reg[15:1]) &&
--                         (im2_vec_loop || (state_reg == `sRD1B && tmp_reg[0]));
-+                         (im2_vec_loop || (addr_st_rd1b && tmp_reg[0]));
-   wire [7:0] im2_vec_bank_plus1 = ii_reg[15:8] + 8'd1;
-   wire [7:0] im2_vec_bank = im2_vec_wrap ? im2_vec_bank_plus1 : ii_reg[15:8];
-   wire stack_addr24 = stack_push_addr || stack_pop_base || stack_ex_base ||
-@@ -1777,16 +1791,30 @@
-   wire [15:0] bank_req = {
-       im2_vec_launch, block_pc_target, block_addr24, ind_rr_first, ind_rr_second,
-       (abs_rr_first || abs_rr_second), stack_addr24, ctrl_target,
--      (ctrl_indirect && state_reg == `sPCO), (adl_mode && addsel_reg[`AD_PC]),
-+      (ctrl_indirect && addr_st_pco), (adl_mode && addsel_reg[`AD_PC]),
-       abs_mem_addr, indirect_hl, indirect_bc, indirect_de, indexed24, rmw_bank24};
-+  // N13b: states that cannot coexist need no mutual priority gate.
-+  // Preserve the original high-to-low priority for every overlapping
-+  // state set (including all requests not constrained by state).
-+  // Each mask is derived conservatively from the request equations;
-+  // check_native_n13b.py exhaustively verifies the legal-state domain.
-   wire [15:0] bank_take;
-   assign bank_take[15] = bank_req[15];
--  genvar bank_i;
--  generate
--    for (bank_i=0; bank_i<15; bank_i=bank_i+1) begin : gen_bank_take
--      assign bank_take[bank_i] = bank_req[bank_i] && !(|bank_req[15:bank_i+1]);
--    end
--  endgenerate
-+  assign bank_take[14] = bank_req[14] && !(|(bank_req & 16'h8000));
-+  assign bank_take[13] = bank_req[13] && !(|(bank_req & 16'hc000));
-+  assign bank_take[12] = bank_req[12] && !(|(bank_req & 16'he000));
-+  assign bank_take[11] = bank_req[11] && !(|(bank_req & 16'he000));
-+  assign bank_take[10] = bank_req[10] && !(|(bank_req & 16'hf800));
-+  assign bank_take[9] = bank_req[9] && !(|(bank_req & 16'hfc00));
-+  assign bank_take[8] = bank_req[8] && !(|(bank_req & 16'h6200));
-+  assign bank_take[7] = bank_req[7] && !(|(bank_req & 16'h6100));
-+  assign bank_take[6] = bank_req[6] && !(|(bank_req & 16'hff80));
-+  assign bank_take[5] = bank_req[5] && !(|(bank_req & 16'hf640));
-+  assign bank_take[4] = bank_req[4] && !(|(bank_req & 16'hf660));
-+  assign bank_take[3] = bank_req[3] && !(|(bank_req & 16'hf670));
-+  assign bank_take[2] = bank_req[2] && !(|(bank_req & 16'hf678));
-+  assign bank_take[1] = bank_req[1] && !(|(bank_req & 16'hf67c));
-+  assign bank_take[0] = bank_req[0] && !(|(bank_req & 16'he240));
-   wire [7:0] addr_upper =
-       ({8{bank_take[15]}} & im2_vec_bank) |
-       ({8{bank_take[14]}} & block_pc_bank) |
+     if (!resetb) begin
+       mix_irq_origin_adl <= 1'b0;
+@@ -425,10 +422,15 @@
+                        mix_ret_adl && !mix_ret_upper_seen && state_reg == `sRD1B;
+   assign mix_ret_head = mix_ret_marker || mix_ret_upper;
+   wire mix_ret_commit = mixed_ret && state_reg == `sPCA && ld_ctrl && !wait_st;
+-  wire mix_ret_long = imm_long || !mix_ret_seen ||
+-                      (mix_ret_adl && !mix_ret_upper_seen);
+-  wire stack_use_long = mixed_push ? mix_push_long :
+-                        mixed_ret ? mix_ret_long : data_long;
++  // N13c: parallel stack-width terms. Mixed push retains priority
++  // over mixed return; CALL uses the immediate/address width.
++  wire stack_ret_take = !mixed_push && mixed_ret;
++  wire stack_use_long =
++      (data_long && !mixed_call && !stack_ret_take) ||
++      (imm_long && (mixed_call || stack_ret_take)) ||
++      (mixed_push && mix_push_phase[1]) ||
++      (stack_ret_take && (!mix_ret_seen ||
++                          (mix_ret_adl && !mix_ret_upper_seen)));
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+       mix_ret_seen <= 1'b0;
+@@ -980,14 +982,43 @@
+     end
+   end
+   wire width_opcode = op_width;
+-  assign data_long = prefix_valid ? prefix_data_long : adl_mode;
+-  assign imm_long = prefix_valid ? prefix_imm_long : adl_mode;
++  // N13c: preselect the effective instruction widths on the SAME edge
++  // as the old ADL/prefix state changes. No extra cycle or raw-width mux
++  // on the address ALU, stack selection, or register writeback paths.
++  wire adl_enter = mix_irq_accept || (im0_inject && madl_mode);
++  assign adl_mode_write = adl_enter || mix_ret_commit || mix_call_commit ||
++                          ((jp_commit || jp_indirect_commit) && prefix_valid);
++  assign adl_mode_value = adl_enter ? 1'b1 :
++                          mix_ret_commit ? mix_ret_adl :
++                          mix_call_commit ? mix_dest_long : data_long;
++  wire prefix_width_set = ld_ctrl && state_reg == `sDEC1 && width_opcode;
++  wire prefix_width_clear = ld_ctrl &&
++      ((state_reg == `sIF1B && !prefix_pending) ||
++       state_reg == `sINTA || state_reg == `sDMA1);
++  wire adl_mode_after = adl_mode_write ? adl_mode_value : adl_mode;
++  always @(posedge clkc or negedge resetb) begin
++    if (!resetb) begin
++      data_long <= 1'b0;
++      imm_long <= 1'b0;
++    end else if (cpu_ce) begin
++      // Clearing the prefix takes priority, exactly as before. If ADL
++      // changes on this edge, use the NEW mode, not the old ADL FF.
++      if (prefix_width_clear) begin
++        data_long <= adl_mode_after;
++        imm_long <= adl_mode_after;
++      end else if (prefix_width_set) begin
++        data_long <= inst_reg[3];
++        imm_long <= inst_reg[4];
++      end else if (!prefix_valid && adl_mode_write) begin
++        data_long <= adl_mode_value;
++        imm_long <= adl_mode_value;
++      end
++    end
++  end
+   always @(posedge clkc or negedge resetb) begin
+     if (!resetb) begin
+       madl_mode <= 1'b0;
+       prefix_valid <= 1'b0;
+-      prefix_data_long <= 1'b0;
+-      prefix_imm_long <= 1'b0;
+       prefix_pending <= 1'b0;
+     end else if (cpu_ce && ld_ctrl) begin
+       if (ed_ctrl_commit) begin
+@@ -998,8 +1029,6 @@
+         prefix_pending <= width_opcode;
+         if (width_opcode) begin
+           prefix_valid <= 1'b1;
+-          prefix_data_long <= inst_reg[3];
+-          prefix_imm_long <= inst_reg[4];
+         end
+       end
+       if (state_reg == `sIF1B) begin
