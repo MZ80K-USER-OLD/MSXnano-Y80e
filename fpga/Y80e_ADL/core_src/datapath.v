@@ -272,12 +272,10 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire spl_low_wrap_inc = &spl_reg[15:0];
   wire spl_low_wrap_dec = !(|spl_reg[15:0]);
 
-  // v050e12a: fetch-time raw opcode predecode. These flags are NOT
-  // architectural state and do not add any CPU cycle. Page/prefix/ADL
-  // are deliberately qualified at use time, including a held fetch.
-  reg op_call;
-  reg op_ret, op_iret;
-  reg op_rst;
+  // N13d: page-qualified control-transfer classes replace the four
+  // former raw CALL/RST/RET/IRET flags. The other predecode flags remain
+  // raw opcode classes. None of these are architectural state.
+  reg op_call_main, op_rst_main, op_ret_any, op_iret_ed;
   reg op_push_main;
   reg op_pop_main;
   reg op_push_index;
@@ -320,15 +318,14 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire native_ctrl = adl_mode && !prefix_valid;
   // CALL suffix encodes caller width in bit 3 and target width in bit 4.
   // RST uses the normal first (operand) suffix for target width.
-  wire mixed_call = (prefix_valid || im0_mixed) && page_is_main && op_call;
+  wire mixed_call = (prefix_valid || im0_mixed) && op_call_main;
   // N12c3: MADL=1 also saves the originating mode on a bare RST.
   // The destination still follows data_long (ADL if no suffix).
-  wire mixed_rst = (prefix_valid || im0_mixed || madl_mode) &&
-                   page_is_main && op_rst;
+  wire mixed_rst = (prefix_valid || im0_mixed || madl_mode) && op_rst_main;
   wire mixed_push = mixed_call || mixed_rst;
   wire mix_dest_long = mixed_call ? imm_long : data_long;
-  wire ctrl_call = (native_ctrl && page_is_main && op_call) || mixed_call;
-  wire ctrl_rst = (native_ctrl && page_is_main && op_rst) || mixed_rst;
+  wire ctrl_call = (native_ctrl && op_call_main) || mixed_call;
+  wire ctrl_rst = (native_ctrl && op_rst_main) || mixed_rst;
   wire mix_call_commit = mixed_push && state_reg == `sWR2B && ld_ctrl && !wait_st;
   // INTR page is set by the accepted INTA, independently of opcode.
   // For MADL=1, ADL is set on that same edge; no need to add MADL
@@ -414,8 +411,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   // LIS pops optional PCU on SPL, then PCL/PCH on SPS. LIL pops
   // all bytes on SPL. A short-return header uses ADR2 to launch
   // the next read only AFTER the pointer selection has settled.
-  wire mixed_ret = prefix_valid && data_long &&
-                   ((page_is_main && op_ret) || (page_is_ed && op_iret));
+  wire mixed_ret = prefix_valid && data_long && op_ret_any;
   reg mix_ret_seen, mix_ret_adl, mix_ret_upper_seen;
   wire mix_ret_marker = mixed_ret && !mix_ret_seen && state_reg == `sRD1B;
   wire mix_ret_upper = mixed_ret && !imm_long && mix_ret_seen &&
@@ -448,9 +444,9 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
         mix_ret_upper_seen <= 1'b1;
     end
   end
-  wire ctrl_iret = (native_ctrl && page_is_ed && op_iret) ||
-                   (mixed_ret && page_is_ed);
-  wire ctrl_ret = (native_ctrl && page_is_main && op_ret) || ctrl_iret || mixed_ret;
+  // op_ret_any includes ED RETI/RETN; op_iret_ed distinguishes them.
+  wire ctrl_iret = (native_ctrl || (prefix_valid && data_long)) && op_iret_ed;
+  wire ctrl_ret = (native_ctrl && op_ret_any) || mixed_ret;
   wire ctrl_push = ctrl_call || ctrl_rst;
   // A single extra-cycle flag is shared by long PUSH, POP, EX (SP),
   // native CALL, RET and RST.
@@ -466,20 +462,21 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire lea24 = data_long && page_is_ed && op_lea;
   wire pea24 = data_long && page_is_ed && op_pea;
   wire lea_wr = lea24 && state_reg == `sIF1B && ld_regf;
-  // Decode opcode classes before page qualification. CALL/RET/RST
-  // keep the native-only guard; DD/FD use only their index classes.
+  // N13d: CALL/RET/RST classes already carry their page qualification.
+  // Keep the native-only guard; DD/FD use only their index classes.
   // Mixed CALL/RST already repeat WR1B with mix_push_phase.
   // Do not also request the ordinary third-byte loop on their final
   // WR1B (including MADL bare RST and mixed IM0 CALL/RST).
-  wire stack_main_push_op = op_push_main ||
+  wire stack_main_push_op = (stack_main_page && op_push_main) ||
                            (native_ctrl && !im0_mixed &&
-                            (op_call || (op_rst && !madl_mode)));
-  wire stack_main_pop_op = op_pop_main || (native_ctrl && op_ret);
+                            (op_call_main || (op_rst_main && !madl_mode)));
+  wire stack_main_pop_op = (stack_main_page && op_pop_main) ||
+                          (native_ctrl && op_ret_any && !op_iret_ed);
   wire stack_push = ctrl_irq || mixed_push || pea24 || (data_long &&
-                    ((stack_main_page && stack_main_push_op) ||
+                    (stack_main_push_op ||
                      (stack_index_page && op_push_index)));
   wire stack_pop = ctrl_iret || mixed_ret || (data_long &&
-                   ((stack_main_page && stack_main_pop_op) ||
+                   (stack_main_pop_op ||
                     (stack_index_page && op_pop_index)));
   wire stack_ex = data_long && stack_page && op_ex_sp;
   // AF has a zero dummy upper byte, not an upper architectural register.
@@ -487,9 +484,9 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                   (stack_push || stack_pop) && !ctrl_push && !ctrl_ret;
   reg stack_third;
   reg [7:0] stack_ex_upper;
-  // N7c: form opcode/state requests independently of the late page
-  // selection, then combine in parallel. Do not add a pipeline stage;
-  // the original third-byte repeat and transaction timing are retained.
+  // N7c/N13d: combine opcode/state requests in parallel. The MAIN
+  // requests are already page-qualified. The original third-byte
+  // repeat and transaction timing are retained without a new stage.
   wire stack_wr1b = addr_st_wr1b;
   wire stack_rd2b = addr_st_rd2b;
   wire stack_wr2b = addr_st_wr2b;
@@ -503,7 +500,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                        ((ctrl_iret && !mixed_ret || mixed_ret && imm_long && mix_ret_adl) && stack_rd2b) ||
                        (pea24 && stack_wr1b) ||
                        (data_long &&
-                        ((stack_main_page && stack_main_extra) ||
+                        (stack_main_extra ||
                          (stack_index_page && stack_index_extra) ||
                          (stack_page && stack_ex_extra)))));
   wire stack_read_upper = stack_third && state_reg == `sRD2B;
@@ -1297,10 +1294,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       opcode_class <= 2'b00; // opcode 00 matches neither class
       opcode_pair <= 16'h1111; // opcode 00: one-hot bit 0 of every group
       opcode_prefix <= 4'b0000; // opcode 00 is no Z80 prefix
-      op_call <= 1'b0;
-      op_ret <= 1'b0;
-      op_iret <= 1'b0;
-      op_rst <= 1'b0;
       op_push_main <= 1'b0;
       op_pop_main <= 1'b0;
       op_push_index <= 1'b0;
@@ -1340,10 +1333,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
         (data_in[3:2] == 2'b11), (data_in[3:2] == 2'b10), (data_in[3:2] == 2'b01), (data_in[3:2] == 2'b00),
         (data_in[1:0] == 2'b11), (data_in[1:0] == 2'b10), (data_in[1:0] == 2'b01), (data_in[1:0] == 2'b00)
       };
-      op_call <= (data_in == 8'hcd || (data_in & 8'hc7) == 8'hc4);
-      op_ret <= (data_in == 8'hc9 || (data_in & 8'hc7) == 8'hc0);
-      op_iret <= ((data_in & 8'hf7) == 8'h45);
-      op_rst <= ((data_in & 8'hc7) == 8'hc7);
       op_push_main <= ((data_in & 8'hcf) == 8'hc5);
       op_pop_main <= ((data_in & 8'hcf) == 8'hc1);
       op_push_index <= (data_in == 8'he5);
@@ -1368,6 +1357,44 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       op_ldimm_main <= (data_in == 8'h01 || data_in == 8'h11 || data_in == 8'h21 || data_in == 8'h31);
       op_ldimm_index <= (data_in == 8'h21);
       op_width <= (data_in == 8'h40 || data_in == 8'h49 || data_in == 8'h52 || data_in == 8'h5b);
+    end
+  end
+
+  // N13d: both instruction and page can change independently.
+  // Recompute from their effective NEXT values on the same clock edge,
+  // including page-only DEC1/DEC2 and IM0 instruction+page injection.
+  // Prefix/MADL/ADL and mixed stack phase remain live at use time.
+  function [3:0] stack_opcode_decode;
+    input [7:0] opcode;
+    begin
+      stack_opcode_decode = {
+        (opcode == 8'hcd || (opcode & 8'hc7) == 8'hc4),
+        ((opcode & 8'hc7) == 8'hc7),
+        (opcode == 8'hc9 || (opcode & 8'hc7) == 8'hc0),
+        ((opcode & 8'hf7) == 8'h45)
+      };
+    end
+  endfunction
+
+  wire stack_inst_load = ld_inst || im0_inject;
+  wire stack_page_load = (ld_page || im0_inject) && ld_ctrl;
+  wire [3:0] stack_opcode_next = stack_inst_load ?
+      stack_opcode_decode(data_in) : stack_opcode_decode(inst_reg);
+  wire stack_main_next = stack_page_load ? (page_sel == `MAIN_PG) : page_is_main;
+  wire stack_ed_next = stack_page_load ? (page_sel == `ED_PAGE) : page_is_ed;
+
+  always @(posedge clkc or negedge resetb) begin
+    if (!resetb) begin
+      op_call_main <= 1'b0;
+      op_rst_main <= 1'b0;
+      op_ret_any <= 1'b0;
+      op_iret_ed <= 1'b0;
+    end else if (cpu_ce && (stack_inst_load || stack_page_load)) begin
+      op_call_main <= stack_main_next && stack_opcode_next[3];
+      op_rst_main <= stack_main_next && stack_opcode_next[2];
+      op_ret_any <= (stack_main_next && stack_opcode_next[1]) ||
+                    (stack_ed_next && stack_opcode_next[0]);
+      op_iret_ed <= stack_ed_next && stack_opcode_next[0];
     end
   end
 

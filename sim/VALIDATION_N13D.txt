@@ -1,0 +1,9 @@
+PASS raw opcode decode: 256/256 byte values, 5 classes
+PASS page-qualified opcode flags: 4,096 byte/page combinations
+PASS registered transition invariant: 204,800 combinations (reset, CE, page-only, byte-only, both, IM0, WAIT/ld_ctrl)
+PASS mixed/native control and qualified stack requests: 81,920 groups
+PASS SPS/SPL, third-byte loop, interrupt, address and upper-write CE consumers (identical or exact qualifier substitution)
+PASS fpga: 15 other files byte-identical
+PASS tests: 150 other files byte-identical
+PASS RUN12C3.BAT: 58 existing COM invocations unchanged
+LIMIT: source-equation and transition model, not compiled RTL or Gowin P&R.
