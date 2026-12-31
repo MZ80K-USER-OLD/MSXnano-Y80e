@@ -1,0 +1,26 @@
+PASS legal state invariant: 32 encodings, 92 CONTROL assignments, top overrides, reset/CE/WAIT hold
+Conservative eligible states:
+  15 im2_vec_launch                             ADR2,RD1B,RD2B
+  14 block_pc_target                            all
+  13 block_addr24                               all
+  12 ind_rr_first                               ADR2
+  11 ind_rr_second                              RD1B,WR1B
+  10 (abs_rr_first || abs_rr_second)            ADR2,RD1B,WR1B
+   9 stack_addr24                               OF2B,ADR2,RD1B,RD2B,WR1B,WR2B,INTB
+   8 ctrl_target                                WR2B,PCO
+   7 (ctrl_indirect && state_reg == `sPCO)      PCO
+   6 (adl_mode && addsel_reg[`AD_PC])           all
+   5 abs_mem_addr                               ADR2
+   4 indirect_hl                                OF1B,ADR2
+   3 indirect_bc                                ADR2
+   2 indirect_de                                ADR2
+   1 indexed24                                  OF2B,IF3B,ADR2
+   0 rmw_bank24                                 RD2B
+PASS priority equivalence: 4,672 legal-state/admissible-request combinations; removed 35/120 higher-priority dependencies
+PASS 37 state comparisons in 24 expressions, 10 existing FF bits, 320 direct-decode checks; only datapath.v changed
+PASS RUN12C3.BAT and 58 COM binaries unchanged
+PASS model harness normal : ADL34R PASS RSTs 32 steps 2436
+PASS model harness no_marker : ADL34R FAIL CASE=02 RSTs 2 steps 462
+PASS model harness frame : ADL34R FAIL CASE=01 RSTs 1 steps 410
+PASS model harness vector : ADL34R FAIL CASE=01 RSTs 1 steps 392
+PASS model harness alias : ADL34R FAIL CASE=F2 RSTs 0 steps 101
