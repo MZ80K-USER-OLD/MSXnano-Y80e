@@ -1,46 +1,79 @@
 --- a/fpga/Y80e_ADL/core_src/datapath.v
 +++ b/fpga/Y80e_ADL/core_src/datapath.v
-@@ -929,14 +929,20 @@
-       ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
-       ({8{pc_bank_default && !adl_mode}} & mbase);
-   wire abs_mem24 = imm_long && ((page_is_main && op_abs_a) || abs_rr_opcode);
--  // N12a3 diagnostic ONLY. Reset mode 00 is N12a2 behavior.
--  // In unprefixed Z80 mode ED 6D (LD MB,A, normally NOP) with A=D0..D3
--  // selects the two independent immediate-LD changes. Native LD MB,A
--  // remains exactly as before, and the key never changes MBASE.
-+  // N12a3a diagnostic ONLY. Reset mode 00 is N12a2 behavior.
-+  // ED 6D with A=D0..D3 sets the diagnostic bits; ED 6E with A=D4
-+  // reads back A4..A7. Only unprefixed short mode; native MB is untouched.
-+  // DEC2 samples WAIT, so ld_ctrl && !wait_st can miss the release edge.
-+  // Complete in IF1B (ld_wait=0, no repeat), with the old ED opcode/page
-+  // still present, before the next instruction is captured on this edge.
-   reg [1:0] width_diag_mode;
--  wire width_diag_commit = !adl_mode && !prefix_valid && page_is_ed &&
--                           (state_reg == `sDEC2) && ld_ctrl && !wait_st &&
--                           (inst_reg == 8'h6d) && (aa_reg_out[7:2] == 6'b110100);
-+  wire width_diag_end = !adl_mode && !prefix_valid && page_is_ed &&
-+                        (state_reg == `sIF1B) && ld_ctrl;
-+  wire width_diag_commit = width_diag_end && (inst_reg == 8'h6d) &&
-+                           (aa_reg_out[7:2] == 6'b110100);
-+  wire width_diag_read = width_diag_end && (inst_reg == 8'h6e) &&
-+                         (aa_reg_out == 8'hd4);
-+  wire [7:0] width_diag_value = {6'b101001, width_diag_mode};
-   always @(posedge clkc or negedge resetb) begin
-     if (!resetb) width_diag_mode <= 2'b00;
-     else if (cpu_ce && width_diag_commit) width_diag_mode <= aa_reg_out[1:0];
-@@ -1077,6 +1083,7 @@
+@@ -834,8 +834,11 @@
+ 
+   assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
+                     cflg_en) && !wait_st;
+-  wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
+-                   (page_is_ed) && ld_ctrl && !wait_st;
++  // N12b: commit these ED control operations on the accepted DEC2
++  // transition. wait_st is the previous CE's stall history, so it
++  // may still be high on WAIT release. ld_ctrl alone qualifies commit.
++  wire ed_ctrl_commit = (state_reg == `sDEC2) && page_is_ed && ld_ctrl;
++  wire mb_commit = adl_mode && ed_ctrl_commit;
+   // N12: native or width-prefixed conditional JP consumes the third
+   // immediate (if imm_long), even if the condition is false.
+   // Preserve the original unprefixed Z80 JP cc datapath.
+@@ -963,7 +966,7 @@
+       prefix_imm_long <= 1'b0;
+       prefix_pending <= 1'b0;
+     end else if (cpu_ce && ld_ctrl) begin
+-      if (state_reg == `sDEC2 && page_is_ed && !wait_st) begin
++      if (ed_ctrl_commit) begin
+         if (inst_reg == 8'h7d) madl_mode <= 1'b1;
+         if (inst_reg == 8'h7e) madl_mode <= 1'b0;
        end
-     else if (cpu_ce) begin
-       if (mb_read && !alt_af_reg) m_aa_reg <= mbase;
-+      else if (width_diag_read && !alt_af_reg) m_aa_reg <= width_diag_value;
-       else if (ld_m_aa) m_aa_reg <= data_bus[15:8];
-       if (ld_m_ff) m_ff_reg <= ff_reg_in;
-       if (ld_m_bb) m_bc24_reg[15:8] <= data_bus24[15:8];
-@@ -1086,6 +1093,7 @@
-       if (ld_m_hh) m_hl24_reg[15:8] <= hl_write_data24[15:8];
-       if (ld_m_ll) m_hl24_reg[7:0] <= hl_write_data24[7:0];
-       if (mb_read && alt_af_reg) a_aa_reg <= mbase;
-+      else if (width_diag_read && alt_af_reg) a_aa_reg <= width_diag_value;
-       else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
-       if (ld_a_ff) a_ff_reg <= ff_reg_in;
-       if (ld_a_bb) a_bc24_reg[15:8] <= data_bus24[15:8];
+@@ -1122,7 +1125,7 @@
+         rr_reg  <= data_bus[15:8];
+ `ifdef RREG_EMU
+       else
+-        rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && !dmar_reg && !wait_st};
++        rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && (!dmar_reg || prefix_pending) && !wait_st};
+ `endif
+       if (ld_sp) begin
+         if (stack_use_long) begin
+--- a/fpga/Y80e_ADL/core_src/y80_top.v
++++ b/fpga/Y80e_ADL/core_src/y80_top.v
+@@ -118,6 +118,13 @@
+   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
+   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
+   wire jp_third, prefix_pending;
++  // N12b: the IF1B following a width prefix is still part of the
++  // current instruction, not an interrupt/DMA acceptance boundary.
++  // Keep the raw request registers in DATAPATH; mask their use by
++  // all three bus/state consumers until the following opcode is read.
++  // prefix_pending is set on accepted width DEC1 and cleared in IF1B.
++  wire boundary_dmar = dmar_reg && !prefix_pending;
++  wire boundary_intr = intr_reg && !prefix_pending;
+   wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop, mix_ret_head;
+   wire rd_nxt_raw;
+   assign rd_nxt = ((abs_rr_loop || stack_loop || im2_vec_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
+@@ -215,7 +222,7 @@
+                       .ivec_rd(ivec_rd), .mem_addr_out(mem_addr_out),
+                       .mem_data_out(mem_data_out), .mem_rd(mem_rd), .mem_tran(mem_tran),
+                       .mem_wr(mem_wr), .reti_tran(reti_tran), .t1(t1),
+-                      .addr_reg_in(addr_reg_in), .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(dmar_reg),
++                      .addr_reg_in(addr_reg_in), .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(boundary_dmar),
+                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
+                       .halt_nxt(halt_nxt), .if_frst(if_frst), .inta_frst(inta_frst),
+                       .io_data_in(io_data_in), .ivec_data_in(ivec_data_in),
+@@ -230,7 +237,7 @@
+   /*                                                                                       */
+   /*****************************************************************************************/
+   machine  MACHINE  ( .ld_ctrl(ld_ctrl), .state_reg(state_reg), .wait_st(wait_st),
+-                      .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(dmar_reg), .intr_reg(intr_reg),
++                      .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(boundary_dmar), .intr_reg(boundary_intr),
+                       .ld_inta(ld_inta), .ld_wait(ld_wait), .resetb(resetb),
+                       .state_nxt(state_nxt), .wait_req(wait_req) );
+ 
+@@ -251,8 +258,8 @@
+                       .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt_raw), .rreg_en(rreg_en_raw), .sflg_en(sflg_en),
+                       .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
+                       .wr_addr(wr_addr_raw), .wr_frst(wr_frst), .zflg_en(zflg_en),
+-                      .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
+-                      .intr_reg(intr_reg), .page_reg(page_reg), .par_bit(par_bit),
++                      .carry_bit(carry_bit), .dmar_reg(boundary_dmar), .inst_reg(inst_reg),
++                      .intr_reg(boundary_intr), .page_reg(page_reg), .par_bit(par_bit),
+                       .sign_bit(sign_bit), .state_reg(state_reg), .tflg_reg(tflg_reg),
+                       .vector_int(vector_int), .xhlt_reg(xhlt_reg), .zero_bit(zero_bit),
+                       .int_req(int_req) );

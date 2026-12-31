@@ -118,6 +118,13 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   wire  [`PCCTL_IDX:0] pc_sel;                             /* pc source control            */
   wire   [`PFLG_IDX:0] pflg_ctl;                           /* parity/overflow flag control */
   wire jp_third, prefix_pending;
+  // N12b: the IF1B following a width prefix is still part of the
+  // current instruction, not an interrupt/DMA acceptance boundary.
+  // Keep the raw request registers in DATAPATH; mask their use by
+  // all three bus/state consumers until the following opcode is read.
+  // prefix_pending is set on accepted width DEC1 and cleared in IF1B.
+  wire boundary_dmar = dmar_reg && !prefix_pending;
+  wire boundary_intr = intr_reg && !prefix_pending;
   wire abs_rr_loop, abs_rr_opcode, stack_loop, ctrl_im2, im2_vec_loop, mix_ret_head;
   wire rd_nxt_raw;
   assign rd_nxt = ((abs_rr_loop || stack_loop || im2_vec_loop) && state_reg == `sRD2B) ? 1'b1 : rd_nxt_raw;
@@ -215,7 +222,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
                       .ivec_rd(ivec_rd), .mem_addr_out(mem_addr_out),
                       .mem_data_out(mem_data_out), .mem_rd(mem_rd), .mem_tran(mem_tran),
                       .mem_wr(mem_wr), .reti_tran(reti_tran), .t1(t1),
-                      .addr_reg_in(addr_reg_in), .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(dmar_reg),
+                      .addr_reg_in(addr_reg_in), .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(boundary_dmar),
                       .dout_io_reg(dout_io_reg), .dout_mem_reg(dout_mem_reg),
                       .halt_nxt(halt_nxt), .if_frst(if_frst), .inta_frst(inta_frst),
                       .io_data_in(io_data_in), .ivec_data_in(ivec_data_in),
@@ -230,7 +237,7 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   /*                                                                                       */
   /*****************************************************************************************/
   machine  MACHINE  ( .ld_ctrl(ld_ctrl), .state_reg(state_reg), .wait_st(wait_st),
-                      .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(dmar_reg), .intr_reg(intr_reg),
+                      .clkc(clkc), .cpu_ce(cpu_ce), .dmar_reg(boundary_dmar), .intr_reg(boundary_intr),
                       .ld_inta(ld_inta), .ld_wait(ld_wait), .resetb(resetb),
                       .state_nxt(state_nxt), .wait_req(wait_req) );
 
@@ -251,8 +258,8 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
                       .rd_nxt(rd_nxt_raw), .reti_nxt(reti_nxt_raw), .rreg_en(rreg_en_raw), .sflg_en(sflg_en),
                       .state_nxt(state_nxt_raw), .tflg_ctl(tflg_ctl), .tran_sel(tran_sel_raw),
                       .wr_addr(wr_addr_raw), .wr_frst(wr_frst), .zflg_en(zflg_en),
-                      .carry_bit(carry_bit), .dmar_reg(dmar_reg), .inst_reg(inst_reg),
-                      .intr_reg(intr_reg), .page_reg(page_reg), .par_bit(par_bit),
+                      .carry_bit(carry_bit), .dmar_reg(boundary_dmar), .inst_reg(inst_reg),
+                      .intr_reg(boundary_intr), .page_reg(page_reg), .par_bit(par_bit),
                       .sign_bit(sign_bit), .state_reg(state_reg), .tflg_reg(tflg_reg),
                       .vector_int(vector_int), .xhlt_reg(xhlt_reg), .zero_bit(zero_bit),
                       .int_req(int_req) );

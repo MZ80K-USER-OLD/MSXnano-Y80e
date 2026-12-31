@@ -1,73 +1,74 @@
-Y80e v0.5.0n12a3a — 診断切替をIF1Bに移動・状態読戻し追加
-=============================================================
-N12a3実機: MSXロゴ、MSX-DOS起動成功。Gowin Place Option=0、
-新規合成警告なし。ADL31L/BはBC_Z_LIS、ADL31SはBC_Z_SIL_LENでFAIL。
-従来47本の全結果、SofaRun/Space Manbow、Timing Reportは未確認。
+Y80e v0.5.0n12b — 幅プリフェクス境界・ED制御命令のWAIT解除
+===========================================================
+基準: N12a4 (ユーザー実機報告: Place Option=0、新規合成警告なし、
+MSXロゴ・MSX-DOS起動、RUN12A4.BAT 48本全PASS・DOS復帰、
+SofaRun・Space Manbow動作、Timing Report取得)。
+Fmax/Logic等のレポート数値は未提示。
 
-原因候補:
- N12a3は診断モード更新をDEC2に置き、ld_ctrl && !wait_stを条件にした。
- ED6D/ED6EのCONTROLのDEC2はld_wait=1。
- machine.vではwait_stが前CEの!ld_ctrlなので、WAIT解除時に
- ld_ctrl=1, wait_st=1となると更新が見送られる。
- DEC2はそのCEでIF1Bへ進むため、以後DEC2で更新する機会がない。
- これは回路上成立する失敗経路。実機で実際に発生したかは未確定。
- LIS/SIL両方で初回のBCケースがFAILするのはモードが切り替わらない
- 場合と一致するが、それだけでは断定できない。
+変更対象: ADL版のRTL 2ファイルのみ
+  fpga/Y80e_ADL/core_src/datapath.v
+  fpga/Y80e_ADL/core_src/y80_top.v
 
-今回のRTL変更はdatapath.vのみ。N12a3のLIS/SIL演算・書戻し・
- オペランド取得の本体はそのまま。診断modeの更新をIF1Bへ移す。
- ED6D/ED6EのIF1Bはld_wait=0、ld_page=0、旧opcode/pageを保持し、
- CPU CEで次命令を捕捉するタイミング。WAITの履歴条件は使わない。
- ED6D+D0..D3で2bit設定、ED6E+D4でA4..A7を読み戻す。
- 両命令とも非ADL、プリフェクスなし、EDページのみ。
- 通常のADL中のMBアクセスは変えない。
- 診断readbackはAのmain/alternate bankに既存の書込優先順位で反映。
- 追加FFなし（N12a3の2bitを使用）。制約・クロック・ALU・Address ALU・
- 他RTL・非ADL版は変更しない。診断回路は正式版で除去。
+1. SIS/LIS/SIL/LILの直後の命令取得(IF1B)は同じ命令の一部。
+   既存のprefix_pendingを用い、IRQ/NMI/DMAの保留要求を
+   この区間の状態遷移と外部バスの受付判断から除外する。
+   DATAPATHの生の保留信号はそのまま保持経路に接続する。
+   通常の命令境界では従来と同じ受付・DMA優先順位を維持。
+   RREG_EMU時、DMA保留中でも継続命令取得をR更新対象にする。
+   実機で問題を再現した変更ではなく静的監査による防御的変更。
+2. ED6D/6EのMBASE書込/読出、ED7D/7EのSTMIX/RSMIX。
+   WAIT解除時のDEC2の更新をld_ctrlで判定し、前回CEの
+   WAIT履歴(wait_st)による取りこぼしを防ぐ。
+   非ADLでのMBASEアクセス条件は維持。
+3. 新規FF、ALU、クロック、SDC/MCP、wrapper、SDRAM、
+   VDP、非ADL版の変更はなし。合成回路量・Fmaxは未測定。
 
-手順:
- 1. 安定版N12a2をGit Commitまたは比較用・bitstream保存。
-    FAILのN12a3を安定版としてコミットする必要はない。
- 2. fpga/Y80e_ADL/core_src/datapath.vを上書き。
-    N12a2からでもN12a3からでもこの1ファイルを上書きすればよい
-    （N12a3以後、他のRTLを変更していないことが条件）。
-    changes.diffはN12a3からの確認用。適用不要。
- 3. Place Option=0でGowinビルド1回、SDカードへ次の4ファイル上書き。
-    ADL31L.COM、ADL31S.COM、ADL31B.COM、RUN12D.BAT
-    COM名は同じだが中身を更新した。STARTにN12A3Aと表示される。
- 4. MSX-DOS、RUN12D.BATを1回実行 (従来47本+診断3本=50本)。
-    古いADL31I、RUN12A3は今回まだ実行しない。
- 5. SofaRun、Space Manbow、Timing Report確認。
+適用:
+  1. N12a4のソースとbitstreamをCommitまたは比較用保存。
+     BASE_N12A4_SHA256SUMSは基準RTLの照合用。
+  2. 上記2ファイルのみ上書き。changes.diffは確認用。
+     上書きとdiff適用を重ねない。
+  3. Gowin Place Option=0で1回ビルド。
+  4. SDカードにtests直下の7 COMとRUN12B.BATをコピー。
+     ADL32P/Qは新規、5つのIRQテストは従来のもの。
+     従来48本のCOMは削除しない。SOURCEはSDへ不要。
+  5. MSXロゴ表示とMSX-DOS起動を確認。
+     RUN12B.BATを1回実行。55本のPASSとDOS復帰を確認。
+     別バッチと同じCOMの個別実行は不要。
+  6. SofaRun・Space Manbow・Timing Reportを確認。
+     Z80BENCHは性能測定段階まで不要。
 
-新COMの判定:
- MODE_OFF/SET/CLEAR/END_NO_READ:
-    ED6Eによる状態読戻しが行われなかった (A=D4のまま)。
-    古いビットストリーム・診断readback回路などを確認。
- MODE_OFF/SET/CLEAR/END_WRONG_MODE:
-    状態読戻しはNO_READではないが、期待するA4..A7と不一致。
-    モード更新、読戻し、制御タイミングを調査。
- BC_Z_LIS_UP: 上位byteが00にならない (下位/中位の比較は済み)。
- *_LO / *_HI: それぞれ下位/中位byteの比較不一致。
- *_LEN_OLD / *_LEN_NEW: マーカーAの期待と逆の値。SILでは取得回数の
-    従来/修正状態の取り違えを示す手掛かり。LIS等の他ケースでは
-    予期しないAの変化を示す。
- *_LEN_OTHER: マーカーAが69/6A以外。
- 全PASSなら切替が実際に有効であり、両処理を各モードで確認できた。
- 各診断COMはDI中に切替、読戻しを行い、PASS/比較FAILの戻り口で
- mode=00に戻してEI、DOS復帰。フリーズ時はリセット。
- FAIL情報はCOM名と表示全文を報告。黒画面の場合はN12a2へ復元。
+新規テスト:
+ - ADL32P: Z80/ADL起点 × 4幅 × 4種類 = 32グループ。
+   即値LD、DD CB、FD CB、CBと幅指定の組合せ、
+   続く無指定命令の幅・取得長・結果、バンク別メモリを検査。
+ - ADL32Q: MSX BIOSのIM1割込みを有効にして混合幅命令を
+   繰り返し実行。BIOS JIFFYの変化が4tick以上必要。
+   NO_IRQ時はVDP割込みの発生状況も要調査。
+   このテストだけでは割込み到着位相を全網羅したことにならない。
+ - 既存5本 ADL27V/B、ADL28V/S、ADL29IもRUN12Bに統合。
+   RUN12Bは55本すべて異なるCOM。重複実行不要。
+   FAILが出たらCOM名と全文、フリーズなら最後のSTARTを記録。
 
-静的検証: sim/VALIDATION_N12A3A.txt参照。
- 既存静的回帰13本、抽出式、ED6D/6E制御表、WAIT解除の参照モデル、
- COMの独立バイト照合、バッチ50本を確認。
- HDLシミュレーション/Gowin/実機の実行は未実施。
- N12a3aの結果が出るまでは、元のN12aの黒画面原因も確定しない。
- 検証スクリプトは全ソース・テストが揃った作業ツリーで使用。
+静的検証: sim/VALIDATION_N12B.txt
+   15スクリプトPASS。追加分は境界論理128組合せ、
+   WAIT解除・CE間隔・ED制御モデル11,520ケース、
+   N12a4との差分厳密照合、2 COMの独立再組立、バッチ55本照合。
+   simのスクリプトは完全なN12a4プロジェクトに上書きして使う
+   (既存のRTL、COM、旧BATおよびSOURCEも必要)。
+   比較用兄弟ディレクトリnative_N12a4があれば差分照合も実施。
+   sim/run_native_n12b.shはIcarus Verilog用の指向性ベンチを
+   2本実行する。WAIT解除テストと保留ラッチ注入テスト。
+   Icarus/Verilatorがないため、このベンチは未実行。
+   Gowinの合成・配置配線、実機での動作は未実施。
+   外部DMA/NMI要求の位相・WAITストールの実RTL検証は残る。
+
+黒画面等の場合は保存したN12a4 bitstream/ソースに戻して比較。
+N12a4、N12bのTiming Reportも保存し、Fmax/Logicを比較する。
 
 残工程:
- N12a3a: 診断切替・読戻し実機検証 (今回)
- N12a4: 診断回路除去・正式即値LD＋全幅検証
- N12b: プリフェクス/割込み/WAIT/DMA境界検証
- N12c: eZ80互換性最終監査、TRAP/未定義命令方針
- N13: CPU/ラッパー高速化とLogic削減
- N14: Z80BENCH/BASIC実測、正式版整理
+ N12b  幅プリフェクス・IRQ/WAIT/DMA境界 (今回)
+ N12c  eZ80互換性最終監査、TRAP/未定義命令方針、残規模の確定
+ N13   CPU/ラッパー高速化、Logic削減
+ N14   Z80BENCH/BASIC性能測定、正式版整理
+ 次段階のテストは監査結果を踏まえまとめて作る。

@@ -834,8 +834,11 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
 
   assign ld_flag = (sflg_en || zflg_en || |hflg_ctl || |pflg_ctl || |nflg_ctl ||
                     cflg_en) && !wait_st;
-  wire mb_commit = adl_mode && (state_reg == `sDEC2) &&
-                   (page_is_ed) && ld_ctrl && !wait_st;
+  // N12b: commit these ED control operations on the accepted DEC2
+  // transition. wait_st is the previous CE's stall history, so it
+  // may still be high on WAIT release. ld_ctrl alone qualifies commit.
+  wire ed_ctrl_commit = (state_reg == `sDEC2) && page_is_ed && ld_ctrl;
+  wire mb_commit = adl_mode && ed_ctrl_commit;
   // N12: native or width-prefixed conditional JP consumes the third
   // immediate (if imm_long), even if the condition is false.
   // Preserve the original unprefixed Z80 JP cc datapath.
@@ -929,32 +932,17 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       ({8{pc_bank_default && adl_mode && !pc_bank_step}} & pc_reg[23:16]) |
       ({8{pc_bank_default && !adl_mode}} & mbase);
   wire abs_mem24 = imm_long && ((page_is_main && op_abs_a) || abs_rr_opcode);
-  // N12a3a diagnostic ONLY. Reset mode 00 is N12a2 behavior.
-  // ED 6D with A=D0..D3 sets the diagnostic bits; ED 6E with A=D4
-  // reads back A4..A7. Only unprefixed short mode; native MB is untouched.
-  // DEC2 samples WAIT, so ld_ctrl && !wait_st can miss the release edge.
-  // Complete in IF1B (ld_wait=0, no repeat), with the old ED opcode/page
-  // still present, before the next instruction is captured on this edge.
-  reg [1:0] width_diag_mode;
-  wire width_diag_end = !adl_mode && !prefix_valid && page_is_ed &&
-                        (state_reg == `sIF1B) && ld_ctrl;
-  wire width_diag_commit = width_diag_end && (inst_reg == 8'h6d) &&
-                           (aa_reg_out[7:2] == 6'b110100);
-  wire width_diag_read = width_diag_end && (inst_reg == 8'h6e) &&
-                         (aa_reg_out == 8'hd4);
-  wire [7:0] width_diag_value = {6'b101001, width_diag_mode};
-  always @(posedge clkc or negedge resetb) begin
-    if (!resetb) width_diag_mode <= 2'b00;
-    else if (cpu_ce && width_diag_commit) width_diag_mode <= aa_reg_out[1:0];
-  end
+  // N12a4: production immediate LD. The N12a3a hardware tests passed
+  // with both diagnostic bits enabled; remove the temporary control
+  // and retain exactly those operand-fetch and writeback predicates.
   wire ld_imm_opcode = (page_is_main && op_ldimm_main) ||
                        (ind_rr_index && op_ldimm_index);
   wire ld_imm24 = data_long && imm_long && ld_imm_opcode;
-  // Bit 0: the original N12a LIS upper-byte write, no extra fetch.
-  wire ld_imm_zero = width_diag_mode[0] && data_long && !imm_long && ld_imm_opcode;
+  // LIS: zero-extend the two-byte immediate into the long register.
+  wire ld_imm_zero = data_long && !imm_long && ld_imm_opcode;
   wire ld_imm_dest = ld_imm24 || ld_imm_zero;
-  // Bit 1: the original N12a SIL third operand fetch, no upper write.
-  wire ld_imm_sil3 = width_diag_mode[1] && !data_long && imm_long && ld_imm_opcode;
+  // SIL: consume the third immediate byte, write only the low word.
+  wire ld_imm_sil3 = !data_long && imm_long && ld_imm_opcode;
   wire imm3_kind = ((jp_abs || ctrl_call) && imm_long) ||
                    ld_imm24 || ld_imm_sil3 || abs_mem24;
   wire jp_commit = jp_abs && (state_reg == `sPCA) && ld_ctrl && !wait_st;
@@ -978,7 +966,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       prefix_imm_long <= 1'b0;
       prefix_pending <= 1'b0;
     end else if (cpu_ce && ld_ctrl) begin
-      if (state_reg == `sDEC2 && page_is_ed && !wait_st) begin
+      if (ed_ctrl_commit) begin
         if (inst_reg == 8'h7d) madl_mode <= 1'b1;
         if (inst_reg == 8'h7e) madl_mode <= 1'b0;
       end
@@ -1083,7 +1071,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       end
     else if (cpu_ce) begin
       if (mb_read && !alt_af_reg) m_aa_reg <= mbase;
-      else if (width_diag_read && !alt_af_reg) m_aa_reg <= width_diag_value;
       else if (ld_m_aa) m_aa_reg <= data_bus[15:8];
       if (ld_m_ff) m_ff_reg <= ff_reg_in;
       if (ld_m_bb) m_bc24_reg[15:8] <= data_bus24[15:8];
@@ -1093,7 +1080,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       if (ld_m_hh) m_hl24_reg[15:8] <= hl_write_data24[15:8];
       if (ld_m_ll) m_hl24_reg[7:0] <= hl_write_data24[7:0];
       if (mb_read && alt_af_reg) a_aa_reg <= mbase;
-      else if (width_diag_read && alt_af_reg) a_aa_reg <= width_diag_value;
       else if (ld_a_aa) a_aa_reg <= data_bus[15:8];
       if (ld_a_ff) a_ff_reg <= ff_reg_in;
       if (ld_a_bb) a_bc24_reg[15:8] <= data_bus24[15:8];
@@ -1139,7 +1125,7 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
         rr_reg  <= data_bus[15:8];
 `ifdef RREG_EMU
       else
-        rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && !dmar_reg && !wait_st};
+        rr_reg[6:0] <= rr_reg[6:0] + {6'h0, rreg_en && (!dmar_reg || prefix_pending) && !wait_st};
 `endif
       if (ld_sp) begin
         if (stack_use_long) begin
