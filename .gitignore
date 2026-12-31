@@ -1,1 +1,11 @@
 *.zip
+
+# 動画ファイル
+*.mp4
+*.mov
+*.avi
+*.wmv
+*.mkv
+*.webm
+*.flv
+*.m4v
