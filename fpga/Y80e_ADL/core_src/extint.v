@@ -10,9 +10,10 @@ module extint (cpu_ce, data_in, dma_ack, ftch_tran, halt_tran, iack_tran, io_add
                mem_tran, mem_wr, reti_tran, t1, addr_reg_in, clkc, dmar_reg,
                dout_io_reg, dout_mem_reg, halt_nxt, if_frst, inta_frst, io_data_in,
                ivec_data_in, ld_dmaa, ld_wait, mem_data_in, output_inh, rd_frst, rd_nxt,
-               resetb, reti_nxt, tran_sel, wr_frst);
+               resetb, reti_nxt, tran_sel, wr_frst, ld_mem_addr);
 
   input cpu_ce;
+  input         ld_mem_addr;   /* parallel memory address load from y80_top                 */
   input         clkc;          /* main cpu clock                                           */
   input         dmar_reg;      /* latched dma request                                      */
   input         halt_nxt;      /* halt cycle identifier                                    */
@@ -58,7 +59,6 @@ module extint (cpu_ce, data_in, dma_ack, ftch_tran, halt_tran, iack_tran, io_add
   /*                                                                                       */
   /*****************************************************************************************/
   wire          ld_io_addr;                                /* update io address            */
-  wire          ld_mem_addr;                               /* update memory address        */
   wire    [7:0] io_data_out;                               /* i/o output data bus          */
   wire    [7:0] mem_data_out;                              /* memory output data bus       */
 
@@ -88,8 +88,6 @@ module extint (cpu_ce, data_in, dma_ack, ftch_tran, halt_tran, iack_tran, io_add
   assign io_data_out  = (out_inh_reg) ? 8'h00 : dout_io_reg;
   assign mem_data_out = (out_inh_reg) ? 8'h00 : dout_mem_reg;
   assign ld_io_addr   = tran_sel[`TT_IO] || output_inh;
-  assign ld_mem_addr  = tran_sel[`TT_IAK] || tran_sel[`TT_IDL] || tran_sel[`TT_IF] ||
-                        tran_sel[`TT_MEM] || tran_sel[`TT_STK];
 
   always @ (iack_tran or io_tran or io_data_in or ivec_data_in or mem_data_in) begin
     case ({iack_tran, io_tran})
@@ -113,7 +111,6 @@ module extint (cpu_ce, data_in, dma_ack, ftch_tran, halt_tran, iack_tran, io_add
       io_addr_out  <= 16'h0000;
       io_read      <= 1'b0;
       io_tran      <= 1'b0;
-      mem_addr_out <= 24'h000000;
       mem_tran     <= 1'b0;
       out_inh_reg  <= 1'b0;
       reti_tran    <= 1'b0;
@@ -126,12 +123,20 @@ module extint (cpu_ce, data_in, dma_ack, ftch_tran, halt_tran, iack_tran, io_add
       if (ld_io_addr) io_addr_out <= (output_inh) ? 16'h0000 : addr_reg_in[15:0];
       io_read      <= tran_sel[`TT_IO] && rd_nxt;
       io_tran      <= tran_sel[`TT_IO];
-      if (ld_mem_addr) mem_addr_out <= (output_inh) ? 24'h000000 : addr_reg_in;
       mem_tran     <= (tran_sel[`TT_IDL] || tran_sel[`TT_IF] || tran_sel[`TT_MEM] ||
                        tran_sel[`TT_STK]) && !output_inh;
       out_inh_reg  <= output_inh;
       reti_tran    <= reti_nxt;
       end
+    end
+
+  // N14: ld_mem_addr already implies a nonzero transaction.  Keep
+  // this register's CE independent of |tran_sel, without changing the
+  // address data, output inhibit, reset, or CPU clock enable.
+  always @ (posedge clkc or negedge resetb) begin
+    if (!resetb) mem_addr_out <= 24'h000000;
+    else if (cpu_ce && ld_mem_addr)
+      mem_addr_out <= (output_inh) ? 24'h000000 : addr_reg_in;
     end
 
   always @ (posedge clkc or negedge resetb) begin

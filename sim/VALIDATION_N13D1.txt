@@ -1,0 +1,9 @@
+PASS actual raw decode equations: 256/256 opcodes, 13 behavioral classes
+PASS all 4,096 opcode/page combinations, 44 transfer encodings and disjoint classes
+PASS loop/third-byte write CE and width: 262,144 combinations
+PASS registered transition invariant: 135,200 combinations, reset/CE/ld_ctrl/IM0/independent captures
+PASS bank/wrap, address launch, byte loop state, upper transfer selection and writeback consumers unchanged
+PASS fpga: 15 other files byte-identical
+PASS tests: 150 other files byte-identical
+PASS RUN12C3.BAT: 58 existing COM invocations unchanged
+LIMIT: source-equation and transition model, not compiled RTL or Gowin P&R.

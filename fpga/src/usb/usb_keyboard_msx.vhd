@@ -152,13 +152,15 @@ BEGIN
                         WHEN 56 => keys(2)(4) <= '0'; -- / ?
                         WHEN 50 => keys(2)(5) <= '0'; -- DEAD (accent key)
 
-                        -- CapsLock as CAPS key (row 6, bit4; matches PS/2 mapper)
-                        WHEN 57 => keys(6)(4) <= '0'; -- CAPS
+                        -- CapsLock as CAPS key (row 6, bit3; matches PS/2 mapper and real MSX matrix)
+                        WHEN 57 => keys(6)(3) <= '0'; -- CAPS
 
                         -- GRAPH (Left Alt) and かな (JIS Muhenkan / Zenkaku-Hankaku)
+                        -- Both かな keys drive the same real MSX KANA line (row 6, bit4);
+                        -- row 7, bit0 is F4 on the real matrix and must not be shared with かな.
                         WHEN 106 => keys(6)(2) <= '0'; -- GRAPH (Left Alt)
-                        WHEN 112 => keys(6)(3) <= '0'; -- かな (Muhenkan)
-                        WHEN 113 => keys(7)(0) <= '0'; -- かな (JIS Zenkaku/Hankaku)
+                        WHEN 112 => keys(6)(4) <= '0'; -- かな (Muhenkan)
+                        WHEN 113 => keys(6)(4) <= '0'; -- かな (JIS Zenkaku/Hankaku)
 
                         -- Non-US \| (JIS配列の '_'/ろ キー、Zキーと同じ位置)
                         WHEN 100 => keys(5)(7) <= '0';

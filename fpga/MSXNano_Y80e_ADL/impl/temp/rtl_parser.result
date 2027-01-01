@@ -639,7 +639,7 @@
                         "SubInsts": [
                             {
                                 "InstFile": "../Y80e_ADL/core_src/y80_top.v",
-                                "InstLine": 219,
+                                "InstLine": 249,
                                 "InstName": "EXTINT",
                                 "ModuleFile": "../Y80e_ADL/core_src/extint.v",
                                 "ModuleLine": 8,
@@ -647,7 +647,7 @@
                             },
                             {
                                 "InstFile": "../Y80e_ADL/core_src/y80_top.v",
-                                "InstLine": 240,
+                                "InstLine": 271,
                                 "InstName": "MACHINE",
                                 "ModuleFile": "../Y80e_ADL/core_src/machine.v",
                                 "ModuleLine": 8,
@@ -655,7 +655,7 @@
                             },
                             {
                                 "InstFile": "../Y80e_ADL/core_src/y80_top.v",
-                                "InstLine": 250,
+                                "InstLine": 281,
                                 "InstName": "CONTROL",
                                 "ModuleFile": "../Y80e_ADL/core_src/control.v",
                                 "ModuleLine": 9,
@@ -663,7 +663,7 @@
                             },
                             {
                                 "InstFile": "../Y80e_ADL/core_src/y80_top.v",
-                                "InstLine": 273,
+                                "InstLine": 304,
                                 "InstName": "DATAPATH",
                                 "ModuleFile": "../Y80e_ADL/core_src/datapath.v",
                                 "ModuleLine": 9,
@@ -671,7 +671,7 @@
                                 "SubInsts": [
                                     {
                                         "InstFile": "../Y80e_ADL/core_src/datapath.v",
-                                        "InstLine": 1554,
+                                        "InstLine": 1590,
                                         "InstName": "AMUX",
                                         "ModuleFile": "../Y80e_ADL/core_src/aluamux.v",
                                         "ModuleLine": 9,
@@ -679,7 +679,7 @@
                                     },
                                     {
                                         "InstFile": "../Y80e_ADL/core_src/datapath.v",
-                                        "InstLine": 1560,
+                                        "InstLine": 1596,
                                         "InstName": "BMUX",
                                         "ModuleFile": "../Y80e_ADL/core_src/alubmux.v",
                                         "ModuleLine": 8,
@@ -687,7 +687,7 @@
                                     },
                                     {
                                         "InstFile": "../Y80e_ADL/core_src/datapath.v",
-                                        "InstLine": 1571,
+                                        "InstLine": 1607,
                                         "InstName": "ALULOG",
                                         "ModuleFile": "../Y80e_ADL/core_src/alu_log.v",
                                         "ModuleLine": 8,
@@ -695,7 +695,7 @@
                                     },
                                     {
                                         "InstFile": "../Y80e_ADL/core_src/datapath.v",
-                                        "InstLine": 1576,
+                                        "InstLine": 1612,
                                         "InstName": "ALUMATH",
                                         "ModuleFile": "../Y80e_ADL/core_src/alu_math.v",
                                         "ModuleLine": 8,
@@ -703,7 +703,7 @@
                                     },
                                     {
                                         "InstFile": "../Y80e_ADL/core_src/datapath.v",
-                                        "InstLine": 1582,
+                                        "InstLine": 1618,
                                         "InstName": "ALUSHFT",
                                         "ModuleFile": "../Y80e_ADL/core_src/alu_shft.v",
                                         "ModuleLine": 9,
@@ -711,7 +711,7 @@
                                     },
                                     {
                                         "InstFile": "../Y80e_ADL/core_src/datapath.v",
-                                        "InstLine": 1595,
+                                        "InstLine": 1631,
                                         "InstName": "ALUOUT",
                                         "ModuleFile": "../Y80e_ADL/core_src/aluout.v",
                                         "ModuleLine": 9,

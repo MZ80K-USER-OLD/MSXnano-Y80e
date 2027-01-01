@@ -199,9 +199,9 @@ BEGIN
                         WHEN X"11" => 
                             IF is_extended = '0' THEN keys(6)(2) <= key_val; END IF; -- 'GRAPH'
                         -- PCの '無変換' または 'Right Alt' ➡️ MSXの 'かな' キー
-                        WHEN X"67" => keys(6)(3) <= key_val; -- 'かな' (日本語キー用)
+                        WHEN X"67" => keys(6)(4) <= key_val; -- 'かな' (日本語キー用)
                         -- PCの 'Caps Lock' ➡️ MSXの 'CAPS' キー
-                        WHEN X"58" => keys(6)(4) <= key_val; -- 'CAPS'
+                        WHEN X"58" => keys(6)(3) <= key_val; -- 'CAPS'
 
                         -- =====================================================
                         -- 行 7 (システム・制御キー)

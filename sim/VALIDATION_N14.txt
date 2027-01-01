@@ -1,0 +1,7 @@
+PASS exact top/extint delta, port declaration/connection, sole address-register driver
+PASS 65536 actual RTL transaction and address-load combinations; one-hot force outputs
+PASS 524288 address register actions (reset, CPU CE, output inhibit; arbitrary previous/data values)
+PASS fpga: 16 files, 2 intentionally changed
+PASS tests: 150 files, 0 intentionally changed
+PASS RUN12C3.BAT: all 58 unchanged COM files present
+NOTE: static two-state equivalence only; HDL compile/simulation and Gowin/physical verification not run

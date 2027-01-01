@@ -286,11 +286,10 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   reg op_block;
   reg op_io_block; // N10a: all 28 ED block I/O opcodes
   reg op_io_word;  // RX and repeating 2 forms: BC word counter
-  reg op_abs_main;
-  reg op_abs_ed;
-  reg op_ind_common;
-  reg op_ind_ed;
-  reg op_ind_index;
+  // N13d1: replace five raw transfer classes with five effective
+  // page-qualified flags. Read/write requests assume a long transfer;
+  // the actual data width is still qualified at use time.
+  reg op_abs_rr, op_ind_rr, op_rr_read, op_rr_write, op_ind_to_iy;
   reg op_jpu;
   reg op_jpc;
   reg op_abs_a;
@@ -593,25 +592,24 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                            (rr_math_a[7] ^ rr_math_result[7]);
 
   // Absolute word transfers: BC/DE/HL/IX/IY and SPS/SPL.
-  assign abs_rr_opcode = (stack_page && op_abs_main) ||
-                         (page_is_ed && op_abs_ed);
+  assign abs_rr_opcode = op_abs_rr;
   // Extended register indirect LD, 10 forms in each of ED/DD/FD.
   // DD/FD 31/37/3E/3F select the opposite/same index register.
   // Do not include these in abs_rr_opcode: no 24-bit immediate fetch.
   wire ind_rr_index = page_is_index;
-  wire ind_rr_opcode = data_long && (page_is_ed || ind_rr_index) &&
-                       (op_ind_common || (ind_rr_index ? op_ind_index : op_ind_ed));
-  wire ind_rr_read = !inst_reg[3];
-  wire ind_rr_to_iy = ind_rr_index ?
-      (page_reg[0] ^ (inst_reg == 8'h31 || inst_reg == 8'h3e)) : !inst_reg[0];
+  wire ind_rr_opcode = data_long && op_ind_rr;
+  wire ind_rr_read = !inst_reg[3]; // retained for simulation/debug observation
+  wire ind_rr_to_iy = op_ind_to_iy;
   // Retain the encoded destination as a simulation/debug observation.
   // The hardware write/read selector below no longer depends on it.
   wire [2:0] ind_rr_dest = inst_reg[5:4] != 2'b11 ? {1'b0, inst_reg[5:4]} :
       (ind_rr_to_iy ? 3'd4 : 3'd3);
+  // Read/write direction is predecoded along with the page and opcode.
+  // Keep the old raw observation, including when no long transfer is active.
   wire rr_xfer_read = ind_rr_opcode ? ind_rr_read : inst_reg[3];
-  assign abs_rr_loop = data_long && (abs_rr_opcode || ind_rr_opcode) && !abs_rr_third &&
-                      ((rr_xfer_read && (addr_st_rd2b)) ||
-                       (!rr_xfer_read && (addr_st_wr2b)));
+  assign abs_rr_loop = data_long && !abs_rr_third &&
+                      ((op_rr_read && addr_st_rd2b) ||
+                       (op_rr_write && addr_st_wr2b));
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) abs_rr_third <= 1'b0;
     else if (cpu_ce && ld_ctrl) begin
@@ -621,7 +619,10 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
         abs_rr_third <= 1'b0;
     end
   end
-  wire upper_mem_wr = abs_rr_third && (abs_rr_opcode || ind_rr_opcode) && rr_xfer_read &&
+  // Absolute LD keeps its original width-independent qualification here;
+  // indirect LD still requires data_long. Only the read direction decode
+  // is shared with the loop request; keep the existing CE and state guard.
+  wire upper_mem_wr = abs_rr_third && op_rr_read && (abs_rr_opcode || data_long) &&
                       (state_reg == `sRD2B) && ld_ctrl;
   // Shared upper-byte transfer mux: BC/DE/HL/IX/IY/SPL, and dummy AF.
   wire abs_sp_opcode = page_is_ed && inst_reg[5:4] == 2'b11 &&
@@ -1304,11 +1305,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
       op_block <= 1'b0;
       op_io_block <= 1'b0;
       op_io_word <= 1'b0;
-      op_abs_main <= 1'b0;
-      op_abs_ed <= 1'b0;
-      op_ind_common <= 1'b0;
-      op_ind_ed <= 1'b0;
-      op_ind_index <= 1'b0;
       op_jpu <= 1'b0;
       op_jpc <= 1'b0;
       op_abs_a <= 1'b0;
@@ -1346,11 +1342,6 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
                      ((data_in & 8'hf6) == 8'hc2);
       op_io_word <= ((data_in & 8'hf6) == 8'hc2) ||
                      ((data_in & 8'hd7) == 8'h94);
-      op_abs_main <= (data_in == 8'h22 || data_in == 8'h2a);
-      op_abs_ed <= ((data_in & 8'hc7) == 8'h43);
-      op_ind_common <= (((data_in & 8'hc7) == 8'h07 && data_in[5:4] != 2'b11) || data_in == 8'h37 || data_in == 8'h3e || data_in == 8'h3f);
-      op_ind_ed <= (data_in == 8'h36);
-      op_ind_index <= (data_in == 8'h31);
       op_jpu <= (data_in == 8'hc3);
       op_jpc <= ((data_in & 8'hc7) == 8'hc2);
       op_abs_a <= (data_in == 8'h32 || data_in == 8'h3a);
@@ -1376,6 +1367,25 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
     end
   endfunction
 
+  // N13d1: the two transfer families have disjoint byte/page classes.
+  // Use decode-before-select, as for the N13d control-transfer classes.
+  function [7:0] rr_opcode_decode;
+    input [7:0] opcode;
+    begin
+      rr_opcode_decode = {
+        (opcode == 8'h22 || opcode == 8'h2a),
+        ((opcode & 8'hc7) == 8'h43),
+        (((opcode & 8'hc7) == 8'h07 && opcode[5:4] != 2'b11) ||
+          opcode == 8'h37 || opcode == 8'h3e || opcode == 8'h3f),
+        (opcode == 8'h36),
+        (opcode == 8'h31),
+        opcode[3],
+        (opcode == 8'h31 || opcode == 8'h3e),
+        opcode[0]
+      };
+    end
+  endfunction
+
   wire stack_inst_load = ld_inst || im0_inject;
   wire stack_page_load = (ld_page || im0_inject) && ld_ctrl;
   wire [3:0] stack_opcode_next = stack_inst_load ?
@@ -1383,18 +1393,44 @@ module datapath (im0_int, mix_ret_head, ctrl_call, ctrl_rst, ctrl_irq, ctrl_im2,
   wire stack_main_next = stack_page_load ? (page_sel == `MAIN_PG) : page_is_main;
   wire stack_ed_next = stack_page_load ? (page_sel == `ED_PAGE) : page_is_ed;
 
+  // The LD flags use exactly the same independent instruction/page
+  // update enables, including page-only DEC1/DEC2 and IM0 injection.
+  wire [7:0] rr_opcode_next = stack_inst_load ?
+      rr_opcode_decode(data_in) : rr_opcode_decode(inst_reg);
+  wire rr_index_next = stack_page_load ?
+      ((page_sel == `DD_PAGE) || (page_sel == `FD_PAGE)) : page_is_index;
+  wire rr_page_lsb_next = stack_page_load ? page_sel[0] : page_reg[0];
+  wire rr_abs_next = ((stack_main_next || rr_index_next) && rr_opcode_next[7]) ||
+                     (stack_ed_next && rr_opcode_next[6]);
+  wire rr_ind_next = (stack_ed_next || rr_index_next) &&
+      (rr_opcode_next[5] || (rr_index_next ? rr_opcode_next[3] : rr_opcode_next[4]));
+
   always @(posedge clkc or negedge resetb) begin
     if (!resetb) begin
       op_call_main <= 1'b0;
       op_rst_main <= 1'b0;
       op_ret_any <= 1'b0;
       op_iret_ed <= 1'b0;
+      op_abs_rr <= 1'b0;
+      op_ind_rr <= 1'b0;
+      op_rr_read <= 1'b0;
+      op_rr_write <= 1'b0;
+      // Reset: MAIN page, instruction 00, legacy !inst_reg[0] = 1.
+      op_ind_to_iy <= 1'b1;
     end else if (cpu_ce && (stack_inst_load || stack_page_load)) begin
       op_call_main <= stack_main_next && stack_opcode_next[3];
       op_rst_main <= stack_main_next && stack_opcode_next[2];
       op_ret_any <= (stack_main_next && stack_opcode_next[1]) ||
                     (stack_ed_next && stack_opcode_next[0]);
       op_iret_ed <= stack_ed_next && stack_opcode_next[0];
+      op_abs_rr <= rr_abs_next;
+      op_ind_rr <= rr_ind_next;
+      op_rr_read <= (rr_abs_next && rr_opcode_next[2]) ||
+                    (rr_ind_next && !rr_opcode_next[2]);
+      op_rr_write <= (rr_abs_next && !rr_opcode_next[2]) ||
+                     (rr_ind_next && rr_opcode_next[2]);
+      op_ind_to_iy <= rr_index_next ?
+          (rr_page_lsb_next ^ rr_opcode_next[1]) : !rr_opcode_next[0];
     end
   end
 

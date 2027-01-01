@@ -182,11 +182,41 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
   assign reti_nxt = reti_nxt_raw && !stack_loop;
   assign rreg_en = rreg_en_raw || im0_ack;
   assign pc_sel = width_dec ? `PC_LD : (abs_rr_loop || stack_loop || im2_vec_loop) ? `PC_NUL : pc_sel_raw;
-  assign tran_sel = im0_ack ? (im0_fetch ? `TRAN_IF : `TRAN_IDL) :
-                    (im2_push_start || im2_vec_loop) ? `TRAN_MEM :
-                    im2_push_end ? `TRAN_IDL :
-                    (im2_vec_end || mix_ret_restart) ? `TRAN_RSTVAL :
-                    jp_extra ? `TRAN_IF : (abs_rr_loop || stack_loop) ? `TRAN_MEM : tran_sel_raw;
+  // N14: retain the Y80 one-hot transaction encoding.  Decode the
+  // overrides in parallel, retaining the priority of the old mux chain
+  // even if requests overlap.  A stop selects TRAN_RSTVAL (all zeroes).
+  wire tran_im2_mem = im2_push_start || im2_vec_loop;
+  wire tran_hi_addr = im0_ack || tran_im2_mem || im2_push_end;
+  wire tran_stop = im2_vec_end || mix_ret_restart;
+  wire tran_repeat = abs_rr_loop || stack_loop;
+  wire tran_lo_addr = jp_extra || tran_repeat;
+  wire tran_allow_lo = !(tran_hi_addr || tran_stop);
+  wire tran_take_im2_mem = !im0_ack && tran_im2_mem;
+  wire tran_take_im2_idle = !(im0_ack || tran_im2_mem) && im2_push_end;
+  wire tran_take_jp = tran_allow_lo && jp_extra;
+  wire tran_take_repeat = tran_allow_lo && !jp_extra && tran_repeat;
+  wire tran_take_raw = tran_allow_lo && !tran_lo_addr;
+
+  wire tran_force_if = (im0_ack && im0_fetch) || tran_take_jp;
+  wire tran_force_idle = (im0_ack && !im0_fetch) || tran_take_im2_idle;
+  wire tran_force_mem = tran_take_im2_mem || tran_take_repeat;
+  assign tran_sel = ({6{tran_take_raw}} & tran_sel_raw) |
+                    ({6{tran_force_if}} & `TRAN_IF) |
+                    ({6{tran_force_idle}} & `TRAN_IDL) |
+                    ({6{tran_force_mem}} & `TRAN_MEM);
+
+  // Every nonzero override updates the memory address (IF, MEM, IDL).
+  // The raw decode also updates it on interrupt acknowledge and stack.
+  // Derive the address load in parallel, bypassing tran_sel's priority
+  // logic and output reduction.  A higher-priority IM0/IM2 address
+  // transaction wins over stop; stop suppresses lower overrides/raw.
+  wire tran_raw_mem_addr = tran_sel_raw[`TT_IAK] ||
+                           tran_sel_raw[`TT_IDL] ||
+                           tran_sel_raw[`TT_IF] ||
+                           tran_sel_raw[`TT_MEM] ||
+                           tran_sel_raw[`TT_STK];
+  wire ld_mem_addr = tran_hi_addr ||
+                     (!tran_stop && (tran_lo_addr || tran_raw_mem_addr));
   // CALL's original OF2A prepares SP-1 for the first stack write.
   // For the second immediate byte, prepare PC instead; only the
   // repeated OF2A may prepare SP-1 (taken CALL) or PC (not taken).
@@ -229,7 +259,8 @@ module y80_top (madl_mode, prefix_valid, data_long, imm_long, adl_mode, mbase, c
                       .io_data_in(io_data_in), .ivec_data_in(ivec_data_in),
                       .ld_dmaa(ld_dmaa), .ld_wait(ld_wait), .mem_data_in(mem_data_in),
                       .output_inh(output_inh), .rd_frst(rd_frst), .rd_nxt(rd_nxt),
-                      .resetb(resetb), .reti_nxt(reti_nxt), .tran_sel(tran_sel), 
+                      .resetb(resetb), .reti_nxt(reti_nxt), .tran_sel(tran_sel),
+                      .ld_mem_addr(ld_mem_addr),
                       .wr_frst(wr_frst) );
 
   /*****************************************************************************************/
